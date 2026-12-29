@@ -35,9 +35,18 @@ for jp in glob.glob(f"{ATLAS_DIR}/public/models/*.json"):
         if not isinstance(part, dict):
             continue
         nm = str(part.get("name", ""))
-        if part.get("system") == "cardiac" and BRAIN_VENTRICLE_RE.search(nm):
+        sys_id = part.get("system")
+        # Unify dataset-borrowed placeholders seamlessly into standard anatomical systems
+        if sys_id == "borrowed":
+            part["system"] = "skeletal"
+            sys_id = "skeletal"
+        elif sys_id in ("donor-muscle", "pterygoid-reference"):
+            part["system"] = "muscular"
+            sys_id = "muscular"
+
+        if sys_id == "cardiac" and BRAIN_VENTRICLE_RE.search(nm):
             part["system"] = "nervous"
-        elif part.get("system") == "digestive" and re.search(r"\bpalatine tonsil\b", nm, re.I):
+        elif sys_id == "digestive" and re.search(r"\bpalatine tonsil\b", nm, re.I):
             part["system"] = "lymphatic"
         if TRUE_LIG_RE.search(nm):
             part["isLigament"] = True
@@ -194,11 +203,11 @@ if os.path.exists(an_p):
         at = re.sub(rf"(name|label)\s*:\s*(['\"]){re.escape(en)}\2", rf"\1:'{zh}'", at)
     open(an_p, "w", encoding="utf-8").write(at)
 
-# Update web/index.html title to Chinese Pro 3.0
+# Update web/index.html title to Chinese Pro 4.0
 idx_html = f"{ATLAS_DIR}/web/index.html"
 if os.path.exists(idx_html):
     hs = open(idx_html, "r", encoding="utf-8").read()
-    hs = re.sub(r"<title>.*?</title>", "<title>岐黄3D解剖 Pro 3.0 · 全离线中西医解剖旗舰版</title>", hs, flags=re.S)
+    hs = re.sub(r"<title>.*?</title>", "<title>岐黄3D解剖 Pro 4.0 · 男女完整活体离线旗舰版</title>", hs, flags=re.S)
     open(idx_html, "w", encoding="utf-8").write(hs)
 
-print(f"[ok] Assembled 岐黄3D解剖 Pro 3.0 cleanly ({len(copied)} modules, zh_dict={len(zh_map)} entries)")
+print(f"[ok] Assembled 岐黄3D解剖 Pro 4.0 cleanly ({len(copied)} modules, zh_dict={len(zh_map)} entries)")

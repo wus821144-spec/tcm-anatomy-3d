@@ -139,29 +139,64 @@ export function MicroEarViewer() {
         }
       });
     } else if (active === 'alveolus') {
-      const alvMat = new T.MeshPhysicalMaterial({ color: 0xfda4af, roughness: 0.35, clearcoat: 0.35, transparent: true, opacity: 0.86 });
+      const alvMat = new T.MeshPhysicalMaterial({ color: 0xfda4af, roughness: 0.32, clearcoat: 0.38, transparent: true, opacity: 0.84 });
       const sacs: T.Mesh[] = [];
       [[-0.16, 0.08, 0], [0.16, 0.1, 0.05], [0, 0.2, -0.06], [-0.1, -0.14, 0.08], [0.14, -0.12, -0.05]].forEach(([x, y, z]) => {
-        const s = new T.Mesh(new T.SphereGeometry(0.14, 22, 22), alvMat);
+        const s = new T.Mesh(new T.SphereGeometry(0.14, 24, 24), alvMat);
         s.position.set(x, y, z);
         grp.add(s);
         sacs.push(s);
       });
-      const cap = new T.Mesh(new T.TorusGeometry(0.24, 0.018, 12, 40), new T.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 }));
-      grp.add(cap);
-      // Physiological breathing expansion animation
+      // Capillary network wrapping alveolar cluster
+      const cap = new T.Mesh(
+        new T.TorusGeometry(0.245, 0.017, 12, 44),
+        new T.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.3, transparent: true, opacity: 0.58 })
+      );
+      const cap2 = new T.Mesh(
+        new T.TorusGeometry(0.22, 0.014, 10, 40),
+        new T.MeshPhysicalMaterial({ color: 0x3b82f6, roughness: 0.32, transparent: true, opacity: 0.52 })
+      );
+      cap2.rotation.x = Math.PI / 2.2;
+      grp.add(cap, cap2);
+      // Animated red blood cells undergoing O2 saturation (blue -> crimson)
+      const rbcs: Array<{ mesh: T.Mesh; phase: number }> = [];
+      const rbcGeo = new T.CylinderGeometry(0.02, 0.02, 0.008, 12);
+      for (let i = 0; i < 8; i++) {
+        const phase = i / 8;
+        const oxy = 0.5 + 0.5 * Math.sin(phase * Math.PI * 2);
+        const col = new T.Color().setRGB(0.24 + 0.72 * oxy, 0.16, 0.85 - 0.7 * oxy);
+        const m = new T.Mesh(rbcGeo, new T.MeshStandardMaterial({ color: col, roughness: 0.35 }));
+        const ang = phase * Math.PI * 2;
+        m.position.set(Math.cos(ang) * 0.245, Math.sin(ang) * 0.245, 0);
+        m.rotation.z = ang;
+        grp.add(m);
+        rbcs.push({ mesh: m, phase });
+      }
       animators.push((t) => {
         const breath = 1 + Math.sin(t * 2.1) * 0.09;
         sacs.forEach((s) => s.scale.setScalar(breath));
+        rbcs.forEach((r) => {
+          const ang = (t * 0.75 + r.phase * Math.PI * 2) % (Math.PI * 2);
+          r.mesh.position.set(Math.cos(ang) * 0.245, Math.sin(ang) * 0.245, 0);
+          r.mesh.rotation.z = ang;
+          const oxy = 0.5 + 0.5 * Math.sin(ang);
+          (r.mesh.material as T.MeshStandardMaterial).color.setRGB(0.24 + 0.72 * oxy, 0.16, 0.85 - 0.7 * oxy);
+        });
       });
     } else if (active === 'nephron') {
-      const glom = new T.Mesh(new T.SphereGeometry(0.15, 22, 22), new T.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 }));
+      const bowman = new T.Mesh(
+        new T.SphereGeometry(0.18, 22, 22),
+        new T.MeshPhysicalMaterial({ color: 0xfde68a, roughness: 0.35, transparent: true, opacity: 0.38, side: T.DoubleSide })
+      );
+      bowman.position.set(-0.22, 0.14, 0);
+      const glom = new T.Mesh(new T.TorusKnotGeometry(0.085, 0.022, 48, 8, 2, 3), new T.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.36 }));
       glom.position.set(-0.22, 0.14, 0);
       const pts = [new T.Vector3(-0.08, 0.14, 0), new T.Vector3(0.08, 0.22, 0.05), new T.Vector3(0.12, -0.26, 0), new T.Vector3(0.24, 0.18, -0.04), new T.Vector3(0.32, -0.28, 0)];
       const curve = new T.CatmullRomCurve3(pts);
-      const tube = new T.Mesh(new T.TubeGeometry(curve, 44, 0.028, 12, false), new T.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.36 }));
+      const tube = new T.Mesh(new T.TubeGeometry(curve, 48, 0.026, 12, false), new T.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.36 }));
       const drop = new T.Mesh(new T.SphereGeometry(0.032, 12, 12), new T.MeshBasicMaterial({ color: 0x38bdf8 }));
-      grp.add(glom, tube, drop);
+      curve.getPointAt(0.25, drop.position);
+      grp.add(bowman, glom, tube, drop);
       animators.push((t) => {
         curve.getPointAt((t * 0.25) % 1, drop.position);
       });
@@ -171,34 +206,61 @@ export function MicroEarViewer() {
       const post = new T.Mesh(new T.BoxGeometry(0.55, 0.1, 0.35), new T.MeshPhysicalMaterial({ color: 0xf59e0b, roughness: 0.4 }));
       post.position.set(0, -0.22, 0);
       grp.add(pre, post);
+      // Postsynaptic ion channel receptors
+      const recMat = new T.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.32 });
+      for (let i = -2; i <= 2; i++) {
+        const rec = new T.Mesh(new T.CylinderGeometry(0.026, 0.022, 0.045, 10), recMat);
+        rec.position.set(i * 0.09, -0.16, (i % 2) * 0.04);
+        grp.add(rec);
+      }
       const vesicles: T.Mesh[] = [];
       for (let i = -2; i <= 2; i++) {
-        const ves = new T.Mesh(new T.SphereGeometry(0.028, 12, 12), new T.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.55 }));
+        const ves = new T.Mesh(new T.SphereGeometry(0.026, 12, 12), new T.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.55 }));
         ves.position.set(i * 0.075, -0.02, (i % 2) * 0.04);
         grp.add(ves);
         vesicles.push(ves);
       }
-      // Neurotransmitter release animation across synaptic cleft
       animators.push((t) => {
         vesicles.forEach((v, idx) => {
           const cycle = ((t * 0.6 + idx * 0.19) % 1);
-          v.position.y = 0.02 - cycle * 0.18;
+          v.position.y = 0.02 - cycle * 0.17;
         });
       });
     } else if (active === 'sarcomere') {
       const zMat = new T.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35 });
-      const zL = new T.Mesh(new T.BoxGeometry(0.025, 0.44, 0.26), zMat);
-      const zR = new T.Mesh(new T.BoxGeometry(0.025, 0.44, 0.26), zMat);
-      zL.position.set(-0.36, 0, 0);
-      zR.position.set(0.36, 0, 0);
+      const actinMat = new T.MeshStandardMaterial({ color: 0x34d399, roughness: 0.35 });
+      const zL = new T.Group();
+      const zR = new T.Group();
+      zL.add(new T.Mesh(new T.BoxGeometry(0.024, 0.44, 0.26), zMat));
+      zR.add(new T.Mesh(new T.BoxGeometry(0.024, 0.44, 0.26), zMat));
+      // Thin actin filaments anchored to each Z-disc
+      for (let y = -0.18; y <= 0.19; y += 0.09) {
+        const aL = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, 0.26, 8), actinMat);
+        aL.rotation.z = Math.PI / 2;
+        aL.position.set(0.13, y, 0.03);
+        zL.add(aL);
+        const aR = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, 0.26, 8), actinMat);
+        aR.rotation.z = Math.PI / 2;
+        aR.position.set(-0.13, y, -0.03);
+        zR.add(aR);
+      }
+      zL.position.set(-0.34, 0, 0);
+      zR.position.set(0.34, 0, 0);
       grp.add(zL, zR);
-      for (let y = -0.15; y <= 0.16; y += 0.1) {
-        const thick = new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 0.42, 10), new T.MeshStandardMaterial({ color: 0xdc2626 }));
+      // Thick myosin filaments + cross-bridge heads
+      const myosinMat = new T.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32 });
+      const headMat = new T.MeshStandardMaterial({ color: 0xfca5a5, roughness: 0.28 });
+      for (let y = -0.135; y <= 0.15; y += 0.09) {
+        const thick = new T.Mesh(new T.CylinderGeometry(0.016, 0.016, 0.42, 10), myosinMat);
         thick.rotation.z = Math.PI / 2;
         thick.position.set(0, y, 0);
         grp.add(thick);
+        for (const hx of [-0.15, -0.08, 0.08, 0.15]) {
+          const hd = new T.Mesh(new T.SphereGeometry(0.012, 8, 8), headMat);
+          hd.position.set(hx, y + 0.02, 0);
+          grp.add(hd);
+        }
       }
-      // Sliding filament sarcomere contraction animation
       animators.push((t) => {
         const slide = 0.34 - Math.abs(Math.sin(t * 2.2)) * 0.11;
         zL.position.x = -slide;
@@ -207,34 +269,113 @@ export function MicroEarViewer() {
     } else if (active === 'valve') {
       const ring = new T.Mesh(new T.TorusGeometry(0.28, 0.032, 14, 36), new T.MeshStandardMaterial({ color: 0xfda4af }));
       ring.rotation.x = Math.PI / 2;
-      const c1 = new T.Mesh(new T.ConeGeometry(0.2, 0.26, 18, 1, true), new T.MeshPhysicalMaterial({ color: 0xfecdd3, side: T.DoubleSide, transparent: true, opacity: 0.85 }));
-      c1.position.set(0, -0.12, 0);
-      grp.add(ring, c1);
-      // Cardiac valve systolic/diastolic pulse
+      ring.position.y = 0.12;
+      const c1 = new T.Mesh(new T.ConeGeometry(0.21, 0.24, 18, 1, true), new T.MeshPhysicalMaterial({ color: 0xfecdd3, side: T.DoubleSide, transparent: true, opacity: 0.85 }));
+      c1.position.set(0, 0.0, 0);
+      // Papillary muscles & chordae tendineae tethering valve leaflets
+      const papMat = new T.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45 });
+      const papL = new T.Mesh(new T.ConeGeometry(0.065, 0.22, 14), papMat);
+      papL.position.set(-0.15, -0.26, 0.03);
+      const papR = new T.Mesh(new T.ConeGeometry(0.065, 0.22, 14), papMat);
+      papR.position.set(0.15, -0.26, -0.03);
+      const chordMat = new T.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.82 });
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const top = new T.Vector3(Math.cos(ang) * 0.16, -0.08, Math.sin(ang) * 0.16);
+        const bot = Math.cos(ang) < 0 ? new T.Vector3(-0.15, -0.18, 0.03) : new T.Vector3(0.15, -0.18, -0.03);
+        const dir = bot.clone().sub(top);
+        const ch = new T.Mesh(new T.CylinderGeometry(0.004, 0.004, dir.length(), 6), chordMat);
+        ch.position.copy(top).lerp(bot, 0.5);
+        ch.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize());
+        grp.add(ch);
+      }
+      grp.add(ring, c1, papL, papR);
       animators.push((t) => {
         const beat = 0.82 + Math.pow(Math.max(0, Math.sin(t * 3.8)), 3) * 0.28;
         c1.scale.set(beat, 1, beat);
       });
     } else {
-      const hex = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 0.22, 6), new T.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.48 }));
-      const cv = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.28, 16), new T.MeshStandardMaterial({ color: 0x2563eb }));
+      // Classic hexagonal Hepatic Lobule with central vein, 6 portal triads & sinusoidal flow
+      const hex = new T.Mesh(
+        new T.CylinderGeometry(0.32, 0.32, 0.20, 6),
+        new T.MeshPhysicalMaterial({ color: 0x9a3412, roughness: 0.45, clearcoat: 0.18, transparent: true, opacity: 0.86 })
+      );
+      const cv = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 0.28, 16), new T.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.3 }));
       grp.add(hex, cv);
+      const artMat = new T.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 });
+      const veinMat = new T.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.3 });
+      const bileMat = new T.MeshStandardMaterial({ color: 0x10b981, roughness: 0.3 });
+      const sinuMat = new T.MeshBasicMaterial({ color: 0xf87171, transparent: true, opacity: 0.7 });
+      const beads: Array<{ mesh: T.Mesh; ang: number; phase: number }> = [];
+      for (let k = 0; k < 6; k++) {
+        const ang = (k / 6) * Math.PI * 2 + Math.PI / 6;
+        const cx = Math.cos(ang) * 0.33;
+        const cz = Math.sin(ang) * 0.33;
+        const a = new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 0.26, 10), artMat);
+        a.position.set(cx, 0, cz);
+        const v = new T.Mesh(new T.CylinderGeometry(0.022, 0.022, 0.26, 10), veinMat);
+        v.position.set(cx + Math.cos(ang + 0.35) * 0.036, 0, cz + Math.sin(ang + 0.35) * 0.036);
+        const b = new T.Mesh(new T.CylinderGeometry(0.013, 0.013, 0.26, 10), bileMat);
+        b.position.set(cx + Math.cos(ang - 0.35) * 0.034, 0, cz + Math.sin(ang - 0.35) * 0.034);
+        grp.add(a, v, b);
+        // Radiating sinusoidal vessel on top surface
+        const sRod = new T.Mesh(new T.CylinderGeometry(0.006, 0.006, 0.26, 6), sinuMat);
+        sRod.position.set(Math.cos(ang) * 0.17, 0.105, Math.sin(ang) * 0.17);
+        sRod.rotation.z = Math.PI / 2;
+        sRod.rotation.y = -ang;
+        grp.add(sRod);
+        const bead = new T.Mesh(new T.SphereGeometry(0.012, 8, 8), new T.MeshBasicMaterial({ color: 0xfef08a }));
+        bead.position.set(Math.cos(ang) * 0.22, 0.11, Math.sin(ang) * 0.22);
+        grp.add(bead);
+        beads.push({ mesh: bead, ang, phase: k / 6 });
+      }
+      animators.push((t) => {
+        beads.forEach((bd) => {
+          const u = (t * 0.35 + bd.phase) % 1;
+          const rad = 0.30 * (1 - u) + 0.05 * u;
+          bd.mesh.position.set(Math.cos(bd.ang) * rad, 0.11, Math.sin(bd.ang) * rad);
+        });
+      });
+    }
+
+    // Detect software WebGL (SwiftShader/llvmpipe) to prevent continuous rAF command-queue flooding
+    let isSoftGl = false;
+    try {
+      const gl = renderer.getContext();
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const rInfo = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
+      isSoftGl = /swiftshader|llvmpipe|software|softpipe|mesa/i.test(rInfo);
+    } catch {
+      // ignore
     }
 
     let raf = 0;
     const t0 = performance.now();
-    const tick = () => {
-      raf = requestAnimationFrame(tick);
-      const sec = (performance.now() - t0) * 0.001;
-      grp.rotation.y += active === 'ear' ? 0.0025 : 0.0055;
-      for (const fn of animators) fn(sec);
+    const renderOnce = () => {
       controls.update();
       renderer.render(scene, camera);
     };
-    tick();
+    const onControlChange = () => {
+      if (isSoftGl) renderOnce();
+    };
+    controls.addEventListener('change', onControlChange);
+    renderOnce();
+
+    if (!isSoftGl) {
+      const tick = () => {
+        raf = requestAnimationFrame(tick);
+        const sec = (performance.now() - t0) * 0.001;
+        grp.rotation.y += active === 'ear' ? 0.0025 : 0.0055;
+        for (const fn of animators) fn(sec);
+        controls.update();
+        renderer.render(scene, camera);
+      };
+      raf = requestAnimationFrame(tick);
+    }
 
     return () => {
       cancelAnimationFrame(raf);
+      controls.removeEventListener('change', onControlChange);
       controls.dispose();
       renderer.dispose();
     };

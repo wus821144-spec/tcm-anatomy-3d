@@ -1,12 +1,27 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-export type ZSystemKey = 'ligaments' | 'lymphatic' | 'nerves' | 'special';
-export type ZSpecialSub = 'sensory' | 'endocrine' | 'facial_muscle' | 'fascia' | '';
+export type ZSystemKey = 'ligaments' | 'lymphatic' | 'nerves' | 'special' | 'female_muscles' | 'female_vessels';
+export type ZSpecialSub =
+  | 'sensory'
+  | 'endocrine'
+  | 'facial_muscle'
+  | 'mastication'
+  | 'fascia'
+  | 'salivary'
+  | 'lymph_organ'
+  | 'membrane'
+  | 'meninges'
+  | 'integument'
+  | 'female_muscle'
+  | 'arterial'
+  | 'venous'
+  | '';
 
 export interface ZMetaEntry {
   system: ZSystemKey;
   sub?: ZSpecialSub;
+  sexOnly?: 'male' | 'female';
   en: string;
   la: string;
   ta2: string;
@@ -46,6 +61,8 @@ export interface ZMetaFile {
     lymphatic: number;
     nerves?: number;
     special?: number;
+    female_muscles?: number;
+    female_vessels?: number;
     osteologyRef: number;
   };
   items: Record<string, ZMetaEntry>;
@@ -87,6 +104,8 @@ export interface ZAnatomyLoadResult {
   lymphGroup: THREE.Group;
   nerveGroup: THREE.Group;
   specialGroup: THREE.Group;
+  femaleMuscleGroup: THREE.Group;
+  femaleVesselGroup: THREE.Group;
   hitTargets: THREE.Object3D[];
   nerveHitTargets: THREE.Mesh[];
   catalog: ZCatalogItem[];
@@ -154,6 +173,36 @@ function createNerveMaterial(isGanglion: boolean, clippingPlanes: THREE.Plane[])
   });
 }
 
+function createVesselMaterial(isVein: boolean, clippingPlanes: THREE.Plane[]): THREE.MeshPhysicalMaterial {
+  return new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(isVein ? '#3b82f6' : '#dc2626'),
+    emissive: new THREE.Color(isVein ? '#1e3a8a' : '#7f1d1d'),
+    emissiveIntensity: 0.16,
+    roughness: 0.26,
+    metalness: 0.05,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.24,
+    side: THREE.DoubleSide,
+    clippingPlanes,
+    clipShadows: true,
+  });
+}
+
+function createMuscleMaterial(clippingPlanes: THREE.Plane[]): THREE.MeshPhysicalMaterial {
+  return new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#b94e4c'),
+    emissive: new THREE.Color('#3b0a0a'),
+    emissiveIntensity: 0.06,
+    roughness: 0.54,
+    metalness: 0.02,
+    clearcoat: 0.16,
+    clearcoatRoughness: 0.42,
+    side: THREE.DoubleSide,
+    clippingPlanes,
+    clipShadows: true,
+  });
+}
+
 function createSpecialMaterial(sub: ZSpecialSub, clippingPlanes: THREE.Plane[]): THREE.MeshPhysicalMaterial {
   if (sub === 'endocrine') {
     return new THREE.MeshPhysicalMaterial({
@@ -170,12 +219,69 @@ function createSpecialMaterial(sub: ZSpecialSub, clippingPlanes: THREE.Plane[]):
   }
   if (sub === 'sensory') {
     return new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#fef3c7'),
+      color: new THREE.Color('#f3d5b5'),
       emissive: new THREE.Color('#78350f'),
-      emissiveIntensity: 0.12,
-      roughness: 0.34,
-      metalness: 0.06,
-      clearcoat: 0.45,
+      emissiveIntensity: 0.1,
+      roughness: 0.42,
+      metalness: 0.04,
+      clearcoat: 0.32,
+      side: THREE.DoubleSide,
+      clippingPlanes,
+      clipShadows: true,
+    });
+  }
+  if (sub === 'salivary') {
+    return new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color('#e9c46a'),
+      emissive: new THREE.Color('#78350f'),
+      emissiveIntensity: 0.08,
+      roughness: 0.48,
+      metalness: 0.02,
+      clearcoat: 0.26,
+      side: THREE.DoubleSide,
+      clippingPlanes,
+      clipShadows: true,
+    });
+  }
+  if (sub === 'lymph_organ') {
+    return createLymphMaterial(true, clippingPlanes);
+  }
+  if (sub === 'membrane') {
+    return new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color('#e2e8f0'),
+      emissive: new THREE.Color('#334155'),
+      emissiveIntensity: 0.06,
+      roughness: 0.28,
+      metalness: 0.02,
+      clearcoat: 0.65,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      clippingPlanes,
+      clipShadows: true,
+    });
+  }
+  if (sub === 'meninges') {
+    return new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color('#cbd5e1'),
+      emissive: new THREE.Color('#475569'),
+      emissiveIntensity: 0.08,
+      roughness: 0.44,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      clippingPlanes,
+      clipShadows: true,
+    });
+  }
+  if (sub === 'integument') {
+    return new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color('#f8e8dc'),
+      roughness: 0.28,
+      metalness: 0.04,
+      clearcoat: 0.72,
       side: THREE.DoubleSide,
       clippingPlanes,
       clipShadows: true,
@@ -196,26 +302,24 @@ function createSpecialMaterial(sub: ZSpecialSub, clippingPlanes: THREE.Plane[]):
       clipShadows: true,
     });
   }
-  // facial_muscle
-  return new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#c85a5a'),
-    emissive: new THREE.Color('#3b0a0a'),
-    emissiveIntensity: 0.06,
-    roughness: 0.56,
-    metalness: 0.02,
-    clearcoat: 0.14,
-    side: THREE.DoubleSide,
-    clippingPlanes,
-    clipShadows: true,
-  });
+  // facial_muscle / mastication
+  return createMuscleMaterial(clippingPlanes);
 }
 
 function labelForZSystem(sysKey: ZSystemKey, sub?: ZSpecialSub): string {
   if (sysKey === 'ligaments') return '关节韧带与滑囊';
   if (sysKey === 'lymphatic') return '淋巴系统';
   if (sysKey === 'nerves') return '周围神经与脑神经';
-  if (sub === 'sensory') return '内耳听小骨与迷路';
+  if (sysKey === 'female_muscles') return '肌肉系统（全完整女性肌群）';
+  if (sysKey === 'female_vessels') return sub === 'venous' ? '静脉系统（全完整女性）' : '动脉系统（全完整女性）';
+  if (sub === 'sensory') return '耳廓与内耳迷路';
   if (sub === 'endocrine') return '内分泌腺（真实网格）';
+  if (sub === 'salivary') return '唾液腺（腮腺）';
+  if (sub === 'lymph_organ') return '淋巴器官（扁桃体）';
+  if (sub === 'mastication') return '咀嚼肌群';
+  if (sub === 'membrane') return '浆膜囊（胸膜/网膜）';
+  if (sub === 'meninges') return '脑膜与硬脊膜';
+  if (sub === 'integument') return '皮肤附属器（指/趾甲）';
   if (sub === 'fascia') return '深筋膜与筋膜鞘';
   return '面部表情肌';
 }
@@ -223,24 +327,48 @@ function labelForZSystem(sysKey: ZSystemKey, sub?: ZSpecialSub): string {
 function descForZSystem(sysKey: ZSystemKey, sub: ZSpecialSub | undefined, termLabel: string, ta2: string): string {
   const std = `标准术语：${termLabel}${ta2 ? ` (${ta2})` : ''}。`;
   if (sysKey === 'ligaments') {
-    return `${std}源自 Z-Anatomy 真实关节韧带/关节囊/滑囊网格，支持单结构 360° 孤立观察与三轴实时剖切。`;
+    return `${std}源自 Z-Anatomy 真实关节韧带/关节囊/滑囊网格，支持单结构 360° 孤立观察与四平面实时剖切。`;
   }
   if (sysKey === 'lymphatic') {
-    return `${std}源自 Z-Anatomy 真实淋巴结与淋巴干网格，支持肌肉 X-Ray 自动透视、孤立观察与三轴剖切。`;
+    return `${std}源自 Z-Anatomy 真实淋巴结与淋巴干网格，支持肌肉 X-Ray 自动透视、孤立观察与实时剖切。`;
   }
   if (sysKey === 'nerves') {
     return `${std}源自 Z-Anatomy 周围神经/脑神经真实 3D 神经干网格，已接入 3D 进针安全雷达——针刺触及时实时预警！`;
   }
+  if (sysKey === 'female_muscles') {
+    return `${std}补齐女性模型躯干、胸腹背、颈项、上肢、手足固有肌、膈肌及盆底肌，经 7 区 A-pose 骨骼精准配准。`;
+  }
+  if (sysKey === 'female_vessels') {
+    return `${std}补齐女性模型头颈大脑动脉环、胸腹及四肢动静脉分支，与女性骨骼及脏腑空间精准对齐。`;
+  }
   if (sub === 'sensory') {
-    return `${std}补齐 BodyParts3D 缺失的内耳听小骨（锤/砧/镫骨）与骨迷路结构，点击「孤立」可超微距 360° 观察。`;
+    return `${std}补齐耳廓外耳与内耳听小骨（锤/砧/镫骨）及骨迷路结构，点击「孤立」可超微距 360° 精查。`;
   }
   if (sub === 'endocrine') {
-    return `${std}源自 Z-Anatomy 真实甲状腺与甲状旁腺三维网格，与颈前气管、颈动脉鞘及扶突/人迎穴空间对齐。`;
+    return `${std}源自 Z-Anatomy 真实甲状腺、甲状旁腺、肾上腺与脑垂体三维网格，与血管神经精准对齐。`;
+  }
+  if (sub === 'salivary') {
+    return `${std}补齐人体三大唾液腺之一的腮腺三维结构，紧邻面神经（CN VII）腮腺丛及颊车/下关穴。`;
+  }
+  if (sub === 'lymph_organ') {
+    return `${std}补齐咽淋巴环核心免疫器官腭扁桃体，位于腭舌弓与腭咽弓之间。`;
+  }
+  if (sub === 'mastication') {
+    return `${std}补齐完整咀嚼肌群（咬肌/颞肌/翼内肌），由下颌神经（V3）支配，关联下关/颊车/头维穴。`;
+  }
+  if (sub === 'membrane') {
+    return `${std}补齐胸膜与大网膜等浆膜囊结构，是胸腔气胸防线及腹腔分区教学的关键层次。`;
+  }
+  if (sub === 'meninges') {
+    return `${std}补齐大脑镰、小脑幕与硬脊膜囊，构成颅腔与椎管内重要的脑脊液与中枢保护屏障。`;
+  }
+  if (sub === 'integument') {
+    return `${std}补齐手足指（趾）甲板皮肤附属器，对应十二经井穴末端体表定位标志。`;
   }
   if (sub === 'fascia') {
     return `${std}源自 Z-Anatomy 深筋膜隔室结构，可与中医十二经筋肌链对照观察。`;
   }
-  return `${std}补齐 BodyParts3D 缺失的面部表情肌群，可与面神经（CN VII）分支及面部穴位对照学习。`;
+  return `${std}补齐面部表情肌群，可与面神经（CN VII）分支及面部穴位对照学习。`;
 }
 
 export async function loadZAnatomyMeshes(
@@ -272,14 +400,16 @@ export async function loadZAnatomyMeshes(
     }
 
     const loader = new GLTFLoader();
-    const [ligGltf, lymphGltf, nerveGltf, specialGltf] = await Promise.all([
+    const [ligGltf, lymphGltf, nerveGltf, specialGltf, fMuscleGltf, fVesselGltf] = await Promise.all([
       loader.loadAsync('/models/z_ligaments.glb').catch(() => null),
       loader.loadAsync('/models/z_lymphatic.glb').catch(() => null),
       loader.loadAsync('/models/z_nerves.glb').catch(() => null),
       loader.loadAsync('/models/z_special.glb').catch(() => null),
+      sex === 'female' ? loader.loadAsync('/models/z_female_muscles.glb').catch(() => null) : Promise.resolve(null),
+      sex === 'female' ? loader.loadAsync('/models/z_female_vessels.glb').catch(() => null) : Promise.resolve(null),
     ]);
 
-    if (!ligGltf && !lymphGltf && !nerveGltf && !specialGltf) return null;
+    if (!ligGltf && !lymphGltf && !nerveGltf && !specialGltf && !fMuscleGltf && !fVesselGltf) return null;
 
     const zCenter = new THREE.Vector3(...meta.osteoBounds.center);
     const zSize = new THREE.Vector3(...meta.osteoBounds.size);
@@ -382,6 +512,10 @@ export async function loadZAnatomyMeshes(
     nerveGroup.name = 'z_nerves_group';
     const specialGroup = new THREE.Group();
     specialGroup.name = 'z_special_group';
+    const femaleMuscleGroup = new THREE.Group();
+    femaleMuscleGroup.name = 'z_female_muscles_group';
+    const femaleVesselGroup = new THREE.Group();
+    femaleVesselGroup.name = 'z_female_vessels_group';
 
     const hitTargets: THREE.Object3D[] = [];
     const nerveHitTargets: THREE.Mesh[] = [];
@@ -397,6 +531,22 @@ export async function loadZAnatomyMeshes(
       });
 
       for (const child of meshes) {
+        const direct = meta.items[child.name];
+        const fuzzy = !direct
+          ? metaBySanitized.get(child.name.replace(/[^a-zA-Z0-9]/g, '').toLowerCase())
+          : undefined;
+        const rawEntry: ZMetaEntry = direct || fuzzy?.entry || {
+          system: sysKey,
+          sub: '',
+          en: child.name,
+          la: '',
+          ta2: '',
+        };
+        if (rawEntry.sexOnly && rawEntry.sexOnly !== sex) {
+          child.geometry?.dispose?.();
+          continue;
+        }
+
         targetGroup.attach(child);
 
         // 7-Zone Regional Skeletal Registration (Head, Thorax, Pelvis, Left/Right Arm A-Pose, Left/Right Leg)
@@ -452,17 +602,6 @@ export async function loadZAnatomyMeshes(
           }
         }
 
-        const direct = meta.items[child.name];
-        const fuzzy = !direct
-          ? metaBySanitized.get(child.name.replace(/[^a-zA-Z0-9]/g, '').toLowerCase())
-          : undefined;
-        const rawEntry: ZMetaEntry = direct || fuzzy?.entry || {
-          system: sysKey,
-          sub: '',
-          en: child.name,
-          la: '',
-          ta2: '',
-        };
         const sub: ZSpecialSub = rawEntry.sub || '';
         const cleanEn = normalizeZName(fuzzy?.rawKey || rawEntry.en || child.name);
 
@@ -478,9 +617,16 @@ export async function loadZAnatomyMeshes(
           child.material = createNerveMaterial(isGanglion, clippingPlanes);
           child.renderOrder = 5;
           nerveHitTargets.push(child);
+        } else if (sysKey === 'female_muscles') {
+          child.material = createMuscleMaterial(clippingPlanes);
+          child.renderOrder = 2;
+        } else if (sysKey === 'female_vessels') {
+          const isVein = sub === 'venous' || /\b(vein|vena|sinus)\b/i.test(cleanEn);
+          child.material = createVesselMaterial(isVein, clippingPlanes);
+          child.renderOrder = 3;
         } else {
           child.material = createSpecialMaterial(sub, clippingPlanes);
-          child.renderOrder = sub === 'fascia' ? 1 : 3;
+          child.renderOrder = sub === 'fascia' || sub === 'membrane' ? 1 : 3;
         }
 
         const zhDisplay = formatBilingual(cleanEn, activeDict);
@@ -525,8 +671,20 @@ export async function loadZAnatomyMeshes(
     processGltf(lymphGltf, lymphGroup, 'lymphatic');
     processGltf(nerveGltf, nerveGroup, 'nerves');
     processGltf(specialGltf, specialGroup, 'special');
+    processGltf(fMuscleGltf, femaleMuscleGroup, 'female_muscles');
+    processGltf(fVesselGltf, femaleVesselGroup, 'female_vessels');
 
-    return { ligamentGroup, lymphGroup, nerveGroup, specialGroup, hitTargets, nerveHitTargets, catalog };
+    return {
+      ligamentGroup,
+      lymphGroup,
+      nerveGroup,
+      specialGroup,
+      femaleMuscleGroup,
+      femaleVesselGroup,
+      hitTargets,
+      nerveHitTargets,
+      catalog,
+    };
   } catch (err) {
     console.warn('[ZAnatomyLoader] Fallback to procedural builders:', err);
     return null;

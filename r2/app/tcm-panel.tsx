@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   BookMarked,
@@ -25,8 +25,7 @@ import {
   type CarbonAccent,
   type SurfaceTheme,
 } from './plugin-registry';
-import { CtAndNotesPanel, MicroEarViewer } from './micro-ear-plugin';
-import { BooksLibraryPanel, type ClassicBook } from './books-library';
+import type { ClassicBook } from './books-library';
 import { MultiPlanarSliceSyncCard, type SlicePlane } from './slice-sync-viewer';
 import { FlashcardsReviewPanel } from './flashcards-panel';
 import { addFlashcard, recordWrongAnswer } from './study-flashcards';
@@ -40,19 +39,29 @@ import {
   type StudyBookmark,
 } from './tcm-engine';
 
-r2Plugins.register({ id: 'tcm-ziwu-linggui', name: '子午流注与灵龟八法实时开穴', version: '3.0.0', category: 'tcm' });
-r2Plugins.register({ id: 'tcm-409-acupoints', name: '国标361经穴+48经外奇穴体系', version: '3.0.0', category: 'tcm' });
-r2Plugins.register({ id: 'tcm-internal-meridians', name: '十二正经3D脏腑内景循行（属脏络腑）', version: '3.0.0', category: 'tcm' });
-r2Plugins.register({ id: 'tcm-needle-radar', name: '3D进针解剖层次与周围神经高危雷达', version: '3.0.0', category: 'tcm' });
-r2Plugins.register({ id: 'tcm-bcun-ruler', name: '3D骨度分寸同身寸标尺', version: '3.0.0', category: 'tcm' });
-r2Plugins.register({ id: 'tcm-sinews-zangfu', name: '十二经筋筋膜链与83项临床肌学库', version: '3.0.0', category: 'tcm' });
-r2Plugins.register({ id: 'z-anatomy-pns-ear', name: 'Z-Anatomy 1,019精细网格与7区女性A-pose配准', version: '3.0.0', category: 'anatomy' });
-r2Plugins.register({ id: 'offline-books-plates', name: '格氏解剖与古今图书集成离线书库', version: '3.0.0', category: 'anatomy' });
-r2Plugins.register({ id: 'realtime-clipping', name: '4平面任意角斜切、切面器官识别与24层三平面CT联动', version: '3.0.0', category: 'anatomy' });
-r2Plugins.register({ id: 'ar-passthrough', name: 'AR实景摄像头解剖透视与肌层X-Ray叠加', version: '3.0.0', category: 'anatomy' });
-r2Plugins.register({ id: 'micro-ear-3d', name: '3D动态显微解剖与25穴耳穴图谱', version: '3.0.0', category: 'anatomy' });
-r2Plugins.register({ id: 'flashcards-pins', name: '间隔记忆闪卡、自动错题本与3D空间自定义标注', version: '3.0.0', category: 'tool' });
-r2Plugins.register({ id: 'dual-theme-carbon', name: '碳墨黑/医疗白双模旗舰视觉', version: '3.0.0', category: 'theme' });
+const BooksLibraryPanel = lazy(() => import('./books-library').then((m) => ({ default: m.BooksLibraryPanel })));
+const MicroEarViewer = lazy(() => import('./micro-ear-plugin').then((m) => ({ default: m.MicroEarViewer })));
+const CtAndNotesPanel = lazy(() => import('./micro-ear-plugin').then((m) => ({ default: m.CtAndNotesPanel })));
+const KinesiologyPathologyPanel = lazy(() =>
+  import('./kinesiology-pathology').then((m) => ({ default: m.KinesiologyPathologyPanel }))
+);
+
+r2Plugins.register({ id: 'tcm-ziwu-linggui', name: '子午流注与灵龟八法实时开穴', version: '4.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-409-acupoints', name: '国标361经穴+48经外奇穴体系', version: '4.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-internal-meridians', name: '十二正经3D脏腑内景循行（属脏络腑）', version: '4.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-needle-radar', name: '3D进针解剖层次与周围神经高危雷达', version: '4.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-bcun-ruler', name: '3D骨度分寸同身寸标尺', version: '4.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-sinews-zangfu', name: '十二经筋筋膜链与83项临床肌学库', version: '4.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'complete-female-anatomy', name: '男女双完整解剖（Z-Anatomy 1,905网格含女性全肌/血管/脏器）', version: '4.0.0', category: 'anatomy' });
+r2Plugins.register({ id: 'live-physiology', name: '活体3D心动搏动、双肺呼吸、肋廓扩张与血流粒子', version: '4.0.0', category: 'anatomy' });
+r2Plugins.register({ id: 'kinesiology-pathology', name: '10关节3D运动学主/拮抗肌动态与6项临床病理对照', version: '4.0.0', category: 'anatomy' });
+r2Plugins.register({ id: 'regional-oi-exam', name: '8大局部解剖专场、骨起止点红蓝贴标与16题全身3D指认考', version: '4.0.0', category: 'tool' });
+r2Plugins.register({ id: 'offline-books-plates', name: '格氏解剖与古今图书集成离线书库', version: '4.0.0', category: 'anatomy' });
+r2Plugins.register({ id: 'realtime-clipping', name: '4平面任意角斜切、切面器官识别与24层三平面CT联动', version: '4.0.0', category: 'anatomy' });
+r2Plugins.register({ id: 'ar-passthrough', name: 'AR实景摄像头解剖透视与Android真机权限适配', version: '4.0.0', category: 'anatomy' });
+r2Plugins.register({ id: 'micro-ear-3d', name: '3D动态显微解剖与25穴耳穴图谱', version: '4.0.0', category: 'anatomy' });
+r2Plugins.register({ id: 'flashcards-pins', name: '间隔记忆闪卡、自动错题本与3D空间自定义标注', version: '4.0.0', category: 'tool' });
+r2Plugins.register({ id: 'dual-theme-carbon', name: '碳墨黑/医疗白双模旗舰视觉', version: '4.0.0', category: 'theme' });
 
 export interface Point3D {
   name: string;
@@ -220,6 +229,7 @@ export function TcmOverlay({
 }: TcmOverlayProps) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<TcmTabId>('ziwu');
+  const [microSubMode, setMicroSubMode] = useState<'micro' | 'kinesiology'>('micro');
   const [accent, setAccent] = useState<CarbonAccent>(() => loadSavedCarbonAccent());
   const [localTheme, setLocalTheme] = useState<SurfaceTheme>(() => surfaceTheme || loadSavedSurfaceTheme());
   const [bundle, setBundle] = useState<TcmBundle | null>(null);
@@ -445,7 +455,7 @@ export function TcmOverlay({
           <aside className="tcm-sheet glass" onClick={(e) => e.stopPropagation()}>
             <div className="tcm-sheet-head">
               <div>
-                <div className="tcm-eyebrow">岐黄3D解剖 Pro 3.0 · 纯离线 {r2Plugins.list().length} 引擎</div>
+                <div className="tcm-eyebrow">岐黄3D解剖 Pro 4.0 · 纯离线 {r2Plugins.list().length} 引擎</div>
                 <h2>中医经络 · 409穴 · 典籍与临床工作台</h2>
               </div>
               <button type="button" className="tcm-close" onClick={() => setOpen(false)} aria-label="关闭">
@@ -531,7 +541,7 @@ export function TcmOverlay({
                 <BookOpen size={13} /> 病案闪卡
               </button>
               <button type="button" className={tab === 'micro' ? 'active' : ''} onClick={() => setTab('micro')}>
-                <Activity size={13} /> 显微耳穴
+                <Activity size={13} /> 运动显微
               </button>
               <button type="button" className={tab === 'notes' ? 'active' : ''} onClick={() => setTab('notes')}>
                 <FileText size={13} /> 影像书签
@@ -893,14 +903,16 @@ export function TcmOverlay({
 
               {/* TAB 4: Offline Books & 30 Public-Domain Plates Library */}
               {tab === 'books' && (
-                <BooksLibraryPanel
-                  classics={bundle?.classics || []}
-                  onFocusPointName={focusPointByName}
-                  onSelectMeridian={(m) => {
-                    selectMeridian(m);
-                    setOpen(false);
-                  }}
-                />
+                <Suspense fallback={<div className="tcm-item-card static">正在载入离线医学典籍与高清图谱...</div>}>
+                  <BooksLibraryPanel
+                    classics={bundle?.classics || []}
+                    onFocusPointName={focusPointByName}
+                    onSelectMeridian={(m) => {
+                      selectMeridian(m);
+                      setOpen(false);
+                    }}
+                  />
+                </Suspense>
               )}
 
               {/* TAB 5: Flashcards & Wrong-Answer Notebook + 12 Interactive Clinical OSCE Cases + Prescriptions */}
@@ -1016,8 +1028,43 @@ export function TcmOverlay({
                 </div>
               )}
 
-              {/* TAB 6: Upgraded 3D Micro-Anatomy & 24-Point Ear Atlas */}
-              {tab === 'micro' && <MicroEarViewer />}
+              {/* TAB 6: Upgraded 3D Micro-Anatomy & 25-Point Ear Atlas + 10-Joint Kinesiology & 6 Clinical Pathologies */}
+              {tab === 'micro' && (
+                <div className="tcm-stack">
+                  <div className="tcm-chip-row">
+                    <button
+                      type="button"
+                      className={microSubMode === 'kinesiology' ? 'active' : ''}
+                      onClick={() => setMicroSubMode('kinesiology')}
+                    >
+                      🏃 10关节运动学与6项临床病理
+                    </button>
+                    <button
+                      type="button"
+                      className={microSubMode === 'micro' ? 'active' : ''}
+                      onClick={() => setMicroSubMode('micro')}
+                    >
+                      🔬 3D显微解剖与25穴耳穴
+                    </button>
+                  </div>
+                  <Suspense fallback={<div className="tcm-item-card static">正在初始化 3D 动态解剖模型...</div>}>
+                    {microSubMode === 'kinesiology' ? (
+                      <KinesiologyPathologyPanel
+                        onHighlightMainMuscles={(keywords, label, meridian, points) => {
+                          onHighlightSinewKeywords?.(keywords, label, meridian, points);
+                          setOpen(false);
+                        }}
+                        onHighlightPoints={(points) => {
+                          onHighlightPointNames?.(points);
+                          setOpen(false);
+                        }}
+                      />
+                    ) : (
+                      <MicroEarViewer />
+                    )}
+                  </Suspense>
+                </div>
+              )}
 
               {/* TAB 7: Multi-Planar CT Atlas + Offline Scene Bookmarks + Notes */}
               {tab === 'notes' && (
@@ -1117,7 +1164,9 @@ export function TcmOverlay({
                       setOpen(false);
                     }}
                   />
-                  <CtAndNotesPanel />
+                  <Suspense fallback={null}>
+                    <CtAndNotesPanel />
+                  </Suspense>
                 </div>
               )}
             </div>

@@ -1,6 +1,6 @@
 import { flushSync } from 'react-dom';
 import { registerAtlasTools } from './agent-tools';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowUpRight,
@@ -8,12 +8,14 @@ import {
   BookmarkPlus,
   Camera,
   CheckSquare,
+  ChevronDown,
   ChevronRight,
   Crosshair,
   Eye,
   EyeOff,
   Focus,
   GraduationCap,
+  Heart,
   Info,
   Layers3,
   MapPin,
@@ -64,13 +66,16 @@ import { readProgress, saveProgress } from './study-progress';
 import { TcmOverlay, type Point3D } from './tcm-panel';
 import { loadBilingualDict, formatBilingualName, matchesBilingualQuery, type BilingualMap } from './bilingual-dict';
 import { getChineseAnatomyExplanation } from './r2-bone-landmarks';
-import { RelatedPlatesStrip } from './books-library';
-import { DrawAnnotationOverlay } from './draw-overlay';
 import { lookupMuscleClinical } from './muscle-clinical-db';
 import { MultiPlanarSliceSyncCard, type SlicePlane } from './slice-sync-viewer';
-import { ArPassThroughLayer } from './ar-mode';
 import { FlashcardsReviewPanel } from './flashcards-panel';
 import { INTERNAL_MERIDIAN_DEFS } from './meridian-internal-paths';
+import {
+  REGIONAL_PRESETS,
+  MODEL_QUIZ_BANK,
+  matchesModelQuizTarget,
+  type RegionalPreset,
+} from './regional-presets';
 import {
   addFlashcard,
   addSpatialPin,
@@ -92,6 +97,16 @@ import {
   type NeedleSimulationReport,
   type StudyBookmark,
 } from './tcm-engine';
+
+const DrawAnnotationOverlay = lazy(() =>
+  import('./draw-overlay').then((m) => ({ default: m.DrawAnnotationOverlay }))
+);
+const ArPassThroughLayer = lazy(() =>
+  import('./ar-mode').then((m) => ({ default: m.ArPassThroughLayer }))
+);
+const RelatedPlatesStrip = lazy(() =>
+  import('./books-library').then((m) => ({ default: m.RelatedPlatesStrip }))
+);
 
 const DEFAULT_CLIPPING: ClippingConfig = {
   axial: { enabled: false, value: 0.55, flip: false },
@@ -219,6 +234,23 @@ export default function Home() {
   const [boneQuiz, setBoneQuiz] = useState<string>('');
   const pinsRef = useRef<any[]>([]);
 
+  // Pro 4.0 Living Physiology, 8 Regional Presets, Bone O/I Maps & 16-Item Whole-Body 3D Practical Exam
+  const [livePhysio, setLivePhysio] = useState(false);
+  const [liveBpm, setLiveBpm] = useState(72);
+  const [liveBreathRate, setLiveBreathRate] = useState(14);
+  const [liveBloodFlow, setLiveBloodFlow] = useState(true);
+  const [showBoneAttachments, setShowBoneAttachments] = useState(true);
+  const [activeRegionalId, setActiveRegionalId] = useState('');
+  const [regionalCamera, setRegionalCamera] = useState<{
+    targetYRatio: number;
+    offset: [number, number, number];
+    seq: number;
+  } | null>(null);
+  const [showRegionalList, setShowRegionalList] = useState(false);
+  const [modelQuizIdx, setModelQuizIdx] = useState<number | null>(null);
+  const [modelQuizScore, setModelQuizScore] = useState(0);
+  const [modelQuizFeedback, setModelQuizFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+
   // Study Tours, Quizzes & Flashcards State
   const [studyView, setStudyView] = useState<'list' | 'tour' | 'quiz' | 'flashcards'>('list');
   const [activeTour, setActiveTour] = useState<Tour | null>(null);
@@ -308,6 +340,11 @@ export default function Home() {
     setStudyView('list');
     setActiveTour(null);
     setTourStep(0);
+    setLivePhysio(false);
+    setActiveRegionalId('');
+    setRegionalCamera(null);
+    setModelQuizIdx(null);
+    setModelQuizFeedback(null);
 
     fetch(edition(sex).manifest, { signal: abort.signal })
       .then((r) => {
@@ -380,10 +417,39 @@ export default function Home() {
   };
 
   const parts = useMemo(() => new Map(atlas?.parts.map((p) => [p.id, p])), [atlas]);
-  const counts = useMemo(
-    () => Object.fromEntries(SYSTEMS.map((s) => [s.id, atlas?.parts.filter((p) => p.system === s.id).length ?? 0])),
-    [atlas]
-  );
+  const counts = useMemo(() => {
+    const map: Record<string, number> = Object.fromEntries(
+      SYSTEMS.map((s) => [s.id, atlas?.parts.filter((p) => p.system === s.id).length ?? 0])
+    );
+    for (const ex of extraCatalog) {
+      const sk = ex.sysKey || '';
+      const sub = ex.sub || '';
+      const en = String(ex.en || '').toLowerCase();
+      if (sk === 'ligaments') map.connective = (map.connective || 0) + 1;
+      else if (sk === 'lymphatic') map.lymphatic = (map.lymphatic || 0) + 1;
+      else if (sk === 'nerves') map.nervous = (map.nervous || 0) + 1;
+      else if (sk === 'female_muscles') map.muscular = (map.muscular || 0) + 1;
+      else if (sk === 'female_vessels') {
+        if (sub === 'venous') map.venous = (map.venous || 0) + 1;
+        else map.arterial = (map.arterial || 0) + 1;
+      } else if (sk === 'special') {
+        if (sub === 'sensory') map.sensory = (map.sensory || 0) + 1;
+        else if (sub === 'endocrine') map.endocrine = (map.endocrine || 0) + 1;
+        else if (sub === 'fascia') map.connective = (map.connective || 0) + 1;
+        else if (sub === 'salivary') map.digestive = (map.digestive || 0) + 1;
+        else if (sub === 'lymph_organ') map.lymphatic = (map.lymphatic || 0) + 1;
+        else if (sub === 'meninges') map.nervous = (map.nervous || 0) + 1;
+        else if (sub === 'integument') map.integumentary = (map.integumentary || 0) + 1;
+        else if (sub === 'membrane') {
+          if (en.includes('pleura')) map.respiratory = (map.respiratory || 0) + 1;
+          else map.digestive = (map.digestive || 0) + 1;
+        } else {
+          map.muscular = (map.muscular || 0) + 1;
+        }
+      }
+    }
+    return map;
+  }, [atlas, extraCatalog]);
   const activeSystems = SYSTEMS.filter((s) => counts[s.id] > 0);
   const selectedParts = state.selected.map((id) => parts.get(id)).filter((p): p is NonNullable<typeof p> => !!p);
   const selected = selectedParts[0];
@@ -399,6 +465,14 @@ export default function Home() {
         ? lookupMuscleClinical(chosen.name, formatBilingualName(chosen.name, zhDict))
         : null,
     [chosen, isMuscleSystem, zhDict]
+  );
+  const extraMuscleClinical = useMemo(
+    () =>
+      extraInfo &&
+      (extraInfo.sysKey === 'female_muscles' || extraInfo.sub === 'facial_muscle' || extraInfo.sub === 'mastication')
+        ? lookupMuscleClinical(extraInfo.en || extraInfo.name, extraInfo.name)
+        : null,
+    [extraInfo]
   );
 
   const visibleCount = useMemo(() => {
@@ -446,6 +520,88 @@ export default function Home() {
       .slice(0, 15);
   }, [query, extraCatalog]);
 
+  const applyRegionalPreset = (preset: RegionalPreset) => {
+    pushHistory();
+    setPeelLevel(0);
+    setHiddenIds([]);
+    setIsolatedExtraId('');
+    setExtraInfo(null);
+    setActiveRegionalId(preset.id);
+    setShowLigaments(preset.showLigaments);
+    setState((s) => ({
+      ...s,
+      visible: preset.visible,
+      selected: [],
+      isolate: false,
+      explode: 0,
+      rotate: false,
+    }));
+    setRegionalCamera((prev) => ({
+      targetYRatio: preset.targetYRatio,
+      offset: preset.cameraOffset,
+      seq: (prev?.seq ?? 0) + 1,
+    }));
+    setHighlightPointNames(preset.tcmPoints);
+    setShowPoints3D(true);
+    setLinkedBanner(`局部解剖专场：${preset.name}（重点：${preset.keyStructures.join(' · ')}）`);
+    setPanel(null);
+  };
+
+  const advanceModelQuiz = (nextIndex: number) => {
+    if (nextIndex >= MODEL_QUIZ_BANK.length) {
+      setModelQuizFeedback({
+        ok: true,
+        msg: `🎉 全身 3D 实操指认考核完成！共答对 ${modelQuizScore + 1}/${MODEL_QUIZ_BANK.length} 题。`,
+      });
+      setTimeout(() => {
+        setModelQuizIdx(null);
+        setModelQuizFeedback(null);
+      }, 2400);
+      return;
+    }
+    const nxt = MODEL_QUIZ_BANK[nextIndex];
+    setModelQuizIdx(nextIndex);
+    setModelQuizFeedback(null);
+    setState((s) => ({ ...s, visible: nxt.recommendedSystems, selected: [], isolate: false, explode: 0 }));
+  };
+
+  const startModelQuiz = () => {
+    const first = MODEL_QUIZ_BANK[0];
+    setModelQuizIdx(0);
+    setModelQuizScore(0);
+    setModelQuizFeedback(null);
+    setPeelLevel(0);
+    setHiddenIds([]);
+    setIsolatedExtraId('');
+    setExtraInfo(null);
+    setState((s) => ({ ...s, visible: first.recommendedSystems, selected: [], isolate: false, explode: 0 }));
+    setPanel(null);
+  };
+
+  const gradeModelQuizTap = (enName: string, zhName: string) => {
+    if (modelQuizIdx === null) return;
+    const item = MODEL_QUIZ_BANK[modelQuizIdx];
+    if (!item) return;
+    const hit = matchesModelQuizTarget(item, enName, zhName);
+    if (hit) {
+      setModelQuizScore((sc) => sc + 1);
+      setModelQuizFeedback({ ok: true, msg: `✓ 精准定位【${item.targetNameZh}】！${item.explanation}` });
+      const nextIdx = modelQuizIdx + 1;
+      setTimeout(() => advanceModelQuiz(nextIdx), 1150);
+    } else {
+      const picked = zhName || enName;
+      setModelQuizFeedback({ ok: false, msg: `✕ 点中了「${picked}」· 提示：${item.hint}` });
+      recordWrongAnswer({
+        source: 'anatomy',
+        question: item.promptZh,
+        wrongChoice: picked,
+        correctAnswer: item.targetNameZh,
+        explanation: item.explanation,
+      });
+      setFlashRefresh((n) => n + 1);
+    }
+  };
+
   const choose = (c: Concept) => {
     setExtraInfo(null);
     setChosen(c);
@@ -477,6 +633,9 @@ export default function Home() {
       return { ...s, selected: nextSel, isolate: false, rotate: false };
     });
     setPanel(null);
+    if (modelQuizIdx !== null) {
+      gradeModelQuizTap(p.name, formatBilingualName(p.name, zhDict).split(' · ')[0]);
+    }
   };
 
   const toggleSystem = (id: SystemId) => {
@@ -544,6 +703,11 @@ export default function Home() {
     setShowInternalMeridian(false);
     setArMode(false);
     setArXray(false);
+    setLivePhysio(false);
+    setActiveRegionalId('');
+    setRegionalCamera(null);
+    setModelQuizIdx(null);
+    setModelQuizFeedback(null);
     setChosen(null);
     setDetails(false);
     setExtraInfo(null);
@@ -720,24 +884,28 @@ export default function Home() {
 
   return (
     <main className={`studio ${arMode ? 'ar-active' : ''}`}>
-      <ArPassThroughLayer
-        active={arMode}
-        arXray={arXray}
-        showPoints3D={showPoints3D}
-        showInternalMeridian={showInternalMeridian}
-        onToggleArXray={setArXray}
-        onTogglePoints3D={setShowPoints3D}
-        onToggleInternalMeridian={(v) => {
-          setShowInternalMeridian(v);
-          if (v && (activeMeridian === '全部' || activeMeridian === '经外奇穴')) {
-            setActiveMeridian('手太阴肺经');
-          }
-        }}
-        onExit={() => {
-          setArMode(false);
-          setArXray(false);
-        }}
-      />
+      {arMode && (
+        <Suspense fallback={null}>
+          <ArPassThroughLayer
+            active={arMode}
+            arXray={arXray}
+            showPoints3D={showPoints3D}
+            showInternalMeridian={showInternalMeridian}
+            onToggleArXray={setArXray}
+            onTogglePoints3D={setShowPoints3D}
+            onToggleInternalMeridian={(v) => {
+              setShowInternalMeridian(v);
+              if (v && (activeMeridian === '全部' || activeMeridian === '经外奇穴')) {
+                setActiveMeridian('手太阴肺经');
+              }
+            }}
+            onExit={() => {
+              setArMode(false);
+              setArXray(false);
+            }}
+          />
+        </Suspense>
+      )}
 
       {atlas && (
         <AnatomyScene
@@ -748,6 +916,12 @@ export default function Home() {
             surfaceTheme,
             arMode,
             arXray,
+            livePhysio,
+            liveBpm,
+            liveBreathRate,
+            liveBloodFlow,
+            showBoneAttachments,
+            regionalCamera: regionalCamera ?? undefined,
             hiddenIds,
             fadedIds,
             isolatedExtraId,
@@ -790,6 +964,9 @@ export default function Home() {
                 setDetails(false);
                 setChosen(null);
                 setState((s) => (s.selected.length ? { ...s, selected: [], isolate: false } : s));
+              }
+              if (modelQuizIdx !== null && info?.name) {
+                gradeModelQuizTap(String(info.en || info.name), String(info.name).split(' · ')[0]);
               }
               if (boneQuiz && info && info.isQuizHit === false && info.name) {
                 recordWrongAnswer({
@@ -859,7 +1036,7 @@ export default function Home() {
         <h1>
           {t('title')}
           <Badge variant="outline" className="edition">
-            PRO 3.0
+            PRO 4.0
           </Badge>
         </h1>
         <div className="identity-meta">
@@ -873,7 +1050,7 @@ export default function Home() {
             <SelectContent className="anatomy-choice-menu">
               {EDITIONS.map((e) => (
                 <SelectItem key={e.sex} value={e.sex}>
-                  {e.sex === 'female' ? '成年女性标准体 (HRA)' : '成年男性标准体 (BP3D)'}
+                  {e.sex === 'female' ? '成年女性标准体 (完整版)' : '成年男性标准体 (BP3D)'}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -895,6 +1072,28 @@ export default function Home() {
         >
           <BookMarked size={17} />
           <span>典籍图谱</span>
+        </Button>
+        <Button
+          variant="ghost"
+          className={livePhysio ? 'active' : ''}
+          onClick={() => {
+            const next = !livePhysio;
+            setLivePhysio(next);
+            if (next) {
+              setIsolatedExtraId('');
+              setPeelLevel(0);
+              setState((s) => ({
+                ...s,
+                isolate: false,
+                explode: 0,
+                visible: Array.from(new Set([...s.visible, 'skeletal', 'cardiac', 'respiratory', 'arterial', 'venous'])) as SystemId[],
+              }));
+            }
+          }}
+          title="活体 3D 心跳搏动、双肺呼吸、肋廓扩张与血流粒子"
+        >
+          <Heart size={16} />
+          <span>活体</span>
         </Button>
         <Button
           variant="ghost"
@@ -977,6 +1176,7 @@ export default function Home() {
               pushHistory();
               setPeelLevel(0);
               setHiddenIds([]);
+              setActiveRegionalId('');
               setState((s) => ({ ...s, selected: [], isolate: false, visible: activeSystems.map((x) => x.id) }));
             }}
           >
@@ -988,6 +1188,7 @@ export default function Home() {
             onClick={() => {
               pushHistory();
               setPeelLevel(0);
+              setActiveRegionalId('');
               setState((s) => ({ ...s, selected: [], isolate: false, visible: ['skeletal'] }));
             }}
           >
@@ -1004,6 +1205,7 @@ export default function Home() {
             onClick={() => {
               pushHistory();
               setPeelLevel(0);
+              setActiveRegionalId('');
               setState((s) => ({
                 ...s,
                 selected: [],
@@ -1019,8 +1221,36 @@ export default function Home() {
             aria-pressed={showLigaments}
             onClick={() => setShowLigaments((v) => !v)}
           >
-            韧带521
+            韧带511
           </Button>
+        </div>
+
+        {/* Pro 4.0: Collapsible 8 Regional Anatomy One-Click Presets */}
+        <div style={{ padding: '4px 10px 6px' }}>
+          <button
+            type="button"
+            className={`regional-chip ${showRegionalList ? 'active' : ''}`}
+            style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '5px 9px' }}
+            onClick={() => setShowRegionalList((v) => !v)}
+          >
+            <span>🧭 局部解剖专场 ({REGIONAL_PRESETS.length})</span>
+            <ChevronDown size={13} style={{ transform: showRegionalList ? 'rotate(180deg)' : 'none', transition: 'transform 160ms ease' }} />
+          </button>
+          {showRegionalList && (
+            <div className="regional-grid">
+              {REGIONAL_PRESETS.map((rp) => (
+                <button
+                  key={rp.id}
+                  type="button"
+                  className={`regional-chip ${activeRegionalId === rp.id ? 'active' : ''}`}
+                  title={rp.summary}
+                  onClick={() => applyRegionalPreset(rp)}
+                >
+                  {rp.name}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="system-list">
@@ -1109,14 +1339,19 @@ export default function Home() {
                     const ensureExtraLayerVisible = () => {
                       const sysKey = it.sysKey || '';
                       const sub = it.sub || '';
+                      const en = String(it.en || '').toLowerCase();
                       setHiddenExtraIds((prev) => prev.filter((id) => id !== it.id));
                       if (sysKey === 'ligaments' || sub === 'fascia' || it.system.includes('韧带')) setShowLigaments(true);
                       const needSys: SystemId[] = [];
-                      if (sysKey === 'lymphatic' || it.system.includes('淋巴')) needSys.push('lymphatic');
-                      if (sysKey === 'nerves' || it.system.includes('神经')) needSys.push('nervous');
-                      if (sub === 'sensory' || it.system.includes('内耳')) needSys.push('sensory');
+                      if (sysKey === 'lymphatic' || sub === 'lymph_organ' || it.system.includes('淋巴')) needSys.push('lymphatic');
+                      if (sysKey === 'nerves' || sub === 'meninges' || it.system.includes('神经') || it.system.includes('脑膜')) needSys.push('nervous');
+                      if (sub === 'sensory' || it.system.includes('耳')) needSys.push('sensory');
                       if (sub === 'endocrine' || it.system.includes('内分泌')) needSys.push('endocrine');
-                      if (sub === 'facial_muscle' || it.system.includes('表情肌')) needSys.push('muscular');
+                      if (sysKey === 'female_muscles' || sub === 'facial_muscle' || sub === 'mastication' || it.system.includes('肌')) needSys.push('muscular');
+                      if (sysKey === 'female_vessels') needSys.push(sub === 'venous' ? 'venous' : 'arterial');
+                      if (sub === 'salivary' || (sub === 'membrane' && !en.includes('pleura'))) needSys.push('digestive');
+                      if (sub === 'membrane' && en.includes('pleura')) needSys.push('respiratory');
+                      if (sub === 'integument') needSys.push('integumentary');
                       if (needSys.length) {
                         setState((s) => ({
                           ...s,
@@ -1487,6 +1722,14 @@ export default function Home() {
                 <Button
                   variant="ghost"
                   className="tour-card"
+                  onClick={startModelQuiz}
+                >
+                  <strong>🎯 全身 3D 实操指认考核 ({MODEL_QUIZ_BANK.length} 题)</strong>
+                  <span>直接在 3D 人体模型上点击指定骨骼/脏腑/神经/肌肉，即时判分并自动收入错题本</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="tour-card"
                   onClick={() => setStudyView('flashcards')}
                 >
                   <strong>间隔记忆闪卡与错题本 (SM-2)</strong>
@@ -1657,106 +1900,264 @@ export default function Home() {
         </section>
       )}
 
-      {/* Active Sinew / Zang-Fu Linked Banner */}
-      {linkedBanner && (
-        <div className="linked-banner glass">
-          <span>
-            <Sparkles size={13} style={{ display: 'inline', marginRight: 6 }} />
-            {linkedBanner}
-          </span>
-          <button
-            type="button"
-            className="tcm-close"
-            style={{ width: 24, height: 24 }}
-            onClick={() => {
-              setLinkedIds([]);
-              setLinkedBanner('');
-              setHighlightPointNames([]);
-            }}
-          >
-            <X size={13} />
-          </button>
-        </div>
-      )}
+      {/* Unified Top HUD Stack — prevents all top banners from ever overlapping on Desktop or Mobile */}
+      <div className="top-hud-stack">
+        {/* Living 3D Physiology Control Bar (Heartbeat + Breathing Lungs + Rib Expansion + Blood Flow) */}
+        {livePhysio && (
+          <div className="live-hud-bar glass" role="region" aria-label="活体3D生理搏动控制">
+            <Heart size={14} style={{ color: '#f43f5e' }} />
+            <strong>活体生理</strong>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5 }}>
+              心率 <b>{liveBpm}</b> bpm
+              <input
+                type="range"
+                min={50}
+                max={140}
+                value={liveBpm}
+                onChange={(e) => setLiveBpm(Number(e.target.value))}
+                style={{ width: 68 }}
+              />
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5 }}>
+              呼吸 <b>{liveBreathRate}</b> 次/分
+              <input
+                type="range"
+                min={8}
+                max={28}
+                value={liveBreathRate}
+                onChange={(e) => setLiveBreathRate(Number(e.target.value))}
+                style={{ width: 54 }}
+              />
+            </label>
+            <button
+              type="button"
+              className={`tcm-theme-pill ${liveBloodFlow ? 'active' : ''}`}
+              onClick={() => setLiveBloodFlow((v) => !v)}
+            >
+              体肺循环血流 {liveBloodFlow ? '开' : '关'}
+            </button>
+            <button
+              type="button"
+              className="tcm-close"
+              style={{ width: 24, height: 24 }}
+              onClick={() => setLivePhysio(false)}
+              aria-label="关闭活体模式"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        )}
 
-      {/* 3D Internal Meridian Organ Pathway Banner (属脏络腑 · 灵枢经脉内景循行) */}
-      {showInternalMeridian && activeInternalDef && (
-        <div className="internal-meridian-banner glass" role="region" aria-label="3D脏腑内景循行">
-          <div className="imb-head">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <Sparkles size={13} style={{ color: '#facc15' }} />
-              <strong>内景循行 · {activeInternalDef.meridian}</strong>
-              <span className="imb-badge belong">{activeInternalDef.primaryOrgan}</span>
-              <span className="imb-badge connect">{activeInternalDef.pairedOrgan}</span>
+        {/* Whole-Body 3D Pin-on-Model Practical Exam Bar */}
+        {modelQuizIdx !== null && MODEL_QUIZ_BANK[modelQuizIdx] && (
+          <div className="internal-meridian-banner glass" role="region" aria-label="全身3D实操指认考核">
+            <div className="imb-head">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span className="imb-badge belong">
+                  实操考核 {modelQuizIdx + 1}/{MODEL_QUIZ_BANK.length} · 得分 {modelQuizScore}
+                </span>
+                <strong style={{ fontSize: 12.5 }}>{MODEL_QUIZ_BANK[modelQuizIdx].promptZh}</strong>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <button
+                  type="button"
+                  className="tcm-theme-pill"
+                  onClick={() => advanceModelQuiz(modelQuizIdx + 1)}
+                >
+                  跳过
+                </button>
+                <button
+                  type="button"
+                  className="tcm-close"
+                  style={{ width: 24, height: 24 }}
+                  onClick={() => {
+                    setModelQuizIdx(null);
+                    setModelQuizFeedback(null);
+                  }}
+                  aria-label="退出3D指认考"
+                >
+                  <X size={13} />
+                </button>
+              </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <select
-                className="imb-select"
-                aria-label="切换内景经脉"
-                value={activeInternalMeridianName}
-                onChange={(e) => setActiveMeridian(e.target.value)}
-              >
-                {Object.keys(INTERNAL_MERIDIAN_DEFS).map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
+            <p className="imb-quote" style={{ color: modelQuizFeedback ? (modelQuizFeedback.ok ? '#34d399' : '#fbbf24') : undefined }}>
+              {modelQuizFeedback ? modelQuizFeedback.msg : `提示：${MODEL_QUIZ_BANK[modelQuizIdx].hint}`}
+            </p>
+          </div>
+        )}
+
+        {/* Active Sinew / Zang-Fu / Regional Linked Banner */}
+        {linkedBanner && (
+          <div className="linked-banner glass">
+            <span>
+              <Sparkles size={13} style={{ display: 'inline', marginRight: 6 }} />
+              {linkedBanner}
+            </span>
+            <button
+              type="button"
+              className="tcm-close"
+              style={{ width: 24, height: 24 }}
+              onClick={() => {
+                setLinkedIds([]);
+                setLinkedBanner('');
+                setHighlightPointNames([]);
+                setActiveRegionalId('');
+              }}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        )}
+
+        {/* 3D Internal Meridian Organ Pathway Banner (属脏络腑 · 灵枢经脉内景循行) */}
+        {showInternalMeridian && activeInternalDef && (
+          <div className="internal-meridian-banner glass" role="region" aria-label="3D脏腑内景循行">
+            <div className="imb-head">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <Sparkles size={13} style={{ color: '#facc15' }} />
+                <strong>内景循行 · {activeInternalDef.meridian}</strong>
+                <span className="imb-badge belong">{activeInternalDef.primaryOrgan}</span>
+                <span className="imb-badge connect">{activeInternalDef.pairedOrgan}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <select
+                  className="imb-select"
+                  aria-label="切换内景经脉"
+                  value={activeInternalMeridianName}
+                  onChange={(e) => setActiveMeridian(e.target.value)}
+                >
+                  {Object.keys(INTERNAL_MERIDIAN_DEFS).map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="tcm-close"
+                  style={{ width: 24, height: 24 }}
+                  onClick={() => setShowInternalMeridian(false)}
+                  aria-label="关闭内景循行"
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            </div>
+            <p className="imb-quote">《灵枢·经脉》：{activeInternalDef.classicQuote}</p>
+          </div>
+        )}
+
+        {/* Isolated Bone 3D Landmark Quiz & Red/Blue Origin-Insertion Attachment Map Bar */}
+        {state.isolate && selectedParts.length > 0 && (
+          <div className="bone-quiz-bar glass">
+            <button
+              type="button"
+              className={`tcm-theme-pill ${showBoneAttachments ? 'active' : ''}`}
+              onClick={() => setShowBoneAttachments((v) => !v)}
+              title="在孤立骨骼表面显示红色起点 / 蓝色止点 3D 附着贴标"
+            >
+              🔴🔵 肌起止点贴标 {showBoneAttachments ? '开' : '关'}
+            </button>
+            {bonePins.length > 0 &&
+              (!boneQuiz ? (
+                <button
+                  type="button"
+                  className="tcm-action-btn"
+                  style={{ borderRadius: 999, padding: '5px 14px' }}
+                  onClick={() => {
+                    const p = bonePins[Math.floor(Math.random() * bonePins.length)];
+                    setBoneQuiz(p?.name || '');
+                  }}
+                >
+                  🎯 骨标测验 ({bonePins.length})
+                </button>
+              ) : (
+                <>
+                  <span style={{ fontSize: 12.5, fontWeight: 700 }}>请在 3D 骨骼上点出：【{boneQuiz}】</span>
+                  <button
+                    type="button"
+                    className="tcm-theme-pill active"
+                    onClick={() => {
+                      const p = bonePins[Math.floor(Math.random() * bonePins.length)];
+                      setBoneQuiz(p?.name || '');
+                    }}
+                  >
+                    换一题
+                  </button>
+                  <button type="button" className="tcm-theme-pill" onClick={() => setBoneQuiz('')}>
+                    退出
+                  </button>
+                </>
+              ))}
+          </div>
+        )}
+
+        {/* 3D Two-Point Free Distance Caliper HUD Bar */}
+        {caliperMode && (
+          <div className="caliper-hud-bar glass" role="status" aria-label="3D自由测距尺">
+            <Crosshair size={14} style={{ color: '#38bdf8' }} />
+            {caliperInfo.count === 0 && <span>3D 自由测距 · 请在 3D 人体表面点击第 1 个测量点</span>}
+            {caliperInfo.count === 1 && (
+              <span>
+                起点【{caliperInfo.fromLabel}】已锁定 · 请点击第 2 个测量点
+              </span>
+            )}
+            {caliperInfo.count === 2 && (
+              <span>
+                {caliperInfo.fromLabel} ↔ {caliperInfo.toLabel}：
+                <strong>
+                  {caliperInfo.distMm.toFixed(1)} mm ({caliperInfo.distCun.toFixed(2)} 寸)
+                </strong>
+              </span>
+            )}
+            {caliperInfo.count > 0 && (
               <button
                 type="button"
-                className="tcm-close"
-                style={{ width: 24, height: 24 }}
-                onClick={() => setShowInternalMeridian(false)}
-                aria-label="关闭内景循行"
+                className="tcm-theme-pill"
+                onClick={() => setCaliperClearSeq((c) => c + 1)}
               >
-                <X size={13} />
+                重测
               </button>
-            </div>
+            )}
+            <button
+              type="button"
+              className="tcm-close"
+              style={{ width: 24, height: 24 }}
+              onClick={() => setCaliperMode(false)}
+              aria-label="退出3D测距"
+            >
+              <X size={13} />
+            </button>
           </div>
-          <p className="imb-quote">《灵枢·经脉》：{activeInternalDef.classicQuote}</p>
-        </div>
-      )}
+        )}
+
+        {/* 3D Custom Spatial Text Pin Mode HUD Bar */}
+        {pinMode && (
+          <div className="caliper-hud-bar glass" role="status" aria-label="3D空间文本标注">
+            <MapPin size={14} style={{ color: '#f43f5e' }} />
+            <span>
+              3D 空间图钉模式 · 点击人体表面任意位置放置随模型旋转的离线标注（当前 {customPins.length} 枚）
+            </span>
+            <button
+              type="button"
+              className="tcm-close"
+              style={{ width: 24, height: 24 }}
+              onClick={() => {
+                setPinMode(false);
+                setPendingPin(null);
+              }}
+              aria-label="退出3D图钉模式"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        )}
+      </div>
 
       {/* Flashcard Saved Toast */}
       {flashToast && (
         <div className="flash-toast glass" role="status">
           <BookmarkPlus size={13} /> {flashToast}
-        </div>
-      )}
-
-      {/* Isolated Bone 3D Landmark Quiz Bar */}
-      {bonePins.length > 0 && state.isolate && (
-        <div className="bone-quiz-bar glass">
-          {!boneQuiz ? (
-            <button
-              type="button"
-              className="tcm-action-btn"
-              style={{ borderRadius: 999, padding: '5px 14px' }}
-              onClick={() => {
-                const p = bonePins[Math.floor(Math.random() * bonePins.length)];
-                setBoneQuiz(p?.name || '');
-              }}
-            >
-              🎯 开始 3D 骨性标志测验 ({bonePins.length} 标点)
-            </button>
-          ) : (
-            <>
-              <span style={{ fontSize: 12.5, fontWeight: 700 }}>请在 3D 骨骼上点出：【{boneQuiz}】</span>
-              <button
-                type="button"
-                className="tcm-theme-pill active"
-                onClick={() => {
-                  const p = bonePins[Math.floor(Math.random() * bonePins.length)];
-                  setBoneQuiz(p?.name || '');
-                }}
-              >
-                换一题
-              </button>
-              <button type="button" className="tcm-theme-pill" onClick={() => setBoneQuiz('')}>
-                退出
-              </button>
-            </>
-          )}
         </div>
       )}
 
@@ -1824,67 +2225,6 @@ export default function Home() {
             </>
           )}
         </aside>
-      )}
-
-      {/* 3D Two-Point Free Distance Caliper HUD Bar */}
-      {caliperMode && (
-        <div className="caliper-hud-bar glass" role="status" aria-label="3D自由测距尺">
-          <Crosshair size={14} style={{ color: '#38bdf8' }} />
-          {caliperInfo.count === 0 && <span>3D 自由测距 · 请在 3D 人体表面点击第 1 个测量点</span>}
-          {caliperInfo.count === 1 && (
-            <span>
-              起点【{caliperInfo.fromLabel}】已锁定 · 请点击第 2 个测量点
-            </span>
-          )}
-          {caliperInfo.count === 2 && (
-            <span>
-              {caliperInfo.fromLabel} ↔ {caliperInfo.toLabel}：
-              <strong>
-                {caliperInfo.distMm.toFixed(1)} mm ({caliperInfo.distCun.toFixed(2)} 寸)
-              </strong>
-            </span>
-          )}
-          {caliperInfo.count > 0 && (
-            <button
-              type="button"
-              className="tcm-theme-pill"
-              onClick={() => setCaliperClearSeq((c) => c + 1)}
-            >
-              重测
-            </button>
-          )}
-          <button
-            type="button"
-            className="tcm-close"
-            style={{ width: 24, height: 24 }}
-            onClick={() => setCaliperMode(false)}
-            aria-label="退出3D测距"
-          >
-            <X size={13} />
-          </button>
-        </div>
-      )}
-
-      {/* 3D Custom Spatial Text Pin Mode HUD Bar */}
-      {pinMode && (
-        <div className="caliper-hud-bar glass" role="status" aria-label="3D空间文本标注">
-          <MapPin size={14} style={{ color: '#f43f5e' }} />
-          <span>
-            3D 空间图钉模式 · 点击人体表面任意位置放置随模型旋转的离线标注（当前 {customPins.length} 枚）
-          </span>
-          <button
-            type="button"
-            className="tcm-close"
-            style={{ width: 24, height: 24 }}
-            onClick={() => {
-              setPinMode(false);
-              setPendingPin(null);
-            }}
-            aria-label="退出3D图钉模式"
-          >
-            <X size={13} />
-          </button>
-        </div>
       )}
 
       {/* 3D Custom Spatial Pin Editor / Viewer Popover */}
@@ -2114,6 +2454,13 @@ export default function Home() {
           {extraInfo.clinical && (
             <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed rgba(148,163,184,0.22)', fontSize: 12, color: 'var(--accent-text)' }}>
               临床与中医关联：{extraInfo.clinical}
+            </div>
+          )}
+          {extraMuscleClinical && (
+            <div style={{ marginTop: 8, padding: '7px 9px', borderRadius: 9, background: 'rgba(16,185,129,0.09)', border: '1px solid rgba(16,185,129,0.25)', fontSize: 11.5, lineHeight: 1.46 }}>
+              <div><b>起止点：</b>{extraMuscleClinical.origin} → {extraMuscleClinical.insertion}</div>
+              <div><b>神经 / 血供：</b>{extraMuscleClinical.innervation} ｜ {extraMuscleClinical.bloodSupply}</div>
+              <div><b>功能与经筋：</b>{extraMuscleClinical.action}（{extraMuscleClinical.meridianSinew}）</div>
             </div>
           )}
           {extraInfo.canIsolate && extraInfo.id && (
@@ -2532,14 +2879,16 @@ export default function Home() {
 
             {/* Offline Book Illustrations Matching This Structure */}
             {chosen && (
-              <RelatedPlatesStrip
-                structureName={chosen.name}
-                onSelectMeridian={(m) => {
-                  setShowPoints3D(true);
-                  setActiveMeridian(m);
-                  setDetails(false);
-                }}
-              />
+              <Suspense fallback={null}>
+                <RelatedPlatesStrip
+                  structureName={chosen.name}
+                  onSelectMeridian={(m) => {
+                    setShowPoints3D(true);
+                    setActiveMeridian(m);
+                    setDetails(false);
+                  }}
+                />
+              </Suspense>
             )}
 
             <div className="structure-meta" style={{ marginTop: 12 }}>
@@ -2592,7 +2941,7 @@ export default function Home() {
             <h3>{t('sourceHeading')}</h3>
             <p>
               • BodyParts3D 4.0 (CC BY 4.0) & NIH HuBMAP Human Reference Atlas (CC BY 4.0)
-              <br />• Z-Anatomy 真实周围神经/12对脑神经/关节韧带/淋巴/内耳/甲状腺/表情肌/深筋膜与 7 区女性 A-pose 配准 (CC BY-SA 4.0)
+              <br />• Z-Anatomy 1,905 项真实三维精细网格（511韧带、235周围神经与12对脑神经、152淋巴结与胸导管、157内耳/外耳廓/甲状腺/肾上腺/垂体/咀嚼肌/腮腺/扁桃体/胸膜/大网膜/脑脊膜/甲板/深筋膜，以及女性专属342全身肌肉与508全套血管，7区女性A-pose骨骼配准）(CC BY-SA 4.0)
               <br />• 24 张横/矢/冠三平面正常人体高分辨真实 CT 热点图谱 — Mikael Häggström MD (CC0 Public Domain)
               <br />• 《格氏解剖学》Gray&apos;s Anatomy 20th Ed. (1918, Public Domain)
               <br />• 清代《古今图书集成·博物汇编·艺术典·医部汇考》(1726, Public Domain)
@@ -2602,8 +2951,12 @@ export default function Home() {
         </SheetContent>
       </Sheet>
 
-      {/* 3D Freehand Annotation & PNG Export Overlay */}
-      <DrawAnnotationOverlay active={drawActive} onClose={() => setDrawActive(false)} />
+      {/* 3D Freehand Annotation & PNG Export Overlay (lazy-loaded on demand) */}
+      {drawActive && (
+        <Suspense fallback={null}>
+          <DrawAnnotationOverlay active={drawActive} onClose={() => setDrawActive(false)} />
+        </Suspense>
+      )}
 
       {/* 7-Tab Flagship TCM & Offline Books Workbench */}
       <TcmOverlay

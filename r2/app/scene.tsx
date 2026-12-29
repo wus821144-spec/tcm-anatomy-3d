@@ -9,6 +9,7 @@ import { PointerTap } from './pointer-tap';
 import { SYSTEMS, type Atlas, type SceneState } from './anatomy';
 import { createProceduralBump, R2OverlayEngine, type CaliperMeasurement, type CutOrganHit } from './r2-scene-core';
 import { formatBilingualName } from './bilingual-dict';
+import { computeBreathPhase, computeCardiacPulse } from './live-physiology';
 import type { SpatialPin3D } from './study-flashcards';
 
 export interface ObliqueClipConfig {
@@ -30,6 +31,12 @@ export interface ExtendedSceneState extends SceneState {
   surfaceTheme?: 'dark' | 'light';
   arMode?: boolean;
   arXray?: boolean;
+  livePhysio?: boolean;
+  liveBpm?: number;
+  liveBreathRate?: number;
+  liveBloodFlow?: boolean;
+  showBoneAttachments?: boolean;
+  regionalCamera?: { seq: number; targetYRatio: number; offset: [number, number, number] };
   hiddenIds?: string[];
   fadedIds?: string[];
   linkedIds?: string[];
@@ -323,7 +330,29 @@ export default function AnatomyScene({ atlas, state, onSelect, onProgress, onErr
     const boneBump = createProceduralBump(false);
     const sysMats: Record<string, T.MeshPhysicalMaterial> = {};
 
-    // Refined anatomical PBR palette + Fresnel rim + Fake SSS + Solid Backface Cross-Section Shading
+    // Compute exact anatomical heart & thorax centers for GPU living heartbeat & breathing deformation
+    const heartBox = new T.Box3();
+    const lungBox = new T.Box3();
+    const wholeBox = new T.Box3();
+    atlas.parts.forEach((p, idx) => {
+      wholeBox.union(bounds[idx]);
+      if (p.system === 'cardiac') heartBox.union(bounds[idx]);
+      else if (p.system === 'respiratory' && /lung|bronch/i.test(p.name)) lungBox.union(bounds[idx]);
+    });
+    const wholeCenter = wholeBox.isEmpty() ? new T.Vector3(0, 0.85, 0) : wholeBox.getCenter(new T.Vector3());
+    const wholeHeight = wholeBox.isEmpty() ? 1.7 : Math.max(0.8, wholeBox.max.y - wholeBox.min.y);
+    const heartCenterVec = heartBox.isEmpty()
+      ? new T.Vector3(wholeCenter.x + 0.02, wholeBox.min.y + wholeHeight * 0.72, wholeCenter.z + 0.04)
+      : heartBox.getCenter(new T.Vector3());
+    const thoraxCenterVec = lungBox.isEmpty()
+      ? new T.Vector3(wholeCenter.x, wholeBox.min.y + wholeHeight * 0.74, wholeCenter.z)
+      : lungBox.getCenter(new T.Vector3());
+    // uLivePhysio: x=heartPulse, y=breathPhase, z=heartGlow, w=enabled
+    const livePhysioUniform = { value: new T.Vector4(0, 0, 0, 0) };
+    const heartOriginUniform = { value: heartCenterVec };
+    const thoraxOriginUniform = { value: thoraxCenterVec };
+
+    // Refined anatomical PBR palette + Fresnel rim + Organic Muscle-Tendon Gradation + Tissue-Aware Solid Cross-Section Caps
     const PRO_COLORS: Partial<Record<string, string>> = {
       skeletal: '#ebe3cf',
       muscular: '#a84742',
@@ -352,14 +381,16 @@ export default function AnatomyScene({ atlas, state, onSelect, onProgress, onErr
         system === 'digestive' ||
         system === 'urinary' ||
         system === 'respiratory';
+      const physioKind =
+        system === 'cardiac' ? 1.0 : system === 'respiratory' ? 2.0 : system === 'skeletal' ? 3.0 : system === 'muscular' || system === 'donor-muscle' ? 4.0 : 0.0;
       const m = new T.MeshPhysicalMaterial({
         color: baseColor,
         metalness: system === 'skeletal' ? 0.04 : 0.06,
-        roughness: system === 'skeletal' ? 0.58 : isWetOrgan ? 0.34 : 0.46,
-        clearcoat: isWetOrgan ? 0.58 : system === 'skeletal' ? 0.14 : 0.18,
-        clearcoatRoughness: isWetOrgan ? 0.25 : 0.42,
+        roughness: system === 'skeletal' ? 0.56 : isWetOrgan ? 0.30 : 0.44,
+        clearcoat: isWetOrgan ? 0.64 : system === 'skeletal' ? 0.16 : 0.20,
+        clearcoatRoughness: isWetOrgan ? 0.22 : 0.38,
         bumpMap: system === 'muscular' || system === 'donor-muscle' ? muscleBump : system === 'skeletal' ? boneBump : null,
-        bumpScale: system === 'muscular' || system === 'donor-muscle' ? 0.0065 : 0.0032,
+        bumpScale: system === 'muscular' || system === 'donor-muscle' ? 0.0072 : 0.0034,
         side: T.DoubleSide,
         transparent: system === 'integumentary',
         opacity: system === 'integumentary' ? 0.12 : 1,
@@ -372,16 +403,48 @@ export default function AnatomyScene({ atlas, state, onSelect, onProgress, onErr
         shader.uniforms.partState = { value: partTexture };
         shader.uniforms.selectionState = { value: selectionTexture };
         shader.uniforms.stateWidth = { value: width };
+        shader.uniforms.uLivePhysio = livePhysioUniform;
+        shader.uniforms.uHeartCenter = heartOriginUniform;
+        shader.uniforms.uThoraxCenter = thoraxOriginUniform;
+        shader.uniforms.uPhysioKind = { value: physioKind };
 
         shader.vertexShader =
-          'attribute float partIndex; uniform sampler2D partState; uniform sampler2D selectionState; uniform float stateWidth; varying float partVisible; varying vec3 partFlags;\n' +
+          'attribute float partIndex; uniform sampler2D partState; uniform sampler2D selectionState; uniform float stateWidth; uniform vec4 uLivePhysio; uniform vec3 uHeartCenter; uniform vec3 uThoraxCenter; uniform float uPhysioKind; varying float partVisible; varying vec3 partFlags; varying vec3 vLocalAnatPos;\n' +
           shader.vertexShader;
         shader.vertexShader = shader.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nvec2 stateUv = vec2((partIndex + 0.5) / stateWidth, 0.5); vec4 st = texture2D(partState, stateUv); transformed += st.xyz; partVisible = st.w; partFlags = texture2D(selectionState, stateUv).rgb;'
+          `#include <begin_vertex>
+vec2 stateUv = vec2((partIndex + 0.5) / stateWidth, 0.5);
+vec4 st = texture2D(partState, stateUv);
+vLocalAnatPos = transformed;
+if (uLivePhysio.w > 0.5 && length(st.xyz) < 0.02) {
+  if (abs(uPhysioKind - 1.0) < 0.1) {
+    // Living 3D Cardiac Systole/Diastole radial contraction around real heart centroid
+    vec3 dh = transformed - uHeartCenter;
+    transformed = uHeartCenter + dh * (1.0 - uLivePhysio.x * 0.068);
+  } else if (abs(uPhysioKind - 2.0) < 0.1) {
+    // Living 3D Pulmonary Expansion during inspiration/expiration
+    vec3 dt = transformed - uThoraxCenter;
+    float lungBand = smoothstep(0.28, 0.06, abs(dt.y));
+    transformed.x += dt.x * uLivePhysio.y * 0.055 * lungBand;
+    transformed.z += dt.z * uLivePhysio.y * 0.062 * lungBand;
+    transformed.y -= uLivePhysio.y * 0.011 * lungBand;
+  } else if (abs(uPhysioKind - 3.0) < 0.1) {
+    // Subtle synchronized thoracic rib bucket-handle elevation
+    vec3 dr = transformed - uThoraxCenter;
+    float ribMask = smoothstep(0.18, 0.04, abs(dr.y)) * smoothstep(0.03, 0.12, length(dr.xz));
+    transformed.xz += dr.xz * uLivePhysio.y * 0.022 * ribMask;
+    transformed.y += uLivePhysio.y * 0.006 * ribMask;
+  }
+}
+transformed += st.xyz;
+partVisible = st.w;
+partFlags = texture2D(selectionState, stateUv).rgb;`
         );
 
-        shader.fragmentShader = 'varying float partVisible; varying vec3 partFlags;\n' + shader.fragmentShader;
+        shader.fragmentShader =
+          'uniform vec4 uLivePhysio; uniform float uPhysioKind; varying float partVisible; varying vec3 partFlags; varying vec3 vLocalAnatPos;\n' +
+          shader.fragmentShader;
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <clipping_planes_fragment>',
           `#include <clipping_planes_fragment>
@@ -395,9 +458,21 @@ if (partFlags.g > 0.5) {
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <color_fragment>',
           `#include <color_fragment>
+// Organic muscle-belly-to-aponeurosis PBR gradation & bone epiphyseal warmth
+if (abs(uPhysioKind - 4.0) < 0.1) {
+  float tendonShift = smoothstep(0.65, 0.98, abs(sin(vLocalAnatPos.y * 22.0 + vLocalAnatPos.x * 11.0)));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.78, 0.74), tendonShift * 0.18);
+} else if (abs(uPhysioKind - 1.0) < 0.1 && uLivePhysio.w > 0.5) {
+  diffuseColor.rgb += vec3(0.20, 0.04, 0.04) * max(0.0, uLivePhysio.z);
+}
 if (!gl_FrontFacing) {
-  // Anatomical cross-section solid cap shading when sliced by clipping planes
-  diffuseColor.rgb = mix(diffuseColor.rgb * 0.62, vec3(0.76, 0.34, 0.32), 0.28);
+  // Tissue-specific solid anatomical cross-section cap shading when sliced by clipping planes
+  vec3 capTone = abs(uPhysioKind - 3.0) < 0.1
+    ? vec3(0.84, 0.75, 0.58)
+    : abs(uPhysioKind - 4.0) < 0.1 || abs(uPhysioKind - 1.0) < 0.1
+      ? vec3(0.62, 0.22, 0.22)
+      : vec3(0.72, 0.36, 0.34);
+  diffuseColor.rgb = mix(diffuseColor.rgb * 0.58, capTone, 0.52);
 }
 if (partFlags.b > 0.5) {
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.96, 0.64, 0.12), 0.58);
@@ -706,6 +781,9 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
     );
     const isSoftwareGl = /swiftshader|llvmpipe|softpipe|software|mesa offscreen|microsoft basic/i.test(glRendererStr);
     let prevRafNow = performance.now();
+    let lastPhysioRender = 0;
+    let lastLiveEnabled = false;
+    let lastRegionalSeq = 0;
     let lastExtent = -1;
     let lastClipKey = '';
     let lastScanCutSeq = 0;
@@ -714,7 +792,8 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
       if (disposed) return;
       frame = requestAnimationFrame(animate);
       const rafNow = performance.now();
-      r2Engine.reportFramePacing(rafNow - prevRafNow, isSoftwareGl);
+      const rafDelta = rafNow - prevRafNow;
+      r2Engine.reportFramePacing(rafDelta, isSoftwareGl);
       prevRafNow = rafNow;
       const dt = Math.min(clock.getDelta(), 0.05);
       const s = latest.current;
@@ -726,6 +805,40 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
       if (themeKey !== lastTheme) {
         lastTheme = themeKey;
         applySceneTheme(theme, arActive);
+      }
+
+      // Sync Regional Anatomy Camera Preset framing
+      const regCam = s.regionalCamera;
+      if (regCam && regCam.seq !== lastRegionalSeq && ready) {
+        lastRegionalSeq = regCam.seq;
+        const tgtY = wholeBox.min.y + wholeHeight * regCam.targetYRatio;
+        const tgt = new T.Vector3(wholeCenter.x, tgtY, wholeCenter.z);
+        controls.target.copy(tgt);
+        camera.position.set(tgt.x + regCam.offset[0], tgt.y + regCam.offset[1], tgt.z + regCam.offset[2]);
+        controls.update();
+        dirty = true;
+      }
+
+      // Sync Living 3D Heartbeat & Breathing GPU Uniforms
+      const liveOn = !!s.livePhysio && ready && amount < 0.08;
+      if (liveOn !== lastLiveEnabled) {
+        lastLiveEnabled = liveOn;
+        if (!liveOn) {
+          livePhysioUniform.value.set(0, 0, 0, 0);
+        } else {
+          livePhysioUniform.value.set(0.65, 0.55, 0.65, 1);
+        }
+        dirty = true;
+      }
+      if (liveOn && !isSoftwareGl && rafDelta <= 55 && (typeof document === 'undefined' || !document.hidden)) {
+        if (rafNow - lastPhysioRender >= 33) {
+          lastPhysioRender = rafNow;
+          const tSec = rafNow * 0.001;
+          const hp = computeCardiacPulse(tSec, s.liveBpm ?? 72);
+          const bp = computeBreathPhase(tSec, s.liveBreathRate ?? 14);
+          livePhysioUniform.value.set(hp, bp, Math.max(0, hp), 1);
+          dirty = true;
+        }
       }
 
       // Sync Real-Time 4-Plane Clipping (Axial Y, Sagittal X, Coronal Z, Oblique Pitch/Yaw)
