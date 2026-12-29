@@ -37,18 +37,22 @@ export const ZIWU_TABLE: ZiwuEntry[] = [
 const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
 const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
 
-// 灵龟八法：日干代数、日支代数、时干代数、时支代数
-const DAY_STEM_NUM = [10, 9, 7, 8, 7, 9, 7, 8, 7, 9]; // 甲己10? 标准《针灸大成》口诀：甲己辰戌丑未十，乙庚申酉九为期，丁壬寅卯八成数，戊癸巳午七相宜，丙辛亥子亦七数 -> 按日干：甲10乙9丙7丁8戊7己10庚9辛7壬8癸7 -> 修正标准：甲己10, 乙庚9, 丙辛7, 丁壬8, 戊癸7
-const DAY_BRANCH_NUM = [7, 10, 8, 8, 10, 7, 7, 10, 9, 9, 10, 7]; // 辰戌丑未10, 申酉9, 寅卯8, 巳午亥子7
-const HOUR_STEM_NUM = [9, 8, 7, 6, 5, 9, 8, 7, 6, 5]; // 甲己9, 乙庚8, 丙辛7, 丁壬6, 戊癸5
-const HOUR_BRANCH_NUM = [9, 8, 7, 6, 5, 4, 9, 8, 7, 6, 5, 4]; // 子午9, 丑未8, 寅申7, 卯酉6, 辰戌5, 巳亥4
+// 灵龟八法标准代数（《针灸大成》）：
+// 日干：甲己10, 乙庚9, 丙辛7, 丁壬8, 戊癸7
+const DAY_STEM_NUM = [10, 9, 7, 8, 7, 10, 9, 7, 8, 7];
+// 日支：辰戌丑未10, 申酉9, 寅卯8, 巳午亥子7
+const DAY_BRANCH_NUM = [7, 10, 8, 8, 10, 7, 7, 10, 9, 9, 10, 7];
+// 时干：甲己9, 乙庚8, 丙辛7, 丁壬6, 戊癸5
+const HOUR_STEM_NUM = [9, 8, 7, 6, 5, 9, 8, 7, 6, 5];
+// 时支：子午9, 丑未8, 寅申7, 卯酉6, 辰戌5, 巳亥4
+const HOUR_BRANCH_NUM = [9, 8, 7, 6, 5, 4, 9, 8, 7, 6, 5, 4];
 
 const LINGGUI_MAP: Record<number, { gua: string; mainPoint: string; pairPoint: string; meridian: string; indication: string }> = {
   1: { gua: '坎一', mainPoint: '申脉', pairPoint: '后溪', meridian: '足太阳膀胱经', indication: '通阳跷脉，配后溪治头项强痛、目内眦疾、腰背痛、失眠癫痫' },
   2: { gua: '坤二', mainPoint: '照海', pairPoint: '列缺', meridian: '足少阴肾经', indication: '通阴跷脉，配列缺治咽喉肿痛、肺系喘咳、胸膈满闷、失眠' },
   3: { gua: '震三', mainPoint: '外关', pairPoint: '足临泣', meridian: '手少阳三焦经', indication: '通阳维脉，配足临泣治偏头痛、耳鸣耳聋、目外眦痛、胁肋痛' },
   4: { gua: '巽四', mainPoint: '足临泣', pairPoint: '外关', meridian: '足少阳胆经', indication: '通带脉，配外关治少阳偏头痛、胁痛、带下、足跗肿痛' },
-  5: { gua: '中五（男照海/女内关）', mainPoint: '照海', pairPoint: '内关', meridian: '足少阴肾经', indication: '阳日/男取照海（坤二），阴日/女取内关（艮八），调理阴跷与心胸胃疾' },
+  5: { gua: '中五（男照海/女内关）', mainPoint: '照海', pairPoint: '列缺', meridian: '足少阴肾经', indication: '男取照海（寄坤二，配列缺通阴跷与肺咽），女取内关（寄艮八，配公孙通阴维与心胸胃）' },
   6: { gua: '乾六', mainPoint: '公孙', pairPoint: '内关', meridian: '足太阴脾经', indication: '通冲脉，配内关主治胃脘痛、心胸憋闷、呕吐泄泻及妇科经带病' },
   7: { gua: '兑七', mainPoint: '后溪', pairPoint: '申脉', meridian: '手太阳小肠经', indication: '通督脉，配申脉主治颈项腰背强痛、目内眦痛、肩胛酸痛、神志病' },
   8: { gua: '艮八', mainPoint: '内关', pairPoint: '公孙', meridian: '手厥阴心包经', indication: '通阴维脉，配公孙主治心痛心悸、胸闷失眠、胃痛呕逆' },
@@ -71,7 +75,7 @@ export interface LingguiResult {
 /**
  * Pure offline Julian Day based Sexagenary (干支) + Linggui Bafa (灵龟八法) calculator.
  */
-export function computeLingguiBafa(date: Date = new Date()): LingguiResult {
+export function computeLingguiBafa(date: Date = new Date(), sex: 'male' | 'female' = 'male'): LingguiResult {
   // Reference known day: 2000-01-01 is 戊午日 (stem=4, branch=6 -> index 54 in 60-cycle)
   const h = date.getHours();
   const effDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -99,7 +103,24 @@ export function computeLingguiBafa(date: Date = new Date()): LingguiResult {
   let rem = total % divisor;
   if (rem === 0) rem = divisor;
 
-  const entry = LINGGUI_MAP[rem] || LINGGUI_MAP[8];
+  let entry = LINGGUI_MAP[rem] || LINGGUI_MAP[8];
+  if (rem === 5 && sex === 'female') {
+    entry = {
+      gua: '中五（女寄艮八 · 内关）',
+      mainPoint: '内关',
+      pairPoint: '公孙',
+      meridian: '手厥阴心包经',
+      indication: '中五宫女取内关（寄艮八）配公孙，通阴维脉与冲脉，善调心胸胃疾、情绪失眠与妇科经带',
+    };
+  } else if (rem === 5) {
+    entry = {
+      gua: '中五（男寄坤二 · 照海）',
+      mainPoint: '照海',
+      pairPoint: '列缺',
+      meridian: '足少阴肾经',
+      indication: '中五宫男取照海（寄坤二）配列缺，通阴跷脉与任脉，善调咽喉肺系、失眠与下焦肾气',
+    };
+  }
   const shichen = ZIWU_TABLE.find((z) => z.hours.includes(h)) || ZIWU_TABLE[0];
 
   return {
@@ -131,6 +152,19 @@ export interface ZangFuMapping {
 }
 
 export const ZANGFU_MAPPINGS: ZangFuMapping[] = [
+  {
+    re: /brain|cerebr|thalamus|hippocampus|spinal cord|dura|(lateral|third|fourth|cerebral)\s+ventricle|interventricular\s+foramen/i,
+    organZh: '脑髓（督脉 · 奇恒之腑）',
+    meridian: '督脉',
+    pairedMeridian: '足太阳膀胱经',
+    backShu: '肾俞',
+    frontMu: '百会',
+    yuanPoint: '神门',
+    hePoint: '委中',
+    spinalSegment: '中枢神经系统（督脉入络脑，贯脊属肾）',
+    element: '元神之府',
+    tcmTheory: '李时珍云“脑为元神之府”，督脉统领一身阳气上入络脑；中风痴呆失眠常取百会、四神聪、神庭、水沟、风府。',
+  },
   {
     re: /heart|ventricle|atrium|pericardium|coronary/i,
     organZh: '心（手少阴心经 / 手厥阴心包经）',
@@ -262,19 +296,6 @@ export const ZANGFU_MAPPINGS: ZangFuMapping[] = [
     tcmTheory: '小肠主受盛化物、泌别清浊，与心相表里；临床常配关元、下巨虚、小肠俞调理吸收与泌尿。',
   },
   {
-    re: /brain|cerebr|thalamus|hippocampus|spinal cord|dura/i,
-    organZh: '脑髓（督脉 · 奇恒之腑）',
-    meridian: '督脉',
-    pairedMeridian: '足太阳膀胱经',
-    backShu: '肾俞',
-    frontMu: '百会',
-    yuanPoint: '神门',
-    hePoint: '委中',
-    spinalSegment: '中枢神经系统（督脉入络脑，贯脊属肾）',
-    element: '元神之府',
-    tcmTheory: '李时珍云“脑为元神之府”，督脉统领一身阳气上入络脑；中风痴呆失眠常取百会、四神聪、神庭、水沟、风府。',
-  },
-  {
     re: /uterus|ovary|fallopian|cervix/i,
     organZh: '女子胞（任脉 / 冲脉 · 奇恒之腑）',
     meridian: '任脉',
@@ -318,8 +339,10 @@ export interface NeedleSimulationReport {
   warningBanner: string;
 }
 
-const DANGER_RE = /lung|pleura|heart|pericardium|aorta|vena cava|carotid|jugular|subclavian|brain|medulla|spinal cord|eye|retina|optic|liver|spleen|kidney|pulmonary artery|femoral artery|popliteal artery|brachial artery|radial artery/i;
-const CAUTION_RE = /artery|vein|nerve|plexus|sciatic|vagus|phrenic|trachea|esophagus|thyroid|bladder|uterus|stomach|colon|intestine|gallbladder|pancreas/i;
+const DANGER_RE =
+  /lung|pleura|heart|pericardium|aorta|vena cava|carotid|jugular|subclavian|brain|medulla|spinal cord|eye|retina|optic|liver|spleen|kidney|pulmonary artery|femoral artery|popliteal artery|brachial artery|radial artery|sciatic|vagus|phrenic|brachial plexus|recurrent laryngeal|facial nerve|median nerve|ulnar nerve|radial nerve|femoral nerve|common (fibular|peroneal)|tibial nerve|obturator nerve|pudendal nerve|axillary nerve|thyroid|parathyroid|thoracic duct/i;
+const CAUTION_RE =
+  /artery|vein|nerve|plexus|gangli|trachea|esophagus|bladder|uterus|stomach|colon|intestine|gallbladder|pancreas/i;
 
 export function analyzeNeedleTrajectory(
   pointName: string,
@@ -371,7 +394,12 @@ export function analyzeNeedleTrajectory(
       riskNote = isHit ? '针尖已触及高危脏器/主干血管神经！须立即退针或改斜/平刺' : '距高危结构不足 6mm，严禁继续加深';
       maxRisk = 'danger';
       dangerNames.push(formatBilingualName(g.nameEn, zhDict).split(' · ')[0]);
-    } else if (CAUTION_RE.test(g.nameEn) || g.system === 'arterial' || g.system === 'nervous') {
+    } else if (
+      CAUTION_RE.test(g.nameEn) ||
+      g.system === 'arterial' ||
+      g.system === 'nervous' ||
+      g.system === 'nerves'
+    ) {
       risk = 'caution';
       riskNote = '邻近血管/神经干或空腔脏器，行针注意避让、防出血或刺激神经';
       if (maxRisk === 'safe') maxRisk = 'caution';
@@ -437,6 +465,19 @@ export interface StudyBookmark {
   fadedIds: string[];
   selected: string[];
   note: string;
+  peelLevel?: number;
+  showLigaments?: boolean;
+  showPoints3D?: boolean;
+  showBCun?: boolean;
+  activeMeridian?: string;
+  isolatedExtraId?: string;
+  hiddenExtraIds?: string[];
+  fadedExtraIds?: string[];
+  clipping?: {
+    axial: { enabled: boolean; value: number; flip: boolean };
+    sagittal: { enabled: boolean; value: number; flip: boolean };
+    coronal: { enabled: boolean; value: number; flip: boolean };
+  };
 }
 
 const BM_KEY = 'anatomy_pro2_bookmarks_v1';

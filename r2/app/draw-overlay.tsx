@@ -28,6 +28,7 @@ export function DrawAnnotationOverlay({
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const drawingRef = useRef<Stroke | null>(null);
   const [snapTip, setSnapTip] = useState('');
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const redraw = (list: Stroke[], current?: Stroke | null) => {
     const cv = canvasRef.current;
@@ -54,7 +55,10 @@ export function DrawAnnotationOverlay({
   };
 
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      setPreviewUrl(null);
+      return;
+    }
     const cv = canvasRef.current;
     if (!cv) return;
     const resize = () => {
@@ -76,7 +80,7 @@ export function DrawAnnotationOverlay({
 
   if (!active) return null;
 
-  const exportCompositePng = () => {
+  const exportCompositePng = async () => {
     try {
       const webglCanvas = document.getElementById('anatomy-webgl-canvas') as HTMLCanvasElement | null;
       const drawCanvas = canvasRef.current;
@@ -91,17 +95,44 @@ export function DrawAnnotationOverlay({
       if (drawCanvas) ctx.drawImage(drawCanvas, 0, 0, w, h);
 
       // Subtle academic watermark
-      ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.78)';
       ctx.font = `bold ${Math.max(14, Math.round(w * 0.014))}px system-ui, sans-serif`;
-      ctx.fillText('岐黄3D解剖 Pro 2.0 · 教学标注图', 20, h - 20);
+      ctx.fillText('岐黄3D解剖 Pro 2.5 · 教学标注图', 20, h - 20);
 
       const url = out.toDataURL('image/png');
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `anatomy-pro-note-${Date.now()}.png`;
-      a.click();
-      setSnapTip('已导出高清 PNG 截图');
-      setTimeout(() => setSnapTip(''), 2200);
+      const filename = `anatomy-pro25-note-${Date.now()}.png`;
+
+      // Try native Web Share API on Android / mobile WebView first
+      let shared = false;
+      if (typeof navigator !== 'undefined' && 'share' in navigator && 'canShare' in navigator) {
+        try {
+          const blob = await new Promise<Blob | null>((res) => out.toBlob(res, 'image/png'));
+          if (blob) {
+            const file = new File([blob], filename, { type: 'image/png' });
+            if ((navigator as any).canShare?.({ files: [file] })) {
+              await (navigator as any).share({ files: [file], title: '岐黄3D解剖 Pro 2.5 标注图' });
+              shared = true;
+            }
+          }
+        } catch {
+          // Fallback to download + in-app preview modal
+        }
+      }
+
+      if (!shared) {
+        try {
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        } catch {}
+        setPreviewUrl(url);
+      }
+
+      setSnapTip(shared ? '已调起系统分享' : '已生成高清标注图');
+      setTimeout(() => setSnapTip(''), 2500);
     } catch {
       setSnapTip('导出失败，请重试');
     }
@@ -190,7 +221,7 @@ export function DrawAnnotationOverlay({
         <button type="button" className="tcm-theme-pill" onClick={() => setStrokes([])} title="清空画板">
           <Eraser size={13} /> 清空
         </button>
-        <button type="button" className="tcm-theme-pill active" onClick={exportCompositePng}>
+        <button type="button" className="tcm-theme-pill active" onClick={() => void exportCompositePng()}>
           <Camera size={13} /> 导出高清图
         </button>
         <button type="button" className="tcm-close" style={{ width: 28, height: 28 }} onClick={onClose} aria-label="退出画笔">
@@ -198,6 +229,48 @@ export function DrawAnnotationOverlay({
         </button>
         {snapTip && <span style={{ fontSize: 11, color: '#34d399', fontWeight: 600 }}>{snapTip}</span>}
       </div>
+
+      {previewUrl && (
+        <div
+          className="books-lightbox"
+          style={{ pointerEvents: 'auto' }}
+          onClick={() => setPreviewUrl(null)}
+          role="dialog"
+          aria-label="教学标注高清图预览"
+        >
+          <div className="books-lightbox-inner" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 720 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div>
+                <div className="tcm-eyebrow">岐黄3D解剖 Pro 2.5 · 高清标注导出</div>
+                <strong style={{ fontSize: 14 }}>桌面端已自动下载；手机端可长按下方图片保存或截图分享</strong>
+              </div>
+              <button type="button" className="tcm-close" onClick={() => setPreviewUrl(null)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div style={{ marginTop: 10, maxHeight: '64dvh', overflow: 'auto', borderRadius: 10, background: '#020409', textAlign: 'center' }}>
+              <img
+                src={previewUrl}
+                alt="岐黄3D解剖教学标注图"
+                style={{ maxWidth: '100%', maxHeight: '62dvh', objectFit: 'contain', userSelect: 'auto' }}
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 }}>
+              <a
+                href={previewUrl}
+                download={`anatomy-pro25-note-${Date.now()}.png`}
+                className="tcm-action-btn"
+                style={{ textDecoration: 'none' }}
+              >
+                <Camera size={13} /> 重新下载 PNG
+              </a>
+              <button type="button" className="tcm-theme-pill" onClick={() => setPreviewUrl(null)}>
+                关闭预览
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

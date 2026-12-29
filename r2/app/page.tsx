@@ -7,6 +7,7 @@ import {
   BookMarked,
   CheckSquare,
   ChevronRight,
+  Crosshair,
   Eye,
   EyeOff,
   Focus,
@@ -35,6 +36,7 @@ import { Switch } from '@/components/ui/switch';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 import AnatomyScene, { type ClippingConfig } from './scene';
+import type { CaliperMeasurement } from './r2-scene-core';
 import {
   EDITIONS,
   SYSTEMS,
@@ -130,6 +132,16 @@ export default function Home() {
   const [peelLevel, setPeelLevel] = useState(0);
   const [clipping, setClipping] = useState<ClippingConfig>(DEFAULT_CLIPPING);
   const [drawActive, setDrawActive] = useState(false);
+  const [caliperMode, setCaliperMode] = useState(false);
+  const [caliperClearSeq, setCaliperClearSeq] = useState(0);
+  const [caliperInfo, setCaliperInfo] = useState<CaliperMeasurement>({
+    count: 0,
+    distMm: 0,
+    distCun: 0,
+    fromLabel: '',
+    toLabel: '',
+  });
+  const pendingBookmarkRef = useRef<StudyBookmark | null>(null);
   const [undoStack, setUndoStack] = useState<HistorySnapshot[]>([]);
   const [redoStack, setRedoStack] = useState<HistorySnapshot[]>([]);
 
@@ -178,10 +190,26 @@ export default function Home() {
 
   const source = edition_(sex, language);
   const tooth = chosen ? toothBySourceName(chosen.name) : undefined;
-  const muscleClinical = useMemo(
-    () => (chosen ? lookupMuscleClinical(chosen.name, formatBilingualName(chosen.name, zhDict)) : null),
-    [chosen, zhDict]
-  );
+
+  const applyBookmarkNow = (bm: StudyBookmark) => {
+    setState((s) => ({
+      ...s,
+      visible: bm.visible as SystemId[],
+      selected: bm.selected || [],
+      isolate: false,
+    }));
+    setHiddenIds(bm.hiddenIds || []);
+    setFadedIds(bm.fadedIds || []);
+    setPeelLevel(bm.peelLevel ?? 0);
+    setClipping(bm.clipping ? { ...bm.clipping } : DEFAULT_CLIPPING);
+    if (typeof bm.showLigaments === 'boolean') setShowLigaments(bm.showLigaments);
+    if (typeof bm.showPoints3D === 'boolean') setShowPoints3D(bm.showPoints3D);
+    if (typeof bm.showBCun === 'boolean') setShowBCun(bm.showBCun);
+    if (bm.activeMeridian) setActiveMeridian(bm.activeMeridian);
+    setIsolatedExtraId(bm.isolatedExtraId || '');
+    setHiddenExtraIds(bm.hiddenExtraIds || []);
+    setFadedExtraIds(bm.fadedExtraIds || []);
+  };
 
   useEffect(() => {
     pinsRef.current = bonePins;
@@ -214,6 +242,7 @@ export default function Home() {
     setLinkedIds([]);
     setLinkedBanner('');
     setPeelLevel(0);
+    setCaliperMode(false);
     setUndoStack([]);
     setRedoStack([]);
     setStudyView('list');
@@ -226,7 +255,14 @@ export default function Home() {
         return r.json();
       })
       .then((data) => {
-        if (!abort.signal.aborted) setAtlas(data as Atlas);
+        if (!abort.signal.aborted) {
+          setAtlas(data as Atlas);
+          if (pendingBookmarkRef.current && pendingBookmarkRef.current.sex === sex) {
+            const bm = pendingBookmarkRef.current;
+            pendingBookmarkRef.current = null;
+            applyBookmarkNow(bm);
+          }
+        }
       })
       .catch((e) => {
         if (!abort.signal.aborted) setError(e.message);
@@ -241,6 +277,7 @@ export default function Home() {
         setPanel('search');
         setDetails(false);
       } else if (e.key === 'Escape') {
+        setCaliperMode(false);
         setIsolatedExtraId('');
         setState((s) => (s.isolate ? { ...s, isolate: false } : s));
       }
@@ -289,6 +326,17 @@ export default function Home() {
   const selected = selectedParts[0];
   const system = SYSTEMS.find((s) => s.id === selected?.system);
   const zangFuLink = useMemo(() => (chosen ? matchZangFu(chosen.name) : null), [chosen]);
+  const isMuscleSystem =
+    selected?.system === 'muscular' ||
+    selected?.system === 'donor-muscle' ||
+    selected?.system === 'pterygoid-reference';
+  const muscleClinical = useMemo(
+    () =>
+      chosen && isMuscleSystem
+        ? lookupMuscleClinical(chosen.name, formatBilingualName(chosen.name, zhDict))
+        : null,
+    [chosen, isMuscleSystem, zhDict]
+  );
 
   const visibleCount = useMemo(() => {
     if (!atlas) return 0;
@@ -423,6 +471,8 @@ export default function Home() {
     setLinkedIds([]);
     setLinkedBanner('');
     setPeelLevel(0);
+    setCaliperMode(false);
+    setCaliperInfo({ count: 0, distMm: 0, distCun: 0, fromLabel: '', toLabel: '' });
     setClipping(DEFAULT_CLIPPING);
     setChosen(null);
     setDetails(false);
@@ -538,6 +588,8 @@ export default function Home() {
             showPoints3D,
             showLigaments,
             showBCun,
+            caliperMode,
+            caliperClearSeq,
             points3D,
             activeMeridian,
             specialPointFilter,
@@ -559,6 +611,11 @@ export default function Home() {
             onExtraCatalog: (list: any[]) => setExtraCatalog(list),
             onExtraTap: (info: any) => {
               setExtraInfo(info);
+              if (info?.canIsolate) {
+                setDetails(false);
+                setChosen(null);
+                setState((s) => (s.selected.length ? { ...s, selected: [], isolate: false } : s));
+              }
               if (info?.isQuizHit) {
                 setTimeout(() => {
                   const ps = pinsRef.current;
@@ -566,6 +623,7 @@ export default function Home() {
                 }, 950);
               }
             },
+            onCaliperUpdate: (m: CaliperMeasurement) => setCaliperInfo(m),
             onBlankTapInIsolate: () => {
               setIsolatedExtraId((curIso) => {
                 if (curIso) return '';
@@ -1327,7 +1385,46 @@ export default function Home() {
         </aside>
       )}
 
-      {/* Right Floating Pro Camera + Clipping + B-Cun + Undo Controls */}
+      {/* 3D Two-Point Free Distance Caliper HUD Bar */}
+      {caliperMode && (
+        <div className="caliper-hud-bar glass" role="status" aria-label="3D自由测距尺">
+          <Crosshair size={14} style={{ color: '#38bdf8' }} />
+          {caliperInfo.count === 0 && <span>3D 自由测距 · 请在 3D 人体表面点击第 1 个测量点</span>}
+          {caliperInfo.count === 1 && (
+            <span>
+              起点【{caliperInfo.fromLabel}】已锁定 · 请点击第 2 个测量点
+            </span>
+          )}
+          {caliperInfo.count === 2 && (
+            <span>
+              {caliperInfo.fromLabel} ↔ {caliperInfo.toLabel}：
+              <strong>
+                {caliperInfo.distMm.toFixed(1)} mm ({caliperInfo.distCun.toFixed(2)} 寸)
+              </strong>
+            </span>
+          )}
+          {caliperInfo.count > 0 && (
+            <button
+              type="button"
+              className="tcm-theme-pill"
+              onClick={() => setCaliperClearSeq((c) => c + 1)}
+            >
+              重测
+            </button>
+          )}
+          <button
+            type="button"
+            className="tcm-close"
+            style={{ width: 24, height: 24 }}
+            onClick={() => setCaliperMode(false)}
+            aria-label="退出3D测距"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
+
+      {/* Right Floating Pro Camera + Clipping + B-Cun + 3D Caliper + Undo Controls */}
       <nav className="view-controls glass" aria-label={t('cameraControls')}>
         {(['three-quarter', 'front', 'side', 'back'] as View[]).map((v, i) => (
           <Button
@@ -1358,6 +1455,19 @@ export default function Home() {
           title="3D骨度分寸同身寸标尺"
         >
           <Ruler size={16} />
+        </Button>
+        <Button
+          variant="ghost"
+          className={caliperMode ? 'active' : ''}
+          onClick={() => {
+            setCaliperMode((v) => !v);
+            if (!caliperMode) {
+              setCaliperInfo({ count: 0, distMm: 0, distCun: 0, fromLabel: '', toLabel: '' });
+            }
+          }}
+          title="3D两点自由测距尺 (mm / 同身寸)"
+        >
+          <Crosshair size={16} />
         </Button>
         <Button
           variant="ghost"
@@ -1890,6 +2000,7 @@ export default function Home() {
         onToggleBCun={setShowBCun}
         surfaceTheme={surfaceTheme}
         onChangeSurfaceTheme={setSurfaceTheme}
+        sex={sex}
         axialValue={clipping.axial.value}
         axialEnabled={clipping.axial.enabled}
         onJumpAxial={(normY) =>
@@ -1906,15 +2017,28 @@ export default function Home() {
             fadedIds,
             selected: state.selected,
             note,
+            peelLevel,
+            showLigaments,
+            showPoints3D,
+            showBCun,
+            activeMeridian,
+            isolatedExtraId,
+            hiddenExtraIds,
+            fadedExtraIds,
+            clipping: {
+              axial: { ...clipping.axial },
+              sagittal: { ...clipping.sagittal },
+              coronal: { ...clipping.coronal },
+            },
           });
         }}
         onApplyBookmark={(bm: StudyBookmark) => {
-          if (bm.sex !== sex) setSex(bm.sex);
-          setTimeout(() => {
-            setState((s) => ({ ...s, visible: bm.visible as SystemId[], selected: bm.selected, isolate: false }));
-            setHiddenIds(bm.hiddenIds);
-            setFadedIds(bm.fadedIds);
-          }, bm.sex !== sex ? 400 : 0);
+          if (bm.sex !== sex) {
+            pendingBookmarkRef.current = bm;
+            setSex(bm.sex);
+          } else {
+            applyBookmarkNow(bm);
+          }
         }}
       />
     </main>

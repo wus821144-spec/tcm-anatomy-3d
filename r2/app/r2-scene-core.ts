@@ -188,6 +188,57 @@ export class LayerBlendingManager {
   }
 }
 
+export interface CaliperMeasurement {
+  count: 0 | 1 | 2;
+  distMm: number;
+  distCun: number;
+  fromLabel: string;
+  toLabel: string;
+}
+
+function makeCaliperLabel(text: string): T.Sprite {
+  const cv = document.createElement('canvas');
+  cv.width = 360;
+  cv.height = 84;
+  const ctx = cv.getContext('2d')!;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = 'rgba(5, 10, 20, 0.90)';
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(6, 10, cv.width - 12, cv.height - 20, 18);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#e0f2fe';
+  ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, cv.width / 2, cv.height / 2 + 1);
+  const tex = new T.CanvasTexture(cv);
+  tex.colorSpace = T.SRGBColorSpace;
+  const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+  sp.scale.set(0.18, 0.042, 1);
+  sp.renderOrder = 65;
+  return sp;
+}
+
+function disposeObjectTree(root: T.Object3D): void {
+  root.traverse((obj: any) => {
+    if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+      obj.geometry.dispose();
+    }
+    if (obj.material) {
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const mt of mats) {
+        if (mt?.map && typeof mt.map.dispose === 'function') mt.map.dispose();
+        if (mt?.bumpMap && typeof mt.bumpMap.dispose === 'function') mt.bumpMap.dispose();
+        if (mt?.normalMap && typeof mt.normalMap.dispose === 'function') mt.normalMap.dispose();
+        if (mt && typeof mt.dispose === 'function') mt.dispose();
+      }
+    }
+  });
+}
+
 export class R2OverlayEngine {
   acuGroup = new T.Group();
   bcunGroup = new T.Group();
@@ -199,6 +250,7 @@ export class R2OverlayEngine {
   specialGroup = new T.Group();
   bonePinGroup = new T.Group();
   needleGroup = new T.Group();
+  caliperGroup = new T.Group();
 
   registeredMeshes: T.Object3D[] = [];
   extraHitTargets: T.Object3D[] = [];
@@ -230,17 +282,15 @@ export class R2OverlayEngine {
   private highlightMesh: T.Mesh | null = null;
   private lastPulse = 0;
 
+  private caliperPts: Array<{ pos: T.Vector3; label: string }> = [];
+  private lastCaliperClear = 0;
+
   private tapCb: ((pt: any) => void) | null = null;
   private extraCb: ((info: any) => void) | null = null;
   private latestState: any = null;
   private latestPickers: any[] = [];
   private layerBlender = new LayerBlendingManager();
 
-  private pdX = 0;
-  private pdY = 0;
-  private pdTime = 0;
-  private activePointers = new Set<number>();
-  private multiTouch = false;
   private handles: R2SceneHandles;
 
   constructor(handles: R2SceneHandles) {
@@ -255,35 +305,18 @@ export class R2OverlayEngine {
     this.nerveGroup.name = 'r2_nerve_group';
     this.specialGroup.name = 'r2_special_group';
     this.bonePinGroup.name = 'r2_bone_pin_group';
+    this.caliperGroup.name = 'r2_caliper_group';
 
     this.extraGroup.add(this.lymphGroup, this.endoGroup, this.connGroup, this.nerveGroup, this.specialGroup);
-    handles.scene.add(this.acuGroup, this.bcunGroup, this.needleGroup, this.extraGroup, this.bonePinGroup);
-
-    const dom = handles.renderer.domElement;
-    dom.style.touchAction = 'none';
-
-    dom.addEventListener('pointerdown', (ev: PointerEvent) => {
-      this.activePointers.add(ev.pointerId);
-      if (this.activePointers.size > 1) this.multiTouch = true;
-      if (this.activePointers.size === 1) {
-        this.multiTouch = false;
-        this.pdX = ev.clientX;
-        this.pdY = ev.clientY;
-        this.pdTime = performance.now();
-      }
-    });
-
-    dom.addEventListener('pointercancel', (ev: PointerEvent) => {
-      this.activePointers.delete(ev.pointerId);
-      if (this.activePointers.size === 0) this.multiTouch = false;
-    });
-
-    dom.addEventListener('pointerup', (ev: PointerEvent) => {
-      this.activePointers.delete(ev.pointerId);
-      if (this.multiTouch || this.activePointers.size > 0) return;
-      if (Math.hypot(ev.clientX - this.pdX, ev.clientY - this.pdY) >= 7 || performance.now() - this.pdTime >= 320) return;
-      this.handleTap(ev);
-    });
+    handles.scene.add(
+      this.acuGroup,
+      this.bcunGroup,
+      this.needleGroup,
+      this.extraGroup,
+      this.bonePinGroup,
+      this.caliperGroup
+    );
+    handles.renderer.domElement.style.touchAction = 'none';
   }
 
   private isTrulyVisible(o: T.Object3D | null): boolean {
@@ -295,16 +328,121 @@ export class R2OverlayEngine {
     return true;
   }
 
-  private handleTap(ev: PointerEvent): void {
+  private isPointClipped(pt: T.Vector3): boolean {
+    for (const pl of this.handles.clippingPlanes) {
+      if (pl.distanceToPoint(pt) < -0.0005) return true;
+    }
+    return false;
+  }
+
+  public pickExtraSurfacePoint(tr: T.Raycaster): { point: T.Vector3; distance: number; label: string } | null {
+    if (!this.extraGroup.visible || !this.extraGroup.children.length) return null;
+    const hs = tr.intersectObjects(this.extraGroup.children, true);
+    for (const h of hs) {
+      if (!this.isTrulyVisible(h.object) || this.isPointClipped(h.point)) continue;
+      let cur: any = h.object;
+      let label = '解剖结构';
+      while (cur && cur !== this.extraGroup) {
+        if (cur.userData?.extraInfo?.name) {
+          label = String(cur.userData.extraInfo.name).split(' · ')[0];
+          break;
+        }
+        cur = cur.parent;
+      }
+      return { point: h.point.clone(), distance: h.distance, label };
+    }
+    return null;
+  }
+
+  public clearCaliper(onUpdate?: (m: CaliperMeasurement) => void): void {
+    disposeObjectTree(this.caliperGroup);
+    this.caliperGroup.clear();
+    this.caliperPts = [];
+    onUpdate?.({ count: 0, distMm: 0, distCun: 0, fromLabel: '', toLabel: '' });
+  }
+
+  public addCaliperPoint(pos: T.Vector3, label: string, onUpdate?: (m: CaliperMeasurement) => void): void {
+    if (this.caliperPts.length >= 2) {
+      disposeObjectTree(this.caliperGroup);
+      this.caliperGroup.clear();
+      this.caliperPts = [];
+    }
+    this.caliperPts.push({ pos: pos.clone(), label: label || '体表点' });
+
+    const pinGeo = new T.SphereGeometry(0.0065, 16, 16);
+    const pinMat = new T.MeshBasicMaterial({
+      color: this.caliperPts.length === 1 ? 0x38bdf8 : 0x10b981,
+      depthTest: false,
+    });
+    const pin = new T.Mesh(pinGeo, pinMat);
+    pin.position.copy(pos);
+    pin.renderOrder = 60;
+    this.caliperGroup.add(pin);
+
+    const ring = new T.Mesh(
+      new T.TorusGeometry(0.011, 0.0014, 8, 24),
+      new T.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.9, depthTest: false })
+    );
+    ring.position.copy(pos);
+    ring.renderOrder = 59;
+    this.caliperGroup.add(ring);
+
+    if (this.caliperPts.length === 1) {
+      onUpdate?.({
+        count: 1,
+        distMm: 0,
+        distCun: 0,
+        fromLabel: this.caliperPts[0].label,
+        toLabel: '',
+      });
+      return;
+    }
+
+    const p0 = this.caliperPts[0].pos;
+    const p1 = this.caliperPts[1].pos;
+    const distM = p0.distanceTo(p1);
+    const distMm = Math.round(distM * 10000) / 10;
+    const distCun = Math.round((distMm / 25) * 100) / 100;
+
+    const dir = p1.clone().sub(p0);
+    const len = Math.max(0.0001, dir.length());
+    const mid = p0.clone().add(p1).multiplyScalar(0.5);
+    const rod = new T.Mesh(
+      new T.CylinderGeometry(0.0018, 0.0018, len, 10),
+      new T.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.94, depthTest: false })
+    );
+    rod.position.copy(mid);
+    rod.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize());
+    rod.renderOrder = 58;
+    this.caliperGroup.add(rod);
+
+    const sp = makeCaliperLabel(`${distMm.toFixed(1)} mm (${distCun.toFixed(2)}寸)`);
+    sp.position.copy(mid).add(new T.Vector3(0, 0.028, 0.02));
+    this.caliperGroup.add(sp);
+
+    onUpdate?.({
+      count: 2,
+      distMm,
+      distCun,
+      fromLabel: this.caliperPts[0].label,
+      toLabel: this.caliperPts[1].label,
+    });
+  }
+
+  /**
+   * Unified depth-sorted tap picker called directly from scene.tsx so base atlas meshes
+   * and Z-Anatomy structures NEVER double-popup or pierce through foreground organs,
+   * and clipped-out regions are strictly ignored.
+   */
+  public handleUnifiedTap(
+    ev: PointerEvent,
+    tr: T.Raycaster,
+    baseHitDist: number,
+    hasBaseHit: boolean
+  ): boolean {
     const dom = this.handles.renderer.domElement;
     try {
       const r = dom.getBoundingClientRect();
-      const ndc = new T.Vector2(
-        ((ev.clientX - r.left) / r.width) * 2 - 1,
-        -((ev.clientY - r.top) / r.height) * 2 + 1
-      );
-      const tr = new T.Raycaster();
-      tr.setFromCamera(ndc, this.handles.camera);
 
       // 1. Isolated Bone 3D Pins (highest priority when active)
       if (this.bonePinGroup.visible && this.bonePinGroup.children.length) {
@@ -332,50 +470,84 @@ export class R2OverlayEngine {
         if (bestPin) {
           ev.stopPropagation();
           this.selectBonePin(bestPin);
-          return;
+          return true;
         }
       }
 
-      // 2. 3D Acupoints (409 points)
+      // 2. 3D Acupoints (409 points — on body surface, respect clipping planes)
       if (this.acuGroup.visible && this.acuGroup.children.length) {
         const hs = tr.intersectObjects(this.acuGroup.children, true);
-        const ha = hs.find((h) => h.object?.userData?.acupoint);
+        const ha = hs.find((h) => h.object?.userData?.acupoint && !this.isPointClipped(h.point));
         if (ha) {
           this.tapCb?.(ha.object.userData.acupoint);
-          return;
+          return true;
         }
       }
 
-      // 3. Z-Anatomy Ligaments / Lymphatics / Endocrine
+      // 3. Z-Anatomy Nerves / Ligaments / Lymphatics / Inner Ear / Endocrine
+      // Respect BOTH clipping planes AND foreground depth occlusion by base atlas structures!
       if (this.extraGroup.visible && this.extraGroup.children.length) {
         const hs = tr.intersectObjects(this.extraGroup.children, true);
         for (const h of hs) {
-          if (!this.isTrulyVisible(h.object)) continue;
+          if (!this.isTrulyVisible(h.object) || this.isPointClipped(h.point)) continue;
+          if (hasBaseHit && h.distance > baseHitDist + 0.006) {
+            // Foreground base organ/muscle is strictly closer -> let scene.tsx select the base part cleanly
+            break;
+          }
           let cur: any = h.object;
           while (cur && cur !== this.extraGroup) {
             if (cur.userData?.extraInfo) {
               this.extraCb?.(cur.userData.extraInfo);
-              return;
+              return true;
             }
             cur = cur.parent;
           }
         }
       }
 
-      // 4. Blank tap in isolate mode (base atlas OR Z-Anatomy extra isolate) -> clear active pin or exit isolate
-      if (this.latestState?.isolate || this.latestState?.isolatedExtraId) {
-        const visiblePickers = (this.latestPickers || []).filter((p: any) => p && p.visible);
-        const boneHits = visiblePickers.length ? tr.intersectObjects(visiblePickers, true) : [];
-        if (boneHits.length === 0) {
-          this.clearActiveBonePin();
-          (this.latestState as any).onBlankTapInIsolate?.();
-        }
+      // 4. Blank tap in isolate mode (only when no base part or extra part was hit)
+      if (!hasBaseHit && (this.latestState?.isolate || this.latestState?.isolatedExtraId)) {
+        this.clearActiveBonePin();
+        (this.latestState as any).onBlankTapInIsolate?.();
+        return true;
       }
+
+      return false;
     } catch (err) {
       console.warn('[R2OverlayEngine tap]', err);
+      return false;
     } finally {
       if (this.handles?.controls) this.handles.controls.enabled = true;
     }
+  }
+
+  public dispose(): void {
+    const groups: T.Object3D[] = [
+      this.acuGroup,
+      this.bcunGroup,
+      this.needleGroup,
+      this.extraGroup,
+      this.bonePinGroup,
+      this.caliperGroup,
+    ];
+    for (const g of groups) {
+      disposeObjectTree(g);
+      g.clear();
+      this.handles.scene.remove(g);
+    }
+    if (this.highlightMesh) {
+      disposeObjectTree(this.highlightMesh);
+      this.handles.scene.remove(this.highlightMesh);
+      this.highlightMesh = null;
+    }
+    this.registeredMeshes = [];
+    this.extraHitTargets = [];
+    this.nerveHitTargets = [];
+    this.extraMeshById.clear();
+    this.extraCatalog = [];
+    this.tubeMats = [];
+    this.qiFlows = [];
+    this.caliperPts = [];
   }
 
   private clearActiveBonePin(): void {
@@ -766,6 +938,15 @@ export class R2OverlayEngine {
     this.extraCb = s.onExtraTap || null;
     this.boneQuizMode = !!s.boneQuizMode;
     this.quizTargetName = String(s.boneQuizTarget || '');
+
+    const cClear = Number(s.caliperClearSeq || 0);
+    if ((!s.caliperMode && this.caliperPts.length > 0) || (cClear !== this.lastCaliperClear && this.caliperPts.length > 0)) {
+      this.lastCaliperClear = cClear;
+      this.clearCaliper(s.onCaliperUpdate);
+      dirty = true;
+    } else if (cClear !== this.lastCaliperClear) {
+      this.lastCaliperClear = cClear;
+    }
 
     if (!this.extraCatalogSent && this.extraCatalog.length && s.onExtraCatalog) {
       this.extraCatalogSent = true;

@@ -961,6 +961,7 @@ function drawCtAtlas(
   ctx.fillText(`${st.label} (${st.wl}) | Z:${slicePos}mm`, 8, h - 7);
                   }
 export function CtAndNotesPanel() {
+  const [showSchematic, setShowSchematic] = useState(false);
   const [plane, setPlane] = useState<CtPlane>('axial');
   const [region, setRegion] = useState<CtRegion>('brain');
   const [win, setWin] = useState<CtWindow>('soft');
@@ -978,19 +979,20 @@ export function CtAndNotesPanel() {
   }, []);
 
   useEffect(() => {
+    if (!showSchematic) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     drawCtAtlas(ctx, canvas.width, canvas.height, region, plane, win, slicePos);
-  }, [region, plane, win, slicePos]);
+  }, [showSchematic, region, plane, win, slicePos]);
 
   const meta = getAtlasMeta(region, plane, slicePos);
 
   const saveNotes = () => {
     try {
       localStorage.setItem('anatomy_r1_notes', notes);
-      setSavedTip('已保存至本地浏览器');
+      setSavedTip('已保存至本地离线存储');
       setTimeout(() => setSavedTip(''), 2000);
     } catch {
       setSavedTip('保存失败');
@@ -1000,127 +1002,145 @@ export function CtAndNotesPanel() {
   return (
     <div className="tcm-stack">
       <div className="tcm-item-card static">
-        <div className="tcm-item-head">
-          <strong>CT/MRI 多平面断层图谱浏览器</strong>
-          <span style={{ fontSize: 11, color: '#38bdf8' }}>{WINDOW_STYLES[win].wl}</span>
-        </div>
-
-        <div className="tcm-chip-row" style={{ marginTop: 8 }}>
-          {(Object.keys(PLANE_LABELS) as CtPlane[]).map((p) => (
-            <button
-              key={p}
-              type="button"
-              className={plane === p ? 'active' : ''}
-              onClick={() => setPlane(p)}
-            >
-              {PLANE_LABELS[p]}
-            </button>
-          ))}
-        </div>
-
-        <div className="tcm-chip-row" style={{ marginTop: 6 }}>
-          {(Object.keys(REGION_LABELS) as CtRegion[]).map((r) => (
-            <button
-              key={r}
-              type="button"
-              className={region === r ? 'active' : ''}
-              onClick={() => setRegion(r)}
-            >
-              {REGION_LABELS[r]}
-            </button>
-          ))}
-        </div>
-
-        <div className="tcm-chip-row" style={{ marginTop: 6 }}>
-          {(Object.keys(WINDOW_STYLES) as CtWindow[]).map((wKey) => (
-            <button
-              key={wKey}
-              type="button"
-              className={win === wKey ? 'active' : ''}
-              onClick={() => setWin(wKey)}
-            >
-              {WINDOW_STYLES[wKey].label}
-            </button>
-          ))}
-        </div>
-
-        <div style={{ marginTop: 8 }}>
-          <label style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between' }}>
-            <span>断层位置调节 (Z-Slice)</span>
-            <span>{slicePos} mm</span>
-          </label>
-          <input
-            type="range"
-            min={-60}
-            max={60}
-            step={2}
-            value={slicePos}
-            onChange={(e) => setSlicePos(Number(e.target.value))}
-            style={{ width: '100%', accentColor: '#38bdf8' }}
-          />
-        </div>
-
-        <canvas
-          ref={canvasRef}
-          width={340}
-          height={210}
-          style={{ width: '100%', borderRadius: 10, marginTop: 8, background: '#05080f' }}
-        />
-
-        <div style={{ marginTop: 8, fontSize: 12, lineHeight: 1.5 }}>
-          <div style={{ fontWeight: 600, color: '#e2e8f0' }}>{meta.title}</div>
-          <div style={{ color: '#cbd5e1', marginTop: 4 }}>{meta.anatomy}</div>
-          <div style={{ color: '#38bdf8', marginTop: 4 }}>{meta.clinical}</div>
-          <div className="tcm-chip-row" style={{ marginTop: 6 }}>
-            {meta.landmarks.map((lm) => (
-              <span
-                key={lm}
-                style={{
-                  fontSize: 11,
-                  padding: '2px 8px',
-                  borderRadius: 999,
-                  background: 'rgba(56, 189, 248, 0.14)',
-                  color: '#7dd3fc',
-                  border: '1px solid rgba(56, 189, 248, 0.35)',
-                }}
-              >
-                {lm}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="tcm-item-card static">
-        <div className="tcm-item-head">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <strong>离线本地学习笔记</strong>
-          {savedTip && <span style={{ fontSize: 11, color: '#34d399' }}>{savedTip}</span>}
+          {savedTip && <span style={{ fontSize: 11, color: 'var(--accent-hex)', fontWeight: 600 }}>{savedTip}</span>}
         </div>
         <textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="记录经络/解剖/CT读片要点（自动持久化于 localStorage）..."
+          placeholder="记录经络/解剖/CT读片要点（离线自动持久化保存）..."
           rows={4}
           style={{
             width: '100%',
             marginTop: 8,
             padding: 8,
             borderRadius: 8,
-            background: '#0b1220',
-            color: '#e2e8f0',
-            border: '1px solid #334155',
+            background: 'var(--panel-item-bg)',
+            color: 'var(--text-strong)',
+            border: '1px solid var(--border)',
             fontSize: 12,
             resize: 'vertical',
           }}
         />
         <button
           type="button"
-          className="tcm-btn"
+          className="tcm-action-btn"
           style={{ marginTop: 8, width: '100%' }}
           onClick={saveNotes}
         >
           保存笔记到本地
         </button>
+      </div>
+
+      <div className="tcm-item-card static">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div>
+            <strong>CT 窗宽/窗位与多平面读片教学示意</strong>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+              交互式演示软组织窗、骨窗、肺窗、纵隔窗及轴/矢/冠三平面方位
+            </div>
+          </div>
+          <button
+            type="button"
+            className={`tcm-theme-pill ${showSchematic ? 'active' : ''}`}
+            onClick={() => setShowSchematic((v) => !v)}
+          >
+            {showSchematic ? '收起示意' : '展开教学示意'}
+          </button>
+        </div>
+
+        {showSchematic && (
+          <>
+            <div style={{ marginTop: 8, fontSize: 11, color: 'var(--accent-hex)', fontWeight: 600 }}>
+              当前窗位参数：{WINDOW_STYLES[win].wl}
+            </div>
+            <div className="tcm-chip-row" style={{ marginTop: 6 }}>
+              {(Object.keys(PLANE_LABELS) as CtPlane[]).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  className={plane === p ? 'active' : ''}
+                  onClick={() => setPlane(p)}
+                >
+                  {PLANE_LABELS[p]}
+                </button>
+              ))}
+            </div>
+
+            <div className="tcm-chip-row" style={{ marginTop: 6 }}>
+              {(Object.keys(REGION_LABELS) as CtRegion[]).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  className={region === r ? 'active' : ''}
+                  onClick={() => setRegion(r)}
+                >
+                  {REGION_LABELS[r]}
+                </button>
+              ))}
+            </div>
+
+            <div className="tcm-chip-row" style={{ marginTop: 6 }}>
+              {(Object.keys(WINDOW_STYLES) as CtWindow[]).map((wKey) => (
+                <button
+                  key={wKey}
+                  type="button"
+                  className={win === wKey ? 'active' : ''}
+                  onClick={() => setWin(wKey)}
+                >
+                  {WINDOW_STYLES[wKey].label}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ marginTop: 8 }}>
+              <label style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', color: 'var(--text-body)' }}>
+                <span>示意断层偏移 (Z-Slice)</span>
+                <span>{slicePos} mm</span>
+              </label>
+              <input
+                type="range"
+                min={-60}
+                max={60}
+                step={2}
+                value={slicePos}
+                onChange={(e) => setSlicePos(Number(e.target.value))}
+                style={{ width: '100%', accentColor: '#38bdf8' }}
+              />
+            </div>
+
+            <canvas
+              ref={canvasRef}
+              width={340}
+              height={210}
+              style={{ width: '100%', borderRadius: 10, marginTop: 8, background: '#05080f' }}
+            />
+
+            <div style={{ marginTop: 8, fontSize: 12, lineHeight: 1.5 }}>
+              <div style={{ fontWeight: 600, color: 'var(--text-strong)' }}>{meta.title}</div>
+              <div style={{ color: 'var(--text-body)', marginTop: 4 }}>{meta.anatomy}</div>
+              <div style={{ color: 'var(--accent-hex)', marginTop: 4 }}>{meta.clinical}</div>
+              <div className="tcm-chip-row" style={{ marginTop: 6 }}>
+                {meta.landmarks.map((lm) => (
+                  <span
+                    key={lm}
+                    style={{
+                      fontSize: 11,
+                      padding: '2px 8px',
+                      borderRadius: 999,
+                      background: 'var(--accent-soft)',
+                      color: 'var(--accent-text)',
+                      border: '1px solid var(--accent-border)',
+                    }}
+                  >
+                    {lm}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

@@ -7,7 +7,8 @@ import { createExplosionLayout } from './explosion-layout';
 import { decodeModelResponse } from './model-download';
 import { PointerTap } from './pointer-tap';
 import { SYSTEMS, type Atlas, type SceneState } from './anatomy';
-import { createProceduralBump, R2OverlayEngine } from './r2-scene-core';
+import { createProceduralBump, R2OverlayEngine, type CaliperMeasurement } from './r2-scene-core';
+import { formatBilingualName } from './bilingual-dict';
 
 export interface ClippingConfig {
   axial: { enabled: boolean; value: number; flip: boolean };
@@ -28,6 +29,8 @@ export interface ExtendedSceneState extends SceneState {
   showPoints3D?: boolean;
   showLigaments?: boolean;
   showBCun?: boolean;
+  caliperMode?: boolean;
+  caliperClearSeq?: number;
   points3D?: any[];
   activeMeridian?: string;
   specialPointFilter?: string;
@@ -46,6 +49,7 @@ export interface ExtendedSceneState extends SceneState {
   onBonePinsLoaded?: (pins: any[]) => void;
   onBlankTapInIsolate?: () => void;
   onNeedleReport?: (rep: any) => void;
+  onCaliperUpdate?: (m: CaliperMeasurement) => void;
 }
 
 // Anatomical depth order for Complete-Anatomy-style Peel Slider (0=outermost -> 6=skeleton)
@@ -542,7 +546,7 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
       hover.hidden = index < 0;
       renderer.domElement.style.cursor = index < 0 ? 'grab' : 'pointer';
       if (index >= 0) {
-        hover.textContent = atlas.parts[index].name;
+        hover.textContent = formatBilingualName(atlas.parts[index].name, latest.current.zhDict || {});
         hover.style.left = `${Math.max(8, Math.min(x + 14, el.clientWidth - 260))}px`;
         hover.style.top = `${Math.max(8, Math.min(y + 18, el.clientHeight - 55))}px`;
       }
@@ -558,6 +562,8 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
       raycaster.setFromCamera(pointer, camera);
 
       let nearest = Infinity;
+      let nearestRawDist = Infinity;
+      let nearestPoint: T.Vector3 | null = null;
       let found = -1;
       const hasSolid = atlas.parts.some((p, i) => p.system !== 'integumentary' && data[i * 4 + 3] > 0.5);
       const s = latest.current;
@@ -578,11 +584,40 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
           const effDist = h.distance + (fadedSet.has(atlas.parts[i].id) ? 0.35 : 0);
           if (effDist < nearest) {
             nearest = effDist;
+            nearestRawDist = h.distance;
+            nearestPoint = h.point.clone();
             found = i;
           }
           break;
         }
       });
+
+      // 3D Two-Point Free Distance Caliper Mode
+      if (s.caliperMode) {
+        const extraSurf = r2Engine.pickExtraSurfacePoint(raycaster);
+        let chosenPt: T.Vector3 | null = null;
+        let chosenLabel = '';
+        if (extraSurf && (!nearestPoint || extraSurf.distance <= nearestRawDist + 0.006)) {
+          chosenPt = extraSurf.point;
+          chosenLabel = extraSurf.label;
+        } else if (nearestPoint && found >= 0) {
+          chosenPt = nearestPoint;
+          chosenLabel = formatBilingualName(atlas.parts[found].name, s.zhDict || {}).split(' · ')[0];
+        }
+        if (chosenPt) {
+          r2Engine.addCaliperPoint(chosenPt, chosenLabel, s.onCaliperUpdate);
+          dirty = true;
+        }
+        return;
+      }
+
+      // Unified depth-sorted overlay picking (Bone Pins -> Acupoints -> Foreground Z-Anatomy -> Blank Isolate Tap)
+      const overlayHandled = r2Engine.handleUnifiedTap(e, raycaster, nearestRawDist, found >= 0);
+      if (overlayHandled) {
+        hover.hidden = true;
+        dirty = true;
+        return;
+      }
 
       if (found < 0 && amount > 0.45) {
         found = findTarget(e.clientX - rect.left, e.clientY - rect.top, e.pointerType === 'touch' ? 24 : 16);
@@ -893,6 +928,10 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
       abort.abort();
       cancelAnimationFrame(frame);
       observer.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', contextLost);
+      r2Engine.dispose();
+      muscleBump.dispose();
+      boneBump.dispose();
       controls.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());

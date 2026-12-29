@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ZoomIn, X, Layers, ChevronLeft, ChevronRight } from 'lucide-react';
 
 export interface OfflineSlice {
@@ -135,73 +136,76 @@ export function AxialSliceSyncCard({ axialValue, axialEnabled, onJumpAxial, comp
         </div>
       )}
 
-      {lightbox && (
-        <div className="books-lightbox" onClick={() => setLightbox(false)} role="dialog" aria-label={cur.title}>
-          <div className="books-lightbox-inner" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 820 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-              <div>
-                <div className="tcm-eyebrow">离线断层影像联动 · {cur.source}</div>
-                <strong style={{ fontSize: 16 }}>{cur.title}</strong>
-              </div>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                {isGrayLineArt && (
-                  <button
-                    type="button"
-                    className={`tcm-theme-pill ${invertGray ? 'active' : ''}`}
-                    onClick={() => setInvertGray((v) => !v)}
-                  >
-                    {invertGray ? '原色宣纸' : '医学反色'}
+      {lightbox &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="books-lightbox" onClick={() => setLightbox(false)} role="dialog" aria-label={cur.title}>
+            <div className="books-lightbox-inner" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 820 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                <div>
+                  <div className="tcm-eyebrow">离线断层影像联动 · {cur.source}</div>
+                  <strong style={{ fontSize: 16 }}>{cur.title}</strong>
+                </div>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  {isGrayLineArt && (
+                    <button
+                      type="button"
+                      className={`tcm-theme-pill ${invertGray ? 'active' : ''}`}
+                      onClick={() => setInvertGray((v) => !v)}
+                    >
+                      {invertGray ? '原色宣纸' : '医学反色'}
+                    </button>
+                  )}
+                  <button type="button" className="tcm-close" onClick={() => setLightbox(false)}>
+                    <X size={16} />
                   </button>
-                )}
-                <button type="button" className="tcm-close" onClick={() => setLightbox(false)}>
-                  <X size={16} />
+                </div>
+              </div>
+              <div style={{ marginTop: 10, maxHeight: '64vh', overflow: 'auto', borderRadius: 10, background: '#020409', textAlign: 'center' }}>
+                <img
+                  src={cur.file}
+                  alt={cur.title}
+                  style={{
+                    maxWidth: '100%',
+                    maxHeight: '62vh',
+                    objectFit: 'contain',
+                    filter: isGrayLineArt && invertGray ? 'invert(0.92) contrast(1.12)' : 'contrast(1.06)',
+                  }}
+                />
+              </div>
+              <p style={{ marginTop: 10, fontSize: 12.5, lineHeight: 1.55, opacity: 0.9 }}>{cur.desc}</p>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                <button
+                  type="button"
+                  className="tcm-theme-pill"
+                  disabled={idx <= 0}
+                  onClick={() => idx > 0 && onJumpAxial(slices[idx - 1].normY)}
+                >
+                  ← 上一断层（向头侧）
+                </button>
+                <button
+                  type="button"
+                  className="tcm-theme-pill active"
+                  onClick={() => {
+                    onJumpAxial(cur.normY);
+                    setLightbox(false);
+                  }}
+                >
+                  同步 3D 剖切到此层面 (Y={Math.round(cur.normY * 100)}%)
+                </button>
+                <button
+                  type="button"
+                  className="tcm-theme-pill"
+                  disabled={idx >= slices.length - 1}
+                  onClick={() => idx < slices.length - 1 && onJumpAxial(slices[idx + 1].normY)}
+                >
+                  下一断层（向足侧）→
                 </button>
               </div>
             </div>
-            <div style={{ marginTop: 10, maxHeight: '64vh', overflow: 'auto', borderRadius: 10, background: '#020409', textAlign: 'center' }}>
-              <img
-                src={cur.file}
-                alt={cur.title}
-                style={{
-                  maxWidth: '100%',
-                  maxHeight: '62vh',
-                  objectFit: 'contain',
-                  filter: isGrayLineArt && invertGray ? 'invert(0.92) contrast(1.12)' : 'contrast(1.06)',
-                }}
-              />
-            </div>
-            <p style={{ marginTop: 10, fontSize: 12.5, lineHeight: 1.55, opacity: 0.9 }}>{cur.desc}</p>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
-              <button
-                type="button"
-                className="tcm-theme-pill"
-                disabled={idx <= 0}
-                onClick={() => idx > 0 && onJumpAxial(slices[idx - 1].normY)}
-              >
-                ← 上一断层（向头侧）
-              </button>
-              <button
-                type="button"
-                className="tcm-theme-pill active"
-                onClick={() => {
-                  onJumpAxial(cur.normY);
-                  setLightbox(false);
-                }}
-              >
-                同步 3D 剖切到此层面 (Y={Math.round(cur.normY * 100)}%)
-              </button>
-              <button
-                type="button"
-                className="tcm-theme-pill"
-                disabled={idx >= slices.length - 1}
-                onClick={() => idx < slices.length - 1 && onJumpAxial(slices[idx + 1].normY)}
-              >
-                下一断层（向足侧）→
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

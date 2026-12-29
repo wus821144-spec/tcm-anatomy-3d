@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Clean Modular Assembler for 岐黄3D解剖 Pro 2.0 (Anatomy Pro 2.0).
+Clean Modular Assembler for 岐黄3D解剖 Pro 2.5 (Anatomy Pro 2.5).
 Replaces fragile string-replace patches with direct full-file module overlays,
-offline public-domain book illustrations (/public/books), and enriched 409-point TCM bundle.
+offline public-domain book illustrations (/public/books), axial CT slices (/public/slices), and enriched 409-point TCM bundle.
 """
 import glob
 import json
@@ -130,7 +130,7 @@ if os.path.isdir(slices_src):
     slice_count = len(glob.glob(f"{slices_dst}/slice_*"))
     print(f"[ok] Copied {slice_count} offline axial CT/anatomy slices -> {slices_dst}")
 
-# 6. Copy complete modular R2 Pro 2.0 TypeScript/React/CSS overlay directly (no brittle regex patching!)
+# 6. Copy complete modular R2 Pro 2.5 TypeScript/React/CSS overlay directly (no brittle regex patching!)
 copied = []
 for src in sorted(glob.glob("r2/app/*")):
     if os.path.isfile(src):

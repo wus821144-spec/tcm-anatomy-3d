@@ -187,6 +187,46 @@ const ANATOMY_ROOT_ZH: Array<[RegExp, string]> = [
   [/\bphalanges\b/i, '指(趾)骨'],
   [/\bcalcaneus\b/i, '跟骨'],
   [/\btalus\b/i, '距骨'],
+  [/\bnavicular\b/i, '舟骨'],
+  [/\bcuboid\b/i, '骰骨'],
+  [/\bcuneiform\b/i, '楔骨'],
+  [/\bhumerus\b/i, '肱骨'],
+  [/\bradius\b/i, '桡骨'],
+  [/\bulna\b/i, '尺骨'],
+  [/\bclavicle\b/i, '锁骨'],
+  [/\bscapula\b/i, '肩胛骨'],
+  [/\bsternum\b/i, '胸骨'],
+  [/\bpatella\b/i, '髌骨'],
+  [/\bscaphoid\b/i, '手舟骨'],
+  [/\blunate\b/i, '月骨'],
+  [/\btriquetrum\b/i, '三角骨'],
+  [/\bpisiform\b/i, '豌豆骨'],
+  [/\btrapezium\b/i, '大多角骨'],
+  [/\btrapezoid\b/i, '小多角骨'],
+  [/\bcapitate\b/i, '头状骨'],
+  [/\bhamate\b/i, '钩骨'],
+  [/\bphalanx\b/i, '指(趾)骨'],
+  [/\bvertebra\b/i, '椎骨'],
+  [/\bsacrum\b/i, '骶骨'],
+  [/\bcoccyx\b/i, '尾骨'],
+  [/\bilium\b/i, '髂骨'],
+  [/\bischium\b/i, '坐骨'],
+  [/\bpubis\b/i, '耻骨'],
+  [/\bmandible\b/i, '下颌骨'],
+  [/\brib\b/i, '肋骨'],
+  [/\bextensor\b/i, '伸肌'],
+  [/\bflexor\b/i, '屈肌'],
+  [/\bdorsal\b/i, '背侧'],
+  [/\bpalmar\b/i, '掌侧'],
+  [/\bplantar\b/i, '足底'],
+  [/\bhand\b/i, '手'],
+  [/\bfoot\b/i, '足'],
+  [/\bwrist\b/i, '腕'],
+  [/\bankle\b/i, '踝'],
+  [/\bknee\b/i, '膝'],
+  [/\belbow\b/i, '肘'],
+  [/\bshoulder\b/i, '肩'],
+  [/\bhip\b/i, '髋'],
   [/\bmeniscus\b/i, '半月板'],
   [/\bpericardium\b/i, '心包'],
   [/\bpleura\b/i, '胸膜'],
@@ -262,6 +302,8 @@ export async function loadBilingualDict(): Promise<BilingualMap> {
   }
 }
 
+const DIRECTION_ONLY_RE = /^(男性|女性|左|右|前|后|上|下|内侧|外侧|浅|深|近端|远端|第[1-5])+$/;
+
 export function lookupZhName(enName: string, dict: BilingualMap): string {
   if (!enName) return '';
   const raw = enName.trim();
@@ -284,11 +326,13 @@ export function lookupZhName(enName: string, dict: BilingualMap): string {
     if (pattern.source.startsWith('^vh_')) continue;
     if (pattern.test(remaining) && (pattern.test(normalized) && !parts.includes(zh))) {
       parts.push(zh);
-remaining = remaining.replace(new RegExp(pattern.source, 'ig'), ' ');
+      remaining = remaining.replace(new RegExp(pattern.source, 'ig'), ' ');
     }
   }
 
-  return parts.length > 0 ? parts.join('') : '';
+  const joined = parts.join('');
+  if (!joined || DIRECTION_ONLY_RE.test(joined)) return '';
+  return joined;
 }
 
 export function formatBilingualName(enName: string, dict: BilingualMap): string {

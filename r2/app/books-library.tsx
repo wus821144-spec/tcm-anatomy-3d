@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BookOpen, Contrast, Maximize2, Search, Sparkles, X } from 'lucide-react';
 
 export interface BookPlate {
@@ -62,7 +63,9 @@ export function PlateLightbox({
   const [invertDark, setInvertDark] = useState(false);
   const [zoom, setZoom] = useState(1);
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
       className="book-lightbox-backdrop"
       onClick={onClose}
@@ -166,7 +169,8 @@ export function PlateLightbox({
           </button>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -208,8 +212,9 @@ export function RelatedPlatesStrip({
               textAlign: 'left',
               padding: 6,
               borderRadius: 10,
-              border: '1px solid rgba(148,163,184,0.2)',
-              background: 'rgba(15, 23, 42, 0.35)',
+              border: '1px solid var(--border)',
+              background: 'var(--panel-item-bg)',
+              color: 'var(--text-strong)',
               cursor: 'pointer',
               display: 'flex',
               flexDirection: 'column',

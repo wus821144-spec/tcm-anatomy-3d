@@ -159,6 +159,7 @@ interface TcmOverlayProps {
   onToggleBCun?: (next: boolean) => void;
   surfaceTheme?: SurfaceTheme;
   onChangeSurfaceTheme?: (t: SurfaceTheme) => void;
+  sex?: 'male' | 'female';
   axialValue?: number;
   axialEnabled?: boolean;
   onJumpAxial?: (normY: number) => void;
@@ -186,6 +187,7 @@ export function TcmOverlay({
   onToggleBCun,
   surfaceTheme,
   onChangeSurfaceTheme,
+  sex = 'male',
   axialValue = 0.55,
   axialEnabled = false,
   onJumpAxial,
@@ -245,7 +247,7 @@ export function TcmOverlay({
     return () => window.removeEventListener('r2-open-tcm', onOpen);
   }, []);
 
-  const linggui = useMemo(() => computeLingguiBafa(new Date()), [open]);
+  const linggui = useMemo(() => computeLingguiBafa(new Date(), sex), [open, sex]);
 
   const findPointByName = (name: string): Point3D | undefined =>
     (bundle?.points ?? []).find((p) => p.name === name);
@@ -380,7 +382,7 @@ export function TcmOverlay({
           <aside className="tcm-sheet glass" onClick={(e) => e.stopPropagation()}>
             <div className="tcm-sheet-head">
               <div>
-                <div className="tcm-eyebrow">岐黄3D解剖 Pro 2.0 · 纯离线 {r2Plugins.list().length} 引擎</div>
+                <div className="tcm-eyebrow">岐黄3D解剖 Pro 2.5 · 纯离线 {r2Plugins.list().length} 引擎</div>
                 <h2>中医经络 · 409穴 · 典籍与临床工作台</h2>
               </div>
               <button type="button" className="tcm-close" onClick={() => setOpen(false)} aria-label="关闭">
@@ -832,13 +834,13 @@ export function TcmOverlay({
                                         ? '1px solid #10b981'
                                         : isWrong
                                           ? '1px solid #ef4444'
-                                          : '1px solid rgba(148,163,184,0.22)',
+                                          : '1px solid var(--border)',
                                       background: isRight
                                         ? 'rgba(16,185,129,0.2)'
                                         : isWrong
                                           ? 'rgba(239,68,68,0.2)'
-                                          : 'rgba(15,23,42,0.45)',
-                                      color: 'inherit',
+                                          : 'var(--panel-item-bg)',
+                                      color: 'var(--text-strong)',
                                     }}
                                   >
                                     {opt}
@@ -847,7 +849,7 @@ export function TcmOverlay({
                               })}
                             </div>
                             {chosen !== undefined && (
-                              <p style={{ marginTop: 6, fontSize: 11.5, color: chosen === cs.quiz.answer ? '#34d399' : '#fbbf24' }}>
+                              <p style={{ marginTop: 6, fontSize: 11.5, color: chosen === cs.quiz.answer ? 'var(--accent-hex)' : '#d97706', fontWeight: 600 }}>
                                 {chosen === cs.quiz.answer ? '✓ 回答正确！' : '✕ 建议复盘：'}{cs.quiz.explain}
                               </p>
                             )}
@@ -897,9 +899,9 @@ export function TcmOverlay({
                           flex: 1,
                           padding: '6px 10px',
                           borderRadius: 8,
-                          border: '1px solid rgba(148,163,184,0.28)',
-                          background: 'rgba(15,23,42,0.5)',
-                          color: 'inherit',
+                          border: '1px solid var(--border)',
+                          background: 'var(--panel-item-bg)',
+                          color: 'var(--text-strong)',
                           fontSize: 12,
                         }}
                       />
@@ -918,41 +920,51 @@ export function TcmOverlay({
                     </div>
                     {bookmarks.length > 0 && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-                        {bookmarks.map((bm) => (
-                          <div
-                            key={bm.id}
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              gap: 8,
-                              padding: '6px 10px',
-                              borderRadius: 8,
-                              background: 'rgba(148,163,184,0.08)',
-                            }}
-                          >
-                            <button
-                              type="button"
-                              style={{ background: 'none', border: 'none', color: 'inherit', textAlign: 'left', cursor: 'pointer', flex: 1, fontSize: 12 }}
-                              onClick={() => {
-                                onApplyBookmark?.(bm);
-                                setOpen(false);
+                        {bookmarks.map((bm) => {
+                          const clipCount =
+                            (bm.clipping?.axial.enabled ? 1 : 0) +
+                            (bm.clipping?.sagittal.enabled ? 1 : 0) +
+                            (bm.clipping?.coronal.enabled ? 1 : 0);
+                          return (
+                            <div
+                              key={bm.id}
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                gap: 8,
+                                padding: '6px 10px',
+                                borderRadius: 8,
+                                background: 'var(--panel-item-bg)',
+                                border: '1px solid var(--border)',
                               }}
                             >
-                              <strong>{bm.title}</strong>
-                              <span style={{ display: 'block', fontSize: 10.5, opacity: 0.7 }}>
-                                {bm.sex === 'female' ? '女性' : '男性'} · {bm.visible.length}系统 · 隐藏{bm.hiddenIds.length} · 淡化{bm.fadedIds.length}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              className="tcm-theme-pill"
-                              onClick={() => setBookmarks(deleteBookmark(bm.id))}
-                            >
-                              删除
-                            </button>
-                          </div>
-                        ))}
+                              <button
+                                type="button"
+                                style={{ background: 'none', border: 'none', color: 'var(--text-strong)', textAlign: 'left', cursor: 'pointer', flex: 1, fontSize: 12 }}
+                                onClick={() => {
+                                  onApplyBookmark?.(bm);
+                                  setOpen(false);
+                                }}
+                              >
+                                <strong>{bm.title}</strong>
+                                <span style={{ display: 'block', fontSize: 10.5, color: 'var(--text-muted)' }}>
+                                  {bm.sex === 'female' ? '女性' : '男性'} · {bm.visible.length}系统 · 隐藏{bm.hiddenIds.length + (bm.hiddenExtraIds?.length || 0)} · 淡化{bm.fadedIds.length + (bm.fadedExtraIds?.length || 0)}
+                                  {clipCount > 0 ? ` · ${clipCount}轴剖切` : ''}
+                                  {bm.peelLevel ? ` · 剥离L${bm.peelLevel}` : ''}
+                                  {bm.isolatedExtraId ? ' · Z孤立' : ''}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                className="tcm-theme-pill"
+                                onClick={() => setBookmarks(deleteBookmark(bm.id))}
+                              >
+                                删除
+                              </button>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>

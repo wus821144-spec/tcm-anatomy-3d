@@ -1,5 +1,5 @@
 /* ============================================================
-   岐黄3D解剖 Pro 2.0 · Dual-Mode Flagship Medical Design System
+   岐黄3D解剖 Pro 2.5 · Dual-Mode Flagship Medical Design System
    Supports: Carbon Dark (4 Accents) + Clinical Light (Ivory)
    ============================================================ */
 
@@ -337,7 +337,7 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
   right: 82px;
   left: auto;
   transform: none;
-  bottom: calc(24px + env(safe-area-inset-bottom));
+  bottom: calc(44px + env(safe-area-inset-bottom));
   z-index: 45;
   width: min(365px, calc(100vw - 110px));
   max-height: 46dvh;
@@ -774,9 +774,9 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
   font-size: 10.5px;
   padding: 3px 7px;
   border-radius: 6px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(15, 23, 42, 0.45);
-  color: inherit;
+  border: 1px solid var(--border);
+  background: var(--panel-item-bg);
+  color: var(--text-body);
   cursor: pointer;
 }
 .slice-dot-btn.active {
@@ -784,6 +784,61 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
   border-color: #38bdf8;
   color: #38bdf8;
   font-weight: 700;
+}
+[data-surface-theme="light"] .slice-dot-btn.active {
+  color: #0369a1;
+  background: rgba(14, 165, 233, 0.16);
+}
+
+/* Full-Screen Modal Lightbox (CT Axial Slices & Draw Export Preview) */
+.books-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(3, 6, 12, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.books-lightbox-inner {
+  width: min(94vw, 820px);
+  max-height: 90dvh;
+  overflow-y: auto;
+  border-radius: 20px;
+  padding: 16px;
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--accent-border);
+  color: var(--text-strong);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+/* 3D Two-Point Free Distance Caliper Bar */
+.caliper-hud-bar {
+  position: fixed;
+  top: max(70px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 44;
+  max-width: min(92vw, 560px);
+  padding: 8px 14px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  font-size: 12px;
+  border-color: rgba(56, 189, 248, 0.55) !important;
+}
+.caliper-hud-bar strong {
+  color: #38bdf8;
+  font-family: ui-monospace, monospace;
+}
+[data-surface-theme="light"] .caliper-hud-bar strong {
+  color: #0284c7;
 }
 
 /* Transparent HUD wrappers must never block 3D OrbitControls gestures */
@@ -795,7 +850,7 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
 .identity select, .identity button, .anatomy-choice,
 .bottom-dock, .bottom-dock *,
 .layers-panel, .detail-sheet, .search-panel, .about-sheet, .clip-panel,
-.selection-action-bar, .needle-radar-card, .extra-landmark-card, .bone-quiz-bar, .linked-banner, .books-lightbox {
+.selection-action-bar, .needle-radar-card, .extra-landmark-card, .bone-quiz-bar, .linked-banner, .caliper-hud-bar, .books-lightbox {
   pointer-events: auto !important;
 }
 
