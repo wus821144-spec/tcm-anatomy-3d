@@ -16,21 +16,36 @@ const MICRO_ITEMS: { id: MicroType; label: string; desc: string }[] = [
 
 const EAR_ACUPOINTS: Array<{ name: string; region: string; pos: [number, number, number]; color: number; location: string; indications: string }> = [
   { name: '神门', region: '三角窝', pos: [0.03, 0.20, 0.055], color: 0xf59e0b, location: '三角窝后1/3上部（对耳轮上下脚分叉处上方）', indications: '镇静安神、失眠多梦、焦虑烦躁、戒断反应及各科止痛' },
+  { name: '盆腔', region: '三角窝', pos: [0.06, 0.18, 0.052], color: 0xfbbf24, location: '三角窝后1/3下部（对耳轮上下脚分叉前）', indications: '盆腔炎、痛经、下腹坠痛、带下病' },
+  { name: '内生殖器', region: '三角窝', pos: [-0.02, 0.21, 0.052], color: 0xf472b6, location: '三角窝前1/3凹陷中（子宫/精宫）', indications: '月经不调、痛经、不孕、遗精阳痿、功能性子宫出血' },
   { name: '交感', region: '对耳轮下脚', pos: [-0.09, 0.17, 0.055], color: 0x38bdf8, location: '对耳轮下脚末端与耳轮内缘交界处', indications: '内脏平滑肌痉挛痛、自主神经功能紊乱、自汗盗汗、心悸' },
+  { name: '坐骨神经', region: '对耳轮下脚', pos: [-0.04, 0.165, 0.055], color: 0x60a5fa, location: '对耳轮下脚前2/3处', indications: '坐骨神经痛、腰椎间盘突出放射痛、下肢麻痹' },
+  { name: '膝', region: '对耳轮上脚', pos: [0.075, 0.23, 0.052], color: 0x93c5fd, location: '对耳轮上脚中1/3处', indications: '膝骨关节炎、膝肿痛、半月板损伤康复' },
+  { name: '颈椎', region: '对耳轮体', pos: [-0.04, -0.09, 0.048], color: 0x2dd4bf, location: '对耳轮体下1/5处（近对耳屏）', indications: '颈椎病、落枕、颈肩僵硬、椎动脉型眩晕' },
+  { name: '胸椎', region: '对耳轮体', pos: [0.01, 0.01, 0.052], color: 0x14b8a6, location: '对耳轮体中2/5处', indications: '胸背痛、肋间神经痛、乳腺增生、经前乳房胀痛' },
+  { name: '腰骶椎', region: '对耳轮体', pos: [0.045, 0.11, 0.052], color: 0x0d9488, location: '对耳轮体上2/5处', indications: '腰肌劳损、急性腰扭伤、腰骶酸痛' },
+  { name: '耳尖', region: '耳轮顶', pos: [0.04, 0.36, 0.025], color: 0xf43f5e, location: '折耳向前，耳廓最上方尖端处', indications: '高血压危象放血、目赤肿痛、麦粒肿、偏头痛、高热' },
+  { name: '风溪', region: '耳舟', pos: [0.15, 0.14, 0.042], color: 0x34d399, location: '耳舟指与腕区之间（过敏区）', indications: '荨麻疹、过敏性鼻炎、哮喘、湿疹皮肤瘙痒' },
+  { name: '肩', region: '耳舟', pos: [0.15, -0.02, 0.042], color: 0x6ee7b7, location: '耳舟第4区（平屏上切迹水平）', indications: '肩周炎、肩袖损伤、上肢抬举受限' },
   { name: '皮质下', region: '对耳屏内侧面', pos: [-0.07, -0.17, 0.065], color: 0xa855f7, location: '对耳屏内侧面（耳甲腔外下方）', indications: '神经衰弱、失眠健忘、眩晕、慢性疼痛及血压调节' },
+  { name: '脑干', region: '对耳屏后缘', pos: [-0.02, -0.17, 0.052], color: 0xc084fc, location: '轮屏切迹至对耳屏后缘', indications: '眩晕、头痛、脑震荡后遗症、惊风抽搐' },
+  { name: '饥点', region: '耳屏外侧面', pos: [-0.18, -0.03, 0.056], color: 0xfb7185, location: '外鼻与肾上腺连线中点', indications: '单纯性肥胖食欲亢进、甲亢多食、消渴' },
+  { name: '肾上腺', region: '耳屏下屏尖', pos: [-0.17, -0.09, 0.056], color: 0xe879f9, location: '耳屏游离缘下部尖端', indications: '低血压休克、哮喘、过敏反应、抗炎止痛' },
   { name: '心', region: '耳甲腔', pos: [-0.02, -0.04, 0.045], color: 0xef4444, location: '耳甲腔正中凹陷处', indications: '心悸胸闷、失眠多梦、健忘、口舌生疮、脉律不齐' },
   { name: '肺', region: '耳甲腔', pos: [-0.07, -0.08, 0.048], color: 0xfda4af, location: '耳甲腔心区周围（上、下、外侧环形区域）', indications: '咳嗽气喘、胸闷咽痛、皮肤瘙痒、鼻炎及辅助戒烟' },
+  { name: '脾', region: '耳甲腔后上部', pos: [0.04, -0.02, 0.046], color: 0xf59e0b, location: '耳甲腔后上方（BD线下方，胃区后方）', indications: '消化不良、腹胀便溏、食欲不振、肌肉萎缩、月经过多' },
   { name: '胃', region: '耳轮脚消失处', pos: [-0.01, 0.025, 0.055], color: 0xfb923c, location: '耳轮脚消失处（耳甲艇与耳甲腔交界）', indications: '胃脘胀痛、恶心呕吐、反酸嗳气、消化不良、失眠' },
-  { name: '肝', region: '耳甲艇', pos: [0.05, 0.06, 0.048], color: 0x22c55e, location: '耳甲艇后下部（胃区后下方）', indications: '胁肋胀痛、头晕目眩、急躁易怒、月经不调、目疾' },
-  { name: '肾', region: '耳甲艇', pos: [-0.03, 0.11, 0.048], color: 0x10b981, location: '对耳轮下脚下方后部（耳甲艇顶部）', indications: '腰膝酸软、耳鸣耳聋、水肿、遗精阳痿、脱发健忘' },
+  { name: '肝', region: '耳甲艇后下部', pos: [0.05, 0.06, 0.048], color: 0x22c55e, location: '耳甲艇后下部（胃区后下方）', indications: '胁肋胀痛、头晕目眩、急躁易怒、月经不调、目疾' },
+  { name: '肾', region: '耳甲艇顶部', pos: [-0.03, 0.11, 0.048], color: 0x10b981, location: '对耳轮下脚下方后部（耳甲艇顶部）', indications: '腰膝酸软、耳鸣耳聋、水肿、遗精阳痿、脱发健忘' },
   { name: '内分泌', region: '屏间切迹', pos: [-0.11, -0.14, 0.055], color: 0xec4899, location: '耳甲腔底部屏间切迹内（近耳屏下缘）', indications: '内分泌失调、更年期综合征、痛经、痤疮及代谢调节' },
+  { name: '眼', region: '耳垂五区', pos: [-0.08, -0.30, 0.058], color: 0x38bdf8, location: '耳垂正面正中央（5区）', indications: '青少年假性近视、干眼症、视疲劳、结膜炎' },
   { name: '降压沟', region: '耳背', pos: [0.07, 0.04, -0.075], color: 0x60a5fa, location: '耳廓背面由内上方斜向外下方的凹沟', indications: '原发性高血压、肝阳上亢型头痛眩晕、耳鸣' },
 ];
 
 export function MicroEarViewer() {
-const [selectedEarPt, setSelectedEarPt] = useState<string>('神门');
-const earMeshesRef = useRef<Record<string, T.Mesh>>({});
-const earRingRef = useRef<T.Mesh | null>(null);
+  const [selectedEarPt, setSelectedEarPt] = useState<string>('神门');
+  const earMeshesRef = useRef<Record<string, T.Mesh>>({});
+  const earRingRef = useRef<T.Mesh | null>(null);
   const [active, setActive] = useState<MicroType>('ear');
   const hostRef = useRef<HTMLDivElement>(null);
 
@@ -39,31 +54,36 @@ const earRingRef = useRef<T.Mesh | null>(null);
     if (!el) return;
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(el.clientWidth || 300, 220);
+    renderer.setSize(el.clientWidth || 300, 230);
     el.innerHTML = '';
     el.appendChild(renderer.domElement);
 
     const scene = new T.Scene();
-    const camera = new T.PerspectiveCamera(40, (el.clientWidth || 300) / 220, 0.05, 20);
-    camera.position.set(0, 0.15, 1.35);
+    const camera = new T.PerspectiveCamera(40, (el.clientWidth || 300) / 230, 0.05, 20);
+    camera.position.set(0, 0.12, 1.38);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
 
-    scene.add(new T.HemisphereLight(0xffffff, 0x1e293b, 1.1));
-    const dl = new T.DirectionalLight(0xfffbeb, 1.8);
+    scene.add(new T.HemisphereLight(0xffffff, 0x1e293b, 1.15));
+    const dl = new T.DirectionalLight(0xfffbeb, 1.85);
     dl.position.set(1.5, 2, 2);
     scene.add(dl);
+    const rl = new T.DirectionalLight(0x38bdf8, 0.9);
+    rl.position.set(-1.5, -1, -2);
+    scene.add(rl);
 
     const grp = new T.Group();
     scene.add(grp);
+    const animators: Array<(t: number) => void> = [];
+
     if (active === 'ear') {
-      const skin = new T.MeshPhysicalMaterial({ color: 0xe2b49a, roughness: 0.52, side: T.DoubleSide });
-      const ridgeMat = new T.MeshPhysicalMaterial({ color: 0xebbda4, roughness: 0.48 });
-      const fossaMat = new T.MeshStandardMaterial({ color: 0xc28a70, roughness: 0.65 });
-      const helix = new T.Mesh(new T.TorusGeometry(0.32, 0.055, 18, 48, Math.PI * 1.48), skin);
+      const skin = new T.MeshPhysicalMaterial({ color: 0xe2b49a, roughness: 0.48, clearcoat: 0.14, side: T.DoubleSide });
+      const ridgeMat = new T.MeshPhysicalMaterial({ color: 0xebbda4, roughness: 0.44, clearcoat: 0.16 });
+      const fossaMat = new T.MeshStandardMaterial({ color: 0xc28a70, roughness: 0.62 });
+      const helix = new T.Mesh(new T.TorusGeometry(0.32, 0.055, 20, 56, Math.PI * 1.48), skin);
       helix.rotation.z = -0.35;
       const crusHelix = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(-0.18, 0.05, 0.02), new T.Vector3(-0.08, 0.03, 0.03), new T.Vector3(0.01, 0.02, 0.025)]), 20, 0.028, 12, false), ridgeMat);
-      const lobe = new T.Mesh(new T.SphereGeometry(0.14, 20, 20), skin);
+      const lobe = new T.Mesh(new T.SphereGeometry(0.14, 22, 22), skin);
       lobe.scale.set(0.9, 1.15, 0.55);
       lobe.position.set(-0.08, -0.31, 0);
       const antihelix = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(-0.07, -0.15, 0.015), new T.Vector3(0.0, -0.02, 0.032), new T.Vector3(0.05, 0.10, 0.035), new T.Vector3(0.05, 0.16, 0.03)]), 24, 0.032, 12, false), ridgeMat);
@@ -88,17 +108,24 @@ const earRingRef = useRef<T.Mesh | null>(null);
       earMeshesRef.current = {};
       EAR_ACUPOINTS.forEach((p) => {
         const isSel = p.name === selectedEarPt;
-        const pt = new T.Mesh(new T.SphereGeometry(isSel ? 0.028 : 0.021, 16, 16), new T.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: isSel ? 0.95 : 0.45 }));
+        const pt = new T.Mesh(
+          new T.SphereGeometry(isSel ? 0.024 : 0.017, 14, 14),
+          new T.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: isSel ? 0.95 : 0.45 })
+        );
         pt.position.set(p.pos[0], p.pos[1], p.pos[2]);
         pt.userData.acupointName = p.name;
         earMeshesRef.current[p.name] = pt;
         grp.add(pt);
       });
       const selPos = EAR_ACUPOINTS.find((p) => p.name === selectedEarPt)?.pos || EAR_ACUPOINTS[0].pos;
-      const ring = new T.Mesh(new T.TorusGeometry(0.036, 0.006, 10, 24), new T.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.9 }));
+      const ring = new T.Mesh(new T.TorusGeometry(0.032, 0.0055, 10, 24), new T.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.95 }));
       ring.position.set(selPos[0], selPos[1], selPos[2]);
       earRingRef.current = ring;
       grp.add(ring);
+      animators.push((t) => {
+        ring.scale.setScalar(1 + Math.sin(t * 5) * 0.12);
+      });
+
       const raycaster = new T.Raycaster();
       const pointer = new T.Vector2();
       renderer.domElement.addEventListener('click', (ev: MouseEvent) => {
@@ -111,86 +138,96 @@ const earRingRef = useRef<T.Mesh | null>(null);
           setSelectedEarPt(String(hits[0].object.userData.acupointName));
         }
       });
-    } else 
-    if (false && active === 'ear') {
-      const skin = new T.MeshPhysicalMaterial({ color: 0xe2b49a, roughness: 0.55, side: T.DoubleSide });
-      const helix = new T.Mesh(new T.TorusGeometry(0.32, 0.055, 16, 40, Math.PI * 1.45), skin);
-      helix.rotation.z = -0.35;
-      const lobe = new T.Mesh(new T.SphereGeometry(0.14, 20, 20), skin);
-      lobe.scale.set(0.9, 1.15, 0.55);
-      lobe.position.set(-0.08, -0.31, 0);
-      const concha = new T.Mesh(new T.SphereGeometry(0.22, 20, 20), new T.MeshStandardMaterial({ color: 0xc99379, roughness: 0.6 }));
-      concha.scale.set(0.85, 1.25, 0.3);
-      concha.position.set(-0.04, -0.02, -0.04);
-      grp.add(helix, lobe, concha);
-      const earPts: [number, number, number, number][] = [
-        [0.02, 0.18, 0.05, 0xf59e0b],  // 神门
-        [-0.08, 0.16, 0.05, 0x38bdf8], // 交感
-        [-0.02, -0.03, 0.05, 0xef4444],// 心
-        [-0.06, -0.06, 0.05, 0xfda4af],// 肺
-        [-0.03, 0.06, 0.05, 0x10b981], // 肾
-        [-0.08, -0.28, 0.06, 0xa855f7] // 垂前/眼
-      ];
-      earPts.forEach(([x, y, z, col]) => {
-        const pt = new T.Mesh(new T.SphereGeometry(0.024, 14, 14), new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.5 }));
-        pt.position.set(x, y, z);
-        grp.add(pt);
-      });
     } else if (active === 'alveolus') {
-      const alvMat = new T.MeshPhysicalMaterial({ color: 0xfda4af, roughness: 0.4, transparent: true, opacity: 0.85 });
+      const alvMat = new T.MeshPhysicalMaterial({ color: 0xfda4af, roughness: 0.35, clearcoat: 0.35, transparent: true, opacity: 0.86 });
+      const sacs: T.Mesh[] = [];
       [[-0.16, 0.08, 0], [0.16, 0.1, 0.05], [0, 0.2, -0.06], [-0.1, -0.14, 0.08], [0.14, -0.12, -0.05]].forEach(([x, y, z]) => {
-        const s = new T.Mesh(new T.SphereGeometry(0.14, 20, 20), alvMat);
+        const s = new T.Mesh(new T.SphereGeometry(0.14, 22, 22), alvMat);
         s.position.set(x, y, z);
         grp.add(s);
+        sacs.push(s);
       });
-      const cap = new T.Mesh(new T.TorusGeometry(0.24, 0.018, 10, 36), new T.MeshStandardMaterial({ color: 0xef4444 }));
+      const cap = new T.Mesh(new T.TorusGeometry(0.24, 0.018, 12, 40), new T.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 }));
       grp.add(cap);
+      // Physiological breathing expansion animation
+      animators.push((t) => {
+        const breath = 1 + Math.sin(t * 2.1) * 0.09;
+        sacs.forEach((s) => s.scale.setScalar(breath));
+      });
     } else if (active === 'nephron') {
-      const glom = new T.Mesh(new T.SphereGeometry(0.15, 20, 20), new T.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 }));
+      const glom = new T.Mesh(new T.SphereGeometry(0.15, 22, 22), new T.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 }));
       glom.position.set(-0.22, 0.14, 0);
       const pts = [new T.Vector3(-0.08, 0.14, 0), new T.Vector3(0.08, 0.22, 0.05), new T.Vector3(0.12, -0.26, 0), new T.Vector3(0.24, 0.18, -0.04), new T.Vector3(0.32, -0.28, 0)];
-      const tube = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 40, 0.028, 12, false), new T.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.4 }));
-      grp.add(glom, tube);
+      const curve = new T.CatmullRomCurve3(pts);
+      const tube = new T.Mesh(new T.TubeGeometry(curve, 44, 0.028, 12, false), new T.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.36 }));
+      const drop = new T.Mesh(new T.SphereGeometry(0.032, 12, 12), new T.MeshBasicMaterial({ color: 0x38bdf8 }));
+      grp.add(glom, tube, drop);
+      animators.push((t) => {
+        curve.getPointAt((t * 0.25) % 1, drop.position);
+      });
     } else if (active === 'synapse') {
-      const pre = new T.Mesh(new T.SphereGeometry(0.22, 22, 22), new T.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35 }));
+      const pre = new T.Mesh(new T.SphereGeometry(0.22, 24, 24), new T.MeshPhysicalMaterial({ color: 0x38bdf8, roughness: 0.32, clearcoat: 0.4 }));
       pre.position.set(0, 0.18, 0);
-      const post = new T.Mesh(new T.BoxGeometry(0.55, 0.1, 0.35), new T.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45 }));
+      const post = new T.Mesh(new T.BoxGeometry(0.55, 0.1, 0.35), new T.MeshPhysicalMaterial({ color: 0xf59e0b, roughness: 0.4 }));
       post.position.set(0, -0.22, 0);
       grp.add(pre, post);
+      const vesicles: T.Mesh[] = [];
       for (let i = -2; i <= 2; i++) {
-        const ves = new T.Mesh(new T.SphereGeometry(0.028, 12, 12), new T.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.4 }));
-        ves.position.set(i * 0.07, -0.04, (i % 2) * 0.04);
+        const ves = new T.Mesh(new T.SphereGeometry(0.028, 12, 12), new T.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.55 }));
+        ves.position.set(i * 0.075, -0.02, (i % 2) * 0.04);
         grp.add(ves);
+        vesicles.push(ves);
       }
-    } else if (active === 'sarcomere') {
-      const zMat = new T.MeshStandardMaterial({ color: 0x38bdf8 });
-      [-0.36, 0.36].forEach((x) => {
-        const z = new T.Mesh(new T.BoxGeometry(0.025, 0.44, 0.26), zMat);
-        z.position.set(x, 0, 0);
-        grp.add(z);
+      // Neurotransmitter release animation across synaptic cleft
+      animators.push((t) => {
+        vesicles.forEach((v, idx) => {
+          const cycle = ((t * 0.6 + idx * 0.19) % 1);
+          v.position.y = 0.02 - cycle * 0.18;
+        });
       });
+    } else if (active === 'sarcomere') {
+      const zMat = new T.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35 });
+      const zL = new T.Mesh(new T.BoxGeometry(0.025, 0.44, 0.26), zMat);
+      const zR = new T.Mesh(new T.BoxGeometry(0.025, 0.44, 0.26), zMat);
+      zL.position.set(-0.36, 0, 0);
+      zR.position.set(0.36, 0, 0);
+      grp.add(zL, zR);
       for (let y = -0.15; y <= 0.16; y += 0.1) {
         const thick = new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 0.42, 10), new T.MeshStandardMaterial({ color: 0xdc2626 }));
         thick.rotation.z = Math.PI / 2;
         thick.position.set(0, y, 0);
         grp.add(thick);
       }
+      // Sliding filament sarcomere contraction animation
+      animators.push((t) => {
+        const slide = 0.34 - Math.abs(Math.sin(t * 2.2)) * 0.11;
+        zL.position.x = -slide;
+        zR.position.x = slide;
+      });
     } else if (active === 'valve') {
       const ring = new T.Mesh(new T.TorusGeometry(0.28, 0.032, 14, 36), new T.MeshStandardMaterial({ color: 0xfda4af }));
       ring.rotation.x = Math.PI / 2;
-      const c1 = new T.Mesh(new T.ConeGeometry(0.2, 0.26, 16, 1, true), new T.MeshPhysicalMaterial({ color: 0xfecdd3, side: T.DoubleSide, transparent: true, opacity: 0.85 }));
+      const c1 = new T.Mesh(new T.ConeGeometry(0.2, 0.26, 18, 1, true), new T.MeshPhysicalMaterial({ color: 0xfecdd3, side: T.DoubleSide, transparent: true, opacity: 0.85 }));
       c1.position.set(0, -0.12, 0);
       grp.add(ring, c1);
+      // Cardiac valve systolic/diastolic pulse
+      animators.push((t) => {
+        const beat = 0.82 + Math.pow(Math.max(0, Math.sin(t * 3.8)), 3) * 0.28;
+        c1.scale.set(beat, 1, beat);
+      });
     } else {
-      const hex = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 0.22, 6), new T.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.5 }));
+      const hex = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 0.22, 6), new T.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.48 }));
       const cv = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.28, 16), new T.MeshStandardMaterial({ color: 0x2563eb }));
       grp.add(hex, cv);
     }
 
     let raf = 0;
+    const t0 = performance.now();
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      grp.rotation.y += 0.006;
+      const sec = (performance.now() - t0) * 0.001;
+      grp.rotation.y += active === 'ear' ? 0.0025 : 0.0055;
+      for (const fn of animators) fn(sec);
       controls.update();
       renderer.render(scene, camera);
     };

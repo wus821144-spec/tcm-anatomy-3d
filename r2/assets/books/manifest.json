@@ -1,0 +1,487 @@
+[
+  {
+    "id": "tcm_zangfu",
+    "file": "/books/tcm_zangfu.png",
+    "category": "tcm",
+    "title": "人身明堂五脏之图",
+    "book": "《古今图书集成·明伦汇编》",
+    "license": "Public Domain (公有领域)",
+    "desc": "明堂五脏六腑传统布局图，直观呈现肺、心、肝、脾、肾及六腑相表里与三焦层次。",
+    "keywords": [
+      "heart",
+      "liver",
+      "lung",
+      "stomach",
+      "kidney",
+      "spleen"
+    ],
+    "meridian": "ALL"
+  },
+  {
+    "id": "tcm_lu",
+    "file": "/books/tcm_lu.png",
+    "category": "tcm",
+    "title": "手太阴肺经诸穴之图",
+    "book": "《古今图书集成·医部汇考》",
+    "license": "Public Domain (公有领域)",
+    "desc": "手太阴肺经十一穴（中府至少商）古籍循行全图。",
+    "keywords": [
+      "lung",
+      "clavicle",
+      "humerus",
+      "radius"
+    ],
+    "meridian": "手太阴肺经"
+  },
+  {
+    "id": "tcm_li",
+    "file": "/books/tcm_li.png",
+    "category": "tcm",
+    "title": "手阳明大肠经诸穴之图",
+    "book": "《古今图书集成·医部汇考》",
+    "license": "Public Domain (公有领域)",
+    "desc": "手阳明大肠经二十穴（商阳至迎香）古籍循行全图。",
+    "keywords": [
+      "colon",
+      "humerus",
+      "radius",
+      "maxilla"
+    ],
+    "meridian": "手阳明大肠经"
+  },
+  {
+    "id": "tcm_st",
+    "file": "/books/tcm_st.png",
+    "category": "tcm",
+    "title": "足阳明胃经诸穴之图",
+    "book": "《古今图书集成·医部汇考》",
+    "license": "Public Domain (公有领域)",
+    "desc": "足阳明胃经四十五穴（承泣至厉兑）古籍循行全图。",
+    "keywords": [
+      "stomach",
+      "femur",
+      "tibia",
+      "patella"
+    ],
+    "meridian": "足阳明胃经"
+  },
+  {
+    "id": "tcm_sp",
+    "file": "/books/tcm_sp.png",
+    "category": "tcm",
+    "title": "足太阴脾经诸穴之图",
+    "book": "《古今图书集成·医部汇考》",
+    "license": "Public Domain (公有领域)",
+    "desc": "足太阴脾经二十一穴（隐白至大包）古籍循行全图。",
+    "keywords": [
+      "spleen",
+      "tibia",
+      "femur"
+    ],
+    "meridian": "足太阴脾经"
+  },
+  {
+    "id": "tcm_ht",
+    "file": "/books/tcm_ht.png",
+    "category": "tcm",
+    "title": "手少阴心经诸穴之图",
+    "book": "《古今图书集成·医部汇考》",
+    "license": "Public Domain (公有领域)",
+    "desc": "手少阴心经九穴（极泉至少冲）古籍循行全图。",
+    "keywords": [
+      "heart",
+      "ulna",
+      "humerus"
+    ],
+    "meridian": "手少阴心经"
+  },
+  {
+    "id": "tcm_si",
+    "file": "/books/tcm_si.png",
+    "category": "tcm",
+    "title": "手太阳小肠经诸穴之图",
+    "book": "《古今图书集成·医部汇考》",
+    "license": "Public Domain (公有领域)",
+    "desc": "手太阳小肠经十九穴（少泽至听宫）古籍循行全图。",
+    "keywords": [
+      "small intestine",
+      "scapula",
+      "ulna"
+    ],
+    "meridian": "手太阳小肠经"
+  },
+  {
+    "id": "tcm_bl",
+    "file": "/books/tcm_bl.png",
+    "category": "tcm",
+    "title": "足太阳膀胱经诸穴之图",
+    "book": "《古今图书集成·医部汇考》",
+    "license": "Public Domain (公有领域)",
+    "desc": "足太阳膀胱经六十七穴（睛明至至阴，含背俞两线）古籍循行全图。",
+    "keywords": [
+      "bladder",
+      "vertebra",
+      "sacrum",
+      "femur",
+      "tibia"
+    ],
+    "meridian": "足太阳膀胱经"
+  },
+  {
+    "id": "tcm_ki",
+    "file": "/books/tcm_ki.png",
+    "category": "tcm",
+    "title": "足少阴肾经诸穴之图",
+    "book": "《古今图书集成·医部汇考》",
+    "license": "Public Domain (公有领域)",
+    "desc": "足少阴肾经二十七穴（涌泉至俞府）古籍循行全图。",
+    "keywords": [
+      "kidney",
+      "tibia",
+      "calcaneus",
+      "sternum"
+    ],
+    "meridian": "足少阴肾经"
+  },
+  {
+    "id": "tcm_pc",
+    "file": "/books/tcm_pc.png",
+    "category": "tcm",
+    "title": "手厥阴心包经诸穴之图",
+    "book": "《古今图书集成·医部汇考》",
+    "license": "Public Domain (公有领域)",
+    "desc": "手厥阴心包经九穴（天池至中冲）古籍循行全图。",
+    "keywords": [
+      "heart",
+      "pericardium",
+      "radius",
+      "ulna"
+    ],
+    "meridian": "手厥阴心包经"
+  },
+  {
+    "id": "tcm_te",
+    "file": "/books/tcm_te.png",
+    "category": "tcm",
+    "title": "手少阳三焦经诸穴之图",
+    "book": "《古今图书集成·医部汇考》",
+    "license": "Public Domain (公有领域)",
+    "desc": "手少阳三焦经二十三穴（关冲至丝竹空）古籍循行全图。",
+    "keywords": [
+      "ulna",
+      "radius",
+      "scapula",
+      "temporal"
+    ],
+    "meridian": "手少阳三焦经"
+  },
+  {
+    "id": "tcm_gb",
+    "file": "/books/tcm_gb.png",
+    "category": "tcm",
+    "title": "足少阳胆经诸穴之图",
+    "book": "《古今图书集成·医部汇考》",
+    "license": "Public Domain (公有领域)",
+    "desc": "足少阳胆经四十四穴（瞳子髎至足窍阴）古籍循行全图。",
+    "keywords": [
+      "gallbladder",
+      "fibula",
+      "femur",
+      "temporal",
+      "rib"
+    ],
+    "meridian": "足少阳胆经"
+  },
+  {
+    "id": "tcm_lr",
+    "file": "/books/tcm_lr.png",
+    "category": "tcm",
+    "title": "足厥阴肝经诸穴之图",
+    "book": "《古今图书集成·医部汇考》",
+    "license": "Public Domain (公有领域)",
+    "desc": "足厥阴肝经十四穴（大敦至期门）古籍循行全图。",
+    "keywords": [
+      "liver",
+      "rib",
+      "tibia",
+      "femur"
+    ],
+    "meridian": "足厥阴肝经"
+  },
+  {
+    "id": "tcm_gv",
+    "file": "/books/tcm_gv.png",
+    "category": "tcm",
+    "title": "督脉诸穴之图",
+    "book": "《古今图书集成·医部汇考》",
+    "license": "Public Domain (公有领域)",
+    "desc": "督脉二十八穴（长强至龈交，总督一身之阳）古籍循行全图。",
+    "keywords": [
+      "vertebra",
+      "sacrum",
+      "occipital",
+      "skull",
+      "spinal cord"
+    ],
+    "meridian": "督脉"
+  },
+  {
+    "id": "tcm_cv",
+    "file": "/books/tcm_cv.png",
+    "category": "tcm",
+    "title": "任脉诸穴之图",
+    "book": "《古今图书集成·医部汇考》",
+    "license": "Public Domain (公有领域)",
+    "desc": "任脉二十四穴（会阴至承浆，总任一身之阴）古籍循行全图。",
+    "keywords": [
+      "sternum",
+      "pelvis",
+      "bladder",
+      "uterus"
+    ],
+    "meridian": "任脉"
+  },
+  {
+    "id": "gray_skull_front",
+    "file": "/books/gray_skull_front.png",
+    "category": "grays",
+    "title": "颅骨前面观（额/眶/上颌/下颌）",
+    "book": "《格氏解剖学》Gray's Anatomy (1918) Plate 190",
+    "license": "Public Domain (公有领域)",
+    "desc": "经典颅骨前面观版画，精准标注眶上切迹、眶下孔（四白）、颏孔及面颅骨缝。",
+    "keywords": [
+      "skull",
+      "frontal",
+      "maxilla",
+      "mandible",
+      "zygomatic"
+    ],
+    "meridian": ""
+  },
+  {
+    "id": "gray_skull_side",
+    "file": "/books/gray_skull_side.png",
+    "category": "grays",
+    "title": "颅骨侧面观（翼点/颧弓/乳突）",
+    "book": "《格氏解剖学》Gray's Anatomy (1918) Plate 188",
+    "license": "Public Domain (公有领域)",
+    "desc": "颅骨侧面观，清晰展示太阳穴深面翼点、颞骨乳突（翳风/完骨）、外耳门与下颌角。",
+    "keywords": [
+      "skull",
+      "temporal",
+      "parietal",
+      "occipital",
+      "mandible"
+    ],
+    "meridian": ""
+  },
+  {
+    "id": "gray_thorax_front",
+    "file": "/books/gray_thorax_front.png",
+    "category": "grays",
+    "title": "胸廓前面观（胸骨与1-12肋）",
+    "book": "《格氏解剖学》Gray's Anatomy (1918) Plate 112",
+    "license": "Public Domain (公有领域)",
+    "desc": "胸廓正面经典图谱，清晰呈现胸骨角（平第2肋）、肋间隙及胸骨体，为任脉与胃肾经胸部取穴骨标。",
+    "keywords": [
+      "sternum",
+      "rib",
+      "costal",
+      "clavicle"
+    ],
+    "meridian": ""
+  },
+  {
+    "id": "gray_thorax_back",
+    "file": "/books/gray_thorax_back.png",
+    "category": "grays",
+    "title": "胸廓后面观（胸椎与肋骨）",
+    "book": "《格氏解剖学》Gray's Anatomy (1918) Plate 113",
+    "license": "Public Domain (公有领域)",
+    "desc": "胸廓背面视图，明确胸椎棘突与肋角层次，对背俞穴安全斜刺避让胸膜具核心指导意义。",
+    "keywords": [
+      "vertebra",
+      "rib",
+      "scapula"
+    ],
+    "meridian": ""
+  },
+  {
+    "id": "gray_pelvis",
+    "file": "/books/gray_pelvis.png",
+    "category": "grays",
+    "title": "女性骨盆标准图谱",
+    "book": "《格氏解剖学》Gray's Anatomy (1918) Plate 242",
+    "license": "Public Domain (公有领域)",
+    "desc": "完整展示髂骨翼、髂前上棘、耻骨联合、骶岬与骨盆入口形态。",
+    "keywords": [
+      "pelvis",
+      "ilium",
+      "ischium",
+      "pubis",
+      "sacrum"
+    ],
+    "meridian": ""
+  },
+  {
+    "id": "gray_knee_lig",
+    "file": "/books/gray_knee_lig.png",
+    "category": "grays",
+    "title": "膝关节后观与交叉韧带",
+    "book": "《格氏解剖学》Gray's Anatomy (1918) Plate 348",
+    "license": "Public Domain (公有领域)",
+    "desc": "左侧膝关节后方解剖，展示前/后交叉韧带、内外侧副韧带与半月板精密构型。",
+    "keywords": [
+      "knee",
+      "femur",
+      "tibia",
+      "fibula",
+      "patella",
+      "ligament",
+      "meniscus"
+    ],
+    "meridian": ""
+  },
+  {
+    "id": "gray_pectoralis",
+    "file": "/books/gray_pectoralis.png",
+    "category": "grays",
+    "title": "胸大肌与浅层胸壁肌群",
+    "book": "《格氏解剖学》Gray's Anatomy (1918) Plate 410",
+    "license": "Public Domain (公有领域)",
+    "desc": "胸前壁与三角肌、肱二头肌浅层解剖，清晰标示胸大肌锁骨部/胸肋部起止点与云门/中府肌隙。",
+    "keywords": [
+      "pectoralis",
+      "deltoid",
+      "clavicle",
+      "humerus"
+    ],
+    "meridian": ""
+  },
+  {
+    "id": "gray_heart_valves",
+    "file": "/books/gray_heart_valves.png",
+    "category": "grays",
+    "title": "心脏瓣膜纤维支架与冠脉沟",
+    "book": "《格氏解剖学》Gray's Anatomy (1918) Plate 492",
+    "license": "Public Domain (公有领域)",
+    "desc": "心房切除后的心脏四大瓣膜（二尖瓣、三尖瓣、主动脉瓣、肺动脉瓣）与纤维三角解剖。",
+    "keywords": [
+      "heart",
+      "valve",
+      "coronary",
+      "aorta"
+    ],
+    "meridian": ""
+  },
+  {
+    "id": "gray_heart_ant",
+    "file": "/books/gray_heart_ant.png",
+    "category": "grays",
+    "title": "心脏胸肋面与大血管",
+    "book": "《格氏解剖学》Gray's Anatomy (1918) Plate 490",
+    "license": "Public Domain (公有领域)",
+    "desc": "心脏前面观，展示主动脉弓、肺动脉干、上下腔静脉与冠状动脉前室间支。",
+    "keywords": [
+      "heart",
+      "aorta",
+      "vena cava",
+      "pulmonary"
+    ],
+    "meridian": ""
+  },
+  {
+    "id": "gray_lymph_duct",
+    "file": "/books/gray_lymph_duct.png",
+    "category": "grays",
+    "title": "胸导管、乳糜池与右淋巴导管",
+    "book": "《格氏解剖学》Gray's Anatomy (1918) Plate 599",
+    "license": "Public Domain (公有领域)",
+    "desc": "胸导管起自乳糜池上行汇入左静脉角及右淋巴导管、奇静脉毗邻关系经典图谱。",
+    "keywords": [
+      "lymph",
+      "thoracic duct",
+      "cisterna",
+      "vein"
+    ],
+    "meridian": ""
+  },
+  {
+    "id": "gray_brain_lat",
+    "file": "/books/gray_brain_lat.png",
+    "category": "grays",
+    "title": "大脑外侧面脑叶与主要脑沟",
+    "book": "《格氏解剖学》Gray's Anatomy (1918) Plate 728",
+    "license": "Public Domain (公有领域)",
+    "desc": "额/顶/颞/枕四叶与中央沟、外侧裂分布，对应头针焦氏运动区与感觉区体表投影。",
+    "keywords": [
+      "brain",
+      "cerebrum",
+      "frontal",
+      "parietal",
+      "temporal"
+    ],
+    "meridian": ""
+  },
+  {
+    "id": "gray_brachial_plexus",
+    "file": "/books/gray_brachial_plexus.png",
+    "category": "grays",
+    "title": "臂丛神经干、股、束与分支",
+    "book": "《格氏解剖学》Gray's Anatomy (1918) Plate 808",
+    "license": "Public Domain (公有领域)",
+    "desc": "C5–T1 神经根汇成臂丛及正中、尺、桡、腋神经走行，为上肢针刺避让神经干核心参考。",
+    "keywords": [
+      "nerve",
+      "plexus",
+      "clavicle",
+      "humerus"
+    ],
+    "meridian": ""
+  },
+  {
+    "id": "gray_lungs",
+    "file": "/books/gray_lungs.png",
+    "category": "grays",
+    "title": "双肺、肺门血管与支气管树后观",
+    "book": "《格氏解剖学》Gray's Anatomy (1918) Plate 971",
+    "license": "Public Domain (公有领域)",
+    "desc": "后观肺动脉、肺静脉、主支气管及心后壁毗邻，警示胸背部深刺气胸风险。",
+    "keywords": [
+      "lung",
+      "trachea",
+      "bronchus",
+      "heart"
+    ],
+    "meridian": ""
+  },
+  {
+    "id": "gray_liver",
+    "file": "/books/gray_liver.png",
+    "category": "grays",
+    "title": "肝脏膈面与韧带分叶",
+    "book": "《格氏解剖学》Gray's Anatomy (1918) Plate 1085",
+    "license": "Public Domain (公有领域)",
+    "desc": "肝脏左右叶、镰状韧带、冠状韧带与胆囊底解剖关系，对应期门/日月穴深层脏器。",
+    "keywords": [
+      "liver",
+      "gallbladder"
+    ],
+    "meridian": ""
+  },
+  {
+    "id": "gray_kidneys",
+    "file": "/books/gray_kidneys.png",
+    "category": "grays",
+    "title": "双肾背面观与腰部体表投影",
+    "book": "《格氏解剖学》Gray's Anatomy (1918) Plate 1123",
+    "license": "Public Domain (公有领域)",
+    "desc": "展示双肾与第11、12肋及腰大肌、腰方肌毗邻关系，对应肾俞/志室/京门穴深度安全界限。",
+    "keywords": [
+      "kidney",
+      "rib",
+      "lumbar"
+    ],
+    "meridian": ""
+  }
+]

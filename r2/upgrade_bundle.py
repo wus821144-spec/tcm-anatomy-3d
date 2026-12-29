@@ -148,6 +148,30 @@ KEY_ACUPOINT_CLINICAL.update({'经渠': ('在前臂前区，腕掌侧远端横�
                               '风府': ('在颈后区，枕外隆凸直下，两侧斜方肌之间凹陷中', '督脉与阳维脉交会穴；主治癫狂痫、中风不语、暴瘖、头痛、项强、咽喉肿痛', '伏案正坐低头，向鼻尖方向缓慢直刺0.5~0.8寸，严禁向上深刺，禁灸或慎灸'), '神庭': ('在头部，前发际正中直上0.5寸', '督脉与足太阳、阳明交会穴；主治癫狂痫、头痛、眩晕、失眠、鼻渊、目赤', '平刺0.5~0.8寸，可灸'), '上星': ('在头部，前发际正中直上1寸', '督脉穴；主治头痛、眩晕、目赤肿痛、鼻渊、鼻衄、癫狂', '平刺0.5~0.8寸，可灸'), '素髎': ('在面部，鼻尖的正中央', '督脉穴；主治昏迷、惊厥、鼻塞、鼻衄、酒糟鼻', '向上斜刺0.3~0.5寸，或点刺出血，禁灸'), '会阴': ('在会阴区，男性在阴囊根部与肛门连线的中点，女性在大阴唇后联合与肛门连线的中点', '任脉络穴，任督冲三脉交会穴；主治溺水窒息、昏迷、癫狂、阴痒、阴痛、痔疮、脱肛', '直刺0.5~1.0寸，孕妇慎用，可灸'), '曲骨': ('在下腹部，脐中下5寸，耻骨联合上缘中点处', '任脉与足厥阴肝经交会穴；主治小便不利、遗尿、遗精、阳痿、月经不调、痛经', '排尿后直刺0.5~1.0寸，孕妇禁用，可灸'), '石门': ('在下腹部，脐中下2寸，前正中线上', '任脉穴，三焦募穴；主治腹胀、泄泻、绕脐疼痛、水肿、小便不利、奔豚气', '直刺1.0~1.5寸，孕妇禁用，可灸'), '阴交': ('在下腹部，脐中下1寸，前正中线上', '任脉与冲脉、足少阴交会穴；主治腹痛、腹胀、水肿、疝气、月经不调、带下', '直刺1.0~1.5寸，孕妇慎用，可灸'), '水分': ('在上腹部，脐中上1寸，前正中线上', '任脉穴；主治腹痛、腹胀、肠鸣、泄泻、水肿、小便不利', '直刺1.0~1.5寸，可灸'), '下脘': ('在上腹部，脐中上2寸，前正中线上', '任脉与足太阴脾经交会穴；主治胃痛、腹胀、呕吐、呃逆、泄泻、食谷不化', '直刺1.0~1.5寸，可灸'),
                               '建里': ('在上腹部，脐中上3寸，前正中线上', '任脉穴；主治胃痛、呕吐、腹胀、肠鸣、水肿、食欲不振', '直刺1.0~1.5寸，可灸'), '上脘': ('在上腹部，脐中上5寸，前正中线上', '任脉与足阳明胃经、手太阳小肠经交会穴；主治胃痛、呕吐、呃逆、腹胀、癫痫', '直刺1.0~1.5寸，可灸'), '巨阙': ('在上腹部，脐中上6寸，前正中线上', '任脉穴，心募穴；主治心痛、心悸、胸闷、胃痛、呕吐、癫狂痫', '向下斜刺0.5~1.0寸，不可向左上深刺以防伤及心脏肝脏，可灸'), '鸠尾': ('在上腹部，脐中上7寸，胸剑结合部下1寸，前正中线上', '任脉络穴；主治心痛、心悸、癫狂痫、胃痛、呕吐、呃逆', '向下斜刺0.4~0.6寸，不可向上或深刺，可灸'), '玉堂': ('在胸部，横平第3肋间隙，前正中线上', '任脉穴；主治咳嗽、气喘、胸痛、呕吐寒痰、喉痹', '平刺0.3~0.5寸，可灸'), '华盖': ('在胸部，横平第1肋间隙，前正中线上', '任脉穴；主治咳嗽、气喘、胸胁满痛、咽喉肿痛', '平刺0.3~0.5寸，可灸'), '璇玑': ('在胸部，胸骨上窝下1寸，前正中线上', '任脉穴；主治咳嗽、气喘、胸痛、咽喉肿痛、水浆不下', '平刺0.3~0.5寸，可灸'), '承浆': ('在面部，颏唇沟的正中凹陷处', '任脉与足阳明胃经交会穴；主治口眼歪斜、齿龈肿痛、流涎、暴瘖、癫狂', '斜刺0.3~0.5寸，可灸')})
 
+try:
+    from tcm_classics_data import (
+        EXTRA_48_POINTS,
+        EXTRA_CLINICAL_CASES,
+        EXTRA_MERIDIAN_ID_INDICATIONS,
+        MERIDIAN_SINEWS,
+        MISSING_CLINICAL_FIX,
+        SPECIAL_POINT_GROUPS,
+        SPECIAL_TAGS_BY_NAME,
+        TCM_CLASSICS,
+    )
+except Exception:
+    EXTRA_48_POINTS = []
+    EXTRA_CLINICAL_CASES = []
+    EXTRA_MERIDIAN_ID_INDICATIONS = {}
+    MERIDIAN_SINEWS = []
+    MISSING_CLINICAL_FIX = {}
+    SPECIAL_POINT_GROUPS = {}
+    SPECIAL_TAGS_BY_NAME = {}
+    TCM_CLASSICS = []
+
+KEY_ACUPOINT_CLINICAL.update(MISSING_CLINICAL_FIX)
+MERIDIAN_INDICATIONS.update(EXTRA_MERIDIAN_ID_INDICATIONS)
+
 def _interp(mcode, idx):
     wps = WAYPOINTS[mcode]
     if idx <= wps[0][0]:
@@ -178,20 +202,25 @@ def run(bundle_path):
         txt = g.get('def') or g.get('desc') or g.get('definition') or ''
         g['def'] = txt
         g['desc'] = txt
+
     pts = []
     pos_map = {}
-    for item in d.get('full_acupoints_catalog', []):
+    full_catalog = list(d.get('full_acupoints_catalog', []))
+    existing_codes = {x.get('code') for x in full_catalog}
+    for item in full_catalog:
         code = item.get('code', '')
+        name = item.get('name', '')
+        tags = list(SPECIAL_TAGS_BY_NAME.get(name, []))
+        item['specialTags'] = tags
         mm = re.match(r'^([A-Z]+)(\d+)$', code)
         if mm and mm.group(1) in WAYPOINTS:
             pos, zone = _interp(mm.group(1), int(mm.group(2)))
             pos_map[code] = (zone, pos)
-            ang = 'flat' if item['name'] in ('膻中', '百会', '天突') else ('oblique' if item['name'] in ('风池', '期门', '章门') else ('flat' if zone == 'head' else ('oblique' if (zone in ('torso_back', 'torso_front') and pos[1] >= 1.15) else 'perp')))
-            pts.append({'code': code, 'name': item['name'], 'meridian': item['meridian'], 'pos': pos, 'zone': zone, 'angle': ang})
-    if pts:
-        d['points'] = pts
+            ang = 'flat' if name in ('膻中', '百会', '天突', '印堂', '攒竹', '丝竹空', '头维', '神庭', '上星') else ('oblique' if name in ('风池', '期门', '章门', '中府', '云门', '哑门', '风府') else ('flat' if zone == 'head' else ('oblique' if (zone in ('torso_back', 'torso_front') and pos[1] >= 1.15) else 'perp')))
+            pts.append({'code': code, 'name': name, 'meridian': item['meridian'], 'pos': pos, 'zone': zone, 'angle': ang, 'specialTags': tags, 'isExtra': False})
+
     det = d.get('acupoint_details', {})
-    for item in d.get('full_acupoints_catalog', []):
+    for item in full_catalog:
         name = item['name']
         code = item['code']
         mer = item['meridian']
@@ -205,7 +234,14 @@ def run(bundle_path):
                 parts = entry[1].split('。', 1)
                 ind = parts[0] + ('。' if parts[0] and not parts[0].endswith('。') else '')
                 note = parts[1].strip() if len(parts) > 1 and parts[1].strip() else '结合骨度分寸法精准定位，注意避让血管神经。'
-            det[name] = {'code': code, 'meridian': mer, 'type': '国标经穴', 'simple': f'{mer}（{code}），{loc}；主治{ind}。', 'detailed': f'【国标编码】GB/T 12346-2021 · {code}。【所属经脉】{mer}。【精准定位】{loc}。【主治病症】{ind}。【刺灸与安全提示】{note}'}
+            tags = SPECIAL_TAGS_BY_NAME.get(name, [])
+            tag_str = f'【特定穴】{" / ".join(tags)}。' if tags else ''
+            det[name] = {
+                'code': code, 'meridian': mer, 'type': '国标经穴',
+                'specialTags': tags,
+                'simple': f'{mer}（{code}），{loc}；主治{ind}。',
+                'detailed': f'【国标编码】GB/T 12346-2021 · {code}。【所属经脉】{mer}。{tag_str}【精准定位】{loc}。【主治病症】{ind}。【刺灸与安全提示】{note}',
+            }
             continue
         if 'zone_' in (cur.get('simple', '') + cur.get('detailed', '')):
             z, pos = pos_map.get(code, ('torso_front', [0, 1.0, 0]))
@@ -215,5 +251,57 @@ def run(bundle_path):
                 'simple': f'{mer}（{code}），位于{zzh}循行线上，主治本经所属脏腑及局部病证。',
                 'detailed': f'【国标编码】GB/T 12346-2021 · {code}。【所属经脉】{mer}。【分区定位】{zzh}体表及肌筋膜解剖层。【刺灸提示】{note}',
             }
+
+    # Append GB/T 40997-2021 48 Standard Extra Acupoints
+    for ex_code, ex_name, ex_region, ex_pos, ex_zone, ex_ang, ex_loc, ex_ind, ex_note in EXTRA_48_POINTS:
+        tags = ['经外奇穴']
+        if ex_code not in existing_codes:
+            full_catalog.append({
+                'code': ex_code,
+                'name': ex_name,
+                'meridian': '经外奇穴',
+                'zone': ex_region,
+                'ontology': f'GB/T 40997-2021 · {ex_code}',
+                'specialTags': tags,
+                'isExtra': True,
+            })
+            existing_codes.add(ex_code)
+        pts.append({
+            'code': ex_code,
+            'name': ex_name,
+            'meridian': '经外奇穴',
+            'pos': ex_pos,
+            'zone': ex_zone,
+            'angle': ex_ang,
+            'specialTags': tags,
+            'isExtra': True,
+        })
+        det[ex_name] = {
+            'code': ex_code,
+            'meridian': f'经外奇穴 · {ex_region}',
+            'type': '国标经外奇穴',
+            'specialTags': tags,
+            'simple': f'经外奇穴（{ex_code}），{ex_loc}；主治{ex_ind}。',
+            'detailed': f'【国标编码】GB/T 40997-2021 · {ex_code}。【分区】{ex_region}。【精准定位】{ex_loc}。【主治病症】{ex_ind}。【刺灸与安全提示】{ex_note}',
+        }
+
+    d['full_acupoints_catalog'] = full_catalog
+    if pts:
+        d['points'] = pts
+    d['acupoint_details'] = det
+    d['special_point_groups'] = SPECIAL_POINT_GROUPS
+    d['classics'] = TCM_CLASSICS
+    d['sinews'] = MERIDIAN_SINEWS
+
+    # Merge built-in clinical cases (existing 5 + 7 new interactive OSCE cases)
+    base_cases = list(d.get('built_in_cases', []))
+    seen_titles = {c.get('title') for c in base_cases}
+    for ec in EXTRA_CLINICAL_CASES:
+        if ec['title'] not in seen_titles:
+            base_cases.append(ec)
+            seen_titles.add(ec['title'])
+    d['built_in_cases'] = base_cases
+
     p.write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    print(f'[ok] Upgraded {p}: {len(pts)} 3D acupoints, {len(det)} details')
+    print(f'[ok] Upgraded {p}: {len(pts)} 3D acupoints (361 meridian + {len(EXTRA_48_POINTS)} extra), {len(det)} details, {len(base_cases)} cases, {len(TCM_CLASSICS)} classics')
+

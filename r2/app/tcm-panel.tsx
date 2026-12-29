@@ -1,22 +1,62 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, BookOpen, Clock, Compass, Eye, FileText, Layers, Search, X } from 'lucide-react';
-import { applyCarbonAccent, CARBON_ACCENTS, loadSavedCarbonAccent, r2Plugins, type CarbonAccent } from './plugin-registry';
+import {
+  Activity,
+  BookMarked,
+  BookOpen,
+  Clock,
+  Compass,
+  Eye,
+  FileText,
+  Flame,
+  Layers,
+  Ruler,
+  Search,
+  Sparkles,
+  Volume2,
+  X,
+} from 'lucide-react';
+import {
+  applyCarbonAccent,
+  applySurfaceTheme,
+  CARBON_ACCENTS,
+  loadSavedCarbonAccent,
+  loadSavedSurfaceTheme,
+  r2Plugins,
+  type CarbonAccent,
+  type SurfaceTheme,
+} from './plugin-registry';
 import { CtAndNotesPanel, MicroEarViewer } from './micro-ear-plugin';
+import { BooksLibraryPanel, type ClassicBook } from './books-library';
+import {
+  computeLingguiBafa,
+  deleteBookmark,
+  loadBookmarks,
+  speakTerm,
+  ZANGFU_MAPPINGS,
+  ZIWU_TABLE,
+  type StudyBookmark,
+} from './tcm-engine';
 
-r2Plugins.register({ id: 'tcm-ziwu-clock', name: '子午流注经络时钟', version: '1.0.2', category: 'tcm' });
-r2Plugins.register({ id: 'tcm-361-acupoints', name: '国标361经穴与方剂护理', version: '1.0.2', category: 'tcm' });
-r2Plugins.register({ id: 'tcm-3d-meridians', name: '3D体表吸附穴位与经络图层', version: '1.0.2', category: 'tcm' });
-r2Plugins.register({ id: 'micro-ear-3d', name: '3D显微解剖与耳穴图谱', version: '1.0.2', category: 'anatomy' });
-r2Plugins.register({ id: 'ct-notes-sync', name: '横断面CT切片与离线笔记', version: '1.0.2', category: 'tool' });
-r2Plugins.register({ id: 'dual-sex-atlas', name: '男女双性别高精度解剖引擎', version: '1.0.2', category: 'anatomy' });
-r2Plugins.register({ id: 'bilingual-bp3d', name: 'BodyParts3D 中英双语词典', version: '1.0.2', category: 'anatomy' });
-r2Plugins.register({ id: 'carbon-theme-switcher', name: '碳墨黑多辅色引擎', version: '1.0.2', category: 'theme' });
+r2Plugins.register({ id: 'tcm-ziwu-linggui', name: '子午流注与灵龟八法实时开穴', version: '2.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-409-acupoints', name: '国标361经穴+48经外奇穴体系', version: '2.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-needle-radar', name: '3D进针解剖层次与高危警戒雷达', version: '2.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-bcun-ruler', name: '3D骨度分寸同身寸标尺', version: '2.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-sinews-zangfu', name: '十二经筋筋膜链与藏象节段联动', version: '2.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'offline-books-plates', name: '格氏解剖与古今图书集成离线书库', version: '2.0.0', category: 'anatomy' });
+r2Plugins.register({ id: 'realtime-clipping', name: 'WebGL真·三轴实时剖切与截面封口', version: '2.0.0', category: 'anatomy' });
+r2Plugins.register({ id: 'micro-ear-3d', name: '3D动态显微解剖与24穴耳穴图谱', version: '2.0.0', category: 'anatomy' });
+r2Plugins.register({ id: 'ct-notes-bookmarks', name: '多平面CT断层与离线场景书签', version: '2.0.0', category: 'tool' });
+r2Plugins.register({ id: 'dual-theme-carbon', name: '碳墨黑/医疗白双模旗舰视觉', version: '2.0.0', category: 'theme' });
 
 export interface Point3D {
   name: string;
   code?: string;
   meridian: string;
-  pos: [number, number, number]; zone?: string;
+  pos: [number, number, number];
+  zone?: string;
+  angle?: 'perp' | 'oblique' | 'flat';
+  specialTags?: string[];
+  isExtra?: boolean;
 }
 
 interface AcupointItem {
@@ -24,19 +64,23 @@ interface AcupointItem {
   name: string;
   meridian?: string;
   ontology?: string;
+  specialTags?: string[];
+  isExtra?: boolean;
 }
 
 interface AcupointDetail {
   simple?: string;
   detailed?: string;
+  specialTags?: string[];
 }
 
 interface MeridianItem {
   name: string;
   code?: string;
-  category?: string;
+  id?: string;
   pathway?: string;
-  indications?: string; id?: string; flow?: string;
+  flow?: string;
+  indications?: string;
 }
 
 interface PrescriptionItem {
@@ -54,11 +98,25 @@ interface NursingItem {
   detailed?: string;
 }
 
-interface GlossaryItem {
-  term?: string;
-  name?: string;
-  desc?: string;
-  definition?: string; def?: string;
+interface ClinicalCase {
+  title: string;
+  syndrome?: string;
+  presentation?: string;
+  acupoints: string[];
+  nursing: string;
+  quiz?: { question: string; options: string[]; answer: number; explain: string };
+}
+
+interface MeridianSinew {
+  id: string;
+  name: string;
+  meridian: string;
+  classic: string;
+  modernChain: string;
+  muscleKeywords: string[];
+  triggerPoints: string[];
+  indications: string;
+  keyPoints: string[];
 }
 
 interface TcmBundle {
@@ -69,57 +127,88 @@ interface TcmBundle {
   tcm_prescriptions: PrescriptionItem[];
   nursing_protocols: NursingItem[];
   nursing_details: NursingItem[];
-  glossary?: GlossaryItem[];
+  built_in_cases?: ClinicalCase[];
+  glossary?: Array<{ term?: string; name?: string; desc?: string; def?: string; definition?: string }>;
+  special_point_groups?: Record<string, string[]>;
+  classics?: ClassicBook[];
+  sinews?: MeridianSinew[];
 }
 
-const ZIWU_TABLE = [
-  { hours: [23, 0], shichen: '子时 (23:00-01:00)', meridian: '足少阳胆经', point: '足临泣 / 丘墟', verse: '胆经子时旺，少阳枢机畅，静卧养阴胆气生。' },
-  { hours: [1, 2], shichen: '丑时 (01:00-03:00)', meridian: '足厥阴肝经', point: '太冲 / 期门', verse: '丑时肝血归，太冲解郁结，深眠养肝护双目。' },
-  { hours: [3, 4], shichen: '寅时 (03:00-05:00)', meridian: '手太阴肺经', point: '太渊 / 列缺', verse: '肺朝百脉寅，太渊脉之会，宣发肃降气血始。' },
-  { hours: [5, 6], shichen: '卯时 (05:00-07:00)', meridian: '手阳明大肠经', point: '合谷 / 曲池', verse: '面口合谷收，卯时大肠清，温饮助腑气下行。' },
-  { hours: [7, 8], shichen: '辰时 (07:00-09:00)', meridian: '足阳明胃经', point: '足三里 / 天枢', verse: '肚腹三里留，辰时脾胃受，温食早餐养后天。' },
-  { hours: [9, 10], shichen: '巳时 (09:00-11:00)', meridian: '足太阴脾经', point: '三阴交 / 太白', verse: '妇科三阴交，巳时脾运健，化生气血润四肢。' },
-  { hours: [11, 12], shichen: '午时 (11:00-13:00)', meridian: '手少阴心经', point: '神门 / 少府', verse: '午时心经旺，神门安神志，小憩片刻养心阴。' },
-  { hours: [13, 14], shichen: '未时 (13:00-15:00)', meridian: '手太阳小肠经', point: '后溪 / 腕骨', verse: '头项寻列缺，腰背督后溪，分清泌浊助吸收。' },
-  { hours: [15, 16], shichen: '申时 (15:00-17:00)', meridian: '足太阳膀胱经', point: '委中 / 睛明', verse: '腰背委中求，申时津液通，多饮温水清膀胱。' },
-  { hours: [17, 18], shichen: '酉时 (17:00-19:00)', meridian: '足少阴肾经', point: '太溪 / 涌泉', verse: '酉时肾藏精，太溪补元阴，收摄元气蓄精微。' },
-  { hours: [19, 20], shichen: '戌时 (19:00-21:00)', meridian: '手厥阴心包经', point: '内关 / 劳宫', verse: '内关心胸胃，戌时心包舒，畅情怡神护心脉。' },
-  { hours: [21, 22], shichen: '亥时 (21:00-23:00)', meridian: '手少阳三焦经', point: '外关 / 支沟', verse: '胁肋寻支沟，亥时三焦宁，百脉休养迎子时。' }
-];
+export type TcmTabId = 'ziwu' | 'points' | 'sinews' | 'books' | 'cases' | 'micro' | 'notes';
 
 interface TcmOverlayProps {
   showPoints3D?: boolean;
   onTogglePoints3D?: (next: boolean) => void;
   onPointsLoaded?: (pts: Point3D[]) => void;
   activeMeridian3D?: string;
-  onSelectMeridian3D?: (meridian: string) => void; onFocusPoint3D?: (pt: Point3D) => void;
-tappedPoint3D?: Point3D | null;
-onClearTappedPoint3D?: () => void;
+  onSelectMeridian3D?: (meridian: string) => void;
+  specialPointFilter?: string;
+  onSelectSpecialFilter?: (tag: string) => void;
+  onHighlightPointNames?: (names: string[]) => void;
+  onHighlightSinewKeywords?: (keywords: string[], label: string, meridian: string, keyPoints: string[]) => void;
+  onFocusPoint3D?: (pt: Point3D) => void;
+  tappedPoint3D?: Point3D | null;
+  onClearTappedPoint3D?: () => void;
   needleXray?: boolean;
-  onToggleNeedleXray?: (next: boolean) => void; showLigaments?: boolean; onToggleLigaments?: (next: boolean) => void;
+  onToggleNeedleXray?: (next: boolean) => void;
+  showLigaments?: boolean;
+  onToggleLigaments?: (next: boolean) => void;
+  showBCun?: boolean;
+  onToggleBCun?: (next: boolean) => void;
+  surfaceTheme?: SurfaceTheme;
+  onChangeSurfaceTheme?: (t: SurfaceTheme) => void;
+  onSaveCurrentBookmark?: (title: string, note: string) => void;
+  onApplyBookmark?: (bm: StudyBookmark) => void;
 }
 
 export function TcmOverlay({
   showPoints3D = true,
   onTogglePoints3D,
   onPointsLoaded,
-  onSelectMeridian3D, onFocusPoint3D,
-tappedPoint3D,
-onClearTappedPoint3D,
-  needleXray = false, showLigaments = false, onToggleLigaments,
-  onToggleNeedleXray
+  onSelectMeridian3D,
+  specialPointFilter = '',
+  onSelectSpecialFilter,
+  onHighlightPointNames,
+  onHighlightSinewKeywords,
+  onFocusPoint3D,
+  tappedPoint3D,
+  onClearTappedPoint3D,
+  needleXray = false,
+  onToggleNeedleXray,
+  showLigaments = false,
+  onToggleLigaments,
+  showBCun = false,
+  onToggleBCun,
+  surfaceTheme,
+  onChangeSurfaceTheme,
+  onSaveCurrentBookmark,
+  onApplyBookmark,
 }: TcmOverlayProps) {
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<'ziwu' | 'points' | 'meridians' | 'rx' | 'micro' | 'notes'>('ziwu');
+  const [tab, setTab] = useState<TcmTabId>('ziwu');
   const [accent, setAccent] = useState<CarbonAccent>(() => loadSavedCarbonAccent());
+  const [localTheme, setLocalTheme] = useState<SurfaceTheme>(() => surfaceTheme || loadSavedSurfaceTheme());
   const [bundle, setBundle] = useState<TcmBundle | null>(null);
   const [query, setQuery] = useState('');
   const [meridianFilter, setMeridianFilter] = useState('全部');
   const [expandedPoint, setExpandedPoint] = useState<string | null>(null);
   const [quizPt, setQuizPt] = useState<Point3D | null>(null);
   const [quizReveal, setQuizReveal] = useState(false);
+  const [caseQuizChoice, setCaseQuizChoice] = useState<Record<number, number>>({});
+  const [bookmarks, setBookmarks] = useState<StudyBookmark[]>(() => loadBookmarks());
+  const [bmTitle, setBmTitle] = useState('');
 
-  useEffect(() => { applyCarbonAccent(accent); }, [accent]);
+  useEffect(() => {
+    applyCarbonAccent(accent);
+  }, [accent]);
+
+  useEffect(() => {
+    if (surfaceTheme && surfaceTheme !== localTheme) setLocalTheme(surfaceTheme);
+  }, [surfaceTheme]);
+
+  useEffect(() => {
+    applySurfaceTheme(localTheme);
+  }, [localTheme]);
 
   useEffect(() => {
     fetch('/data/tcm_bundle.json')
@@ -133,182 +222,314 @@ onClearTappedPoint3D,
       })
       .catch(() => {});
   }, []);
-  useEffect(() => { const onOpen = () => setOpen((v) => !v); window.addEventListener('r2-open-tcm', onOpen); return () => window.removeEventListener('r2-open-tcm', onOpen); }, []);
-  
-  const currentZiwu = useMemo(() => {
-    const h = new Date().getHours();
-    return ZIWU_TABLE.find((z) => z.hours.includes(h)) || ZIWU_TABLE[0];
-  }, [open]);
+
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail?.tab) {
+        setTab(detail.tab);
+        setOpen(true);
+      } else {
+        setOpen((v) => !v);
+      }
+    };
+    window.addEventListener('r2-open-tcm', onOpen);
+    return () => window.removeEventListener('r2-open-tcm', onOpen);
+  }, []);
+
+  const linggui = useMemo(() => computeLingguiBafa(new Date()), [open]);
+
+  const findPointByName = (name: string): Point3D | undefined =>
+    (bundle?.points ?? []).find((p) => p.name === name);
+
+  const focusPointByName = (name: string) => {
+    const pt = findPointByName(name);
+    if (pt) {
+      onHighlightPointNames?.([]);
+      onSelectSpecialFilter?.('');
+      onFocusPoint3D?.(pt);
+      onSelectMeridian3D?.(pt.meridian);
+      setOpen(false);
+    }
+  };
 
   const filteredPoints = useMemo(() => {
     if (!bundle) return [];
     const q = query.trim().toLowerCase();
-    return bundle.full_acupoints_catalog
-      .filter((p) => {
-        if (meridianFilter !== '全部' && p.meridian !== meridianFilter) return false;
-        if (!q) return true;
-        const det = bundle.acupoint_details?.[p.name];
-        return (
-          (p.name || '').toLowerCase().includes(q) ||
-          (p.code || '').toLowerCase().includes(q) ||
-          (p.meridian || '').toLowerCase().includes(q) ||
-          (det?.detailed || '').toLowerCase().includes(q)
-        );
-      });
-      
-  }, [bundle, query, meridianFilter]);
+    return bundle.full_acupoints_catalog.filter((p) => {
+      if (specialPointFilter) {
+        if (specialPointFilter === '经外奇穴' && !p.isExtra) return false;
+        if (specialPointFilter !== '经外奇穴' && !(p.specialTags || []).includes(specialPointFilter)) return false;
+      } else if (meridianFilter !== '全部' && p.meridian !== meridianFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const det = bundle.acupoint_details?.[p.name];
+      return (
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.code || '').toLowerCase().includes(q) ||
+        (p.meridian || '').toLowerCase().includes(q) ||
+        (p.specialTags || []).join(' ').toLowerCase().includes(q) ||
+        (det?.detailed || '').toLowerCase().includes(q)
+      );
+    });
+  }, [bundle, query, meridianFilter, specialPointFilter]);
 
   const selectMeridian = (m: string) => {
     setMeridianFilter(m);
-    if (onSelectMeridian3D) onSelectMeridian3D(m);
+    onHighlightPointNames?.([]);
+    onSelectSpecialFilter?.('');
+    onSelectMeridian3D?.(m);
   };
+
+  const specialTagsList = useMemo(() => {
+    const keys = Object.keys(bundle?.special_point_groups || {});
+    return ['经外奇穴', ...keys];
+  }, [bundle]);
 
   return (
     <>
+      {/* Compact 3D Tapped Acupoint Floating Card */}
+      {!open && tappedPoint3D && (
+        <div
+          className="tcm-floating-point glass"
+          style={{
+            position: 'fixed',
+            right: 16,
+            bottom: 92,
+            zIndex: 42,
+            width: 340,
+            maxWidth: 'calc(100vw - 32px)',
+            padding: 14,
+            borderRadius: 16,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+            <div>
+              <div className="tcm-eyebrow">
+                {tappedPoint3D.meridian || '经络穴位'} · {tappedPoint3D.code}
+                {tappedPoint3D.specialTags?.length ? ` · ${tappedPoint3D.specialTags.join('/')}` : ''}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+                <h3 style={{ margin: 0, fontSize: 17 }}>{tappedPoint3D.name}</h3>
+                <button
+                  type="button"
+                  className="tcm-theme-pill"
+                  onClick={() =>
+                    speakTerm(
+                      `${tappedPoint3D.name}，${bundle?.acupoint_details?.[tappedPoint3D.name]?.simple || ''}`,
+                      'zh-CN'
+                    )
+                  }
+                  title="语音朗读"
+                >
+                  <Volume2 size={12} /> 朗读
+                </button>
+              </div>
+            </div>
+            <button type="button" className="tcm-close" onClick={() => onClearTappedPoint3D?.()} aria-label="关闭">
+              <X size={16} />
+            </button>
+          </div>
+          {bundle?.acupoint_details?.[tappedPoint3D.name]?.simple && (
+            <p style={{ margin: '8px 0 4px', fontSize: 12.5, lineHeight: 1.5 }}>
+              {bundle.acupoint_details[tappedPoint3D.name].simple}
+            </p>
+          )}
+          {bundle?.acupoint_details?.[tappedPoint3D.name]?.detailed && (
+            <p style={{ margin: '4px 0 10px', fontSize: 11.5, opacity: 0.82, lineHeight: 1.48 }}>
+              {bundle.acupoint_details[tappedPoint3D.name].detailed}
+            </p>
+          )}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <button
+              type="button"
+              className="tcm-action-btn"
+              onClick={() => onToggleNeedleXray?.(!needleXray)}
+            >
+              {needleXray ? '退出进针模拟' : '🎯 3D进针解剖模拟'}
+            </button>
+            <button
+              type="button"
+              className="tcm-theme-pill"
+              style={{ justifyContent: 'center', padding: '8px 10px', borderRadius: 10 }}
+              onClick={() => {
+                selectMeridian(tappedPoint3D.meridian || '全部');
+                setExpandedPoint(tappedPoint3D.name);
+                setTab('points');
+                setOpen(true);
+              }}
+            >
+              所属经脉全表
+            </button>
+          </div>
+        </div>
+      )}
 
-
-{!open && tappedPoint3D && (
-<div
-className="tcm-floating-point glass"
-style={{
-position: 'fixed',
-right: 18,
-bottom: 72,
-zIndex: 35,
-width: 320,
-maxWidth: 'calc(100vw - 36px)',
-padding: 14,
-borderRadius: 14,
-}}
->
-<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-<div>
-<div className="tcm-eyebrow">
-{tappedPoint3D.meridian || '经络穴位'} · {tappedPoint3D.code}
-</div>
-<h3 style={{ margin: '4px 0 0', fontSize: 16 }}>{tappedPoint3D.name}</h3>
-</div>
-<button
-type="button"
-className="tcm-close"
-onClick={() => onClearTappedPoint3D?.()}
-aria-label="关闭"
->
-<X size={16} />
-</button>
-</div>
-{bundle?.acupoint_details?.[tappedPoint3D.name]?.simple && (
-<p style={{ margin: '8px 0 4px', fontSize: 13 }}>
-{bundle.acupoint_details[tappedPoint3D.name].simple}
-</p>
-)}
-{bundle?.acupoint_details?.[tappedPoint3D.name]?.detailed && (
-<p style={{ margin: '4px 0 10px', fontSize: 12, opacity: 0.85 }}>
-{bundle.acupoint_details[tappedPoint3D.name].detailed}
-</p>
-)}
-<button
-type="button"
-onClick={() => {
-selectMeridian(tappedPoint3D.meridian || '全部');
-setExpandedPoint(tappedPoint3D.name);
-setTab('points');
-setOpen(true);
-}}
-style={{
-width: '100%',
-marginTop: 8,
-padding: '8px 12px',
-borderRadius: 8,
-cursor: 'pointer',
-}}
->
-打开所属经脉与全穴位表
-</button>
-<button
-  type="button"
-  onClick={() => onToggleNeedleXray?.(!needleXray)}
-  style={{
-    width: '100%',
-    marginTop: 6,
-    padding: '8px 12px',
-    borderRadius: 8,
-    cursor: 'pointer',
-  }}
->
-  {needleXray ? '退出针刺透视' : '开启针刺透视'}
-</button>
-</div>
-)}
+      {/* Flagship 7-Tab TCM & Classics Workbench Sheet */}
       {open && (
         <div className="tcm-modal-backdrop" onClick={() => setOpen(false)}>
           <aside className="tcm-sheet glass" onClick={(e) => e.stopPropagation()}>
             <div className="tcm-sheet-head">
               <div>
-                <div className="tcm-eyebrow">Anatomy R1-1.0.2 · 已载入 {r2Plugins.list().length} 项模块</div>
-                <h2>中医经络 · 361经穴与显微临床库</h2>
+                <div className="tcm-eyebrow">岐黄3D解剖 Pro 2.0 · 纯离线 {r2Plugins.list().length} 引擎</div>
+                <h2>中医经络 · 409穴 · 典籍与临床工作台</h2>
               </div>
               <button type="button" className="tcm-close" onClick={() => setOpen(false)} aria-label="关闭">
                 <X size={18} />
               </button>
             </div>
 
-            <div className="tcm-theme-row" aria-label="碳墨黑辅色与3D穴位开关">
+            <div className="tcm-theme-row" aria-label="主题与3D叠加快捷控制">
+              <button
+                type="button"
+                className={`tcm-theme-pill ${localTheme === 'light' ? 'active' : ''}`}
+                onClick={() => {
+                  const next = localTheme === 'dark' ? 'light' : 'dark';
+                  setLocalTheme(next);
+                  onChangeSurfaceTheme?.(next);
+                }}
+              >
+                {localTheme === 'dark' ? '🌙 碳墨黑' : '☀️ 医疗白'}
+              </button>
               {CARBON_ACCENTS.map((a) => (
-                <button key={a.id} type="button" className={`tcm-theme-pill ${accent === a.id ? 'active' : ''}`} onClick={() => setAccent(a.id)}>
+                <button
+                  key={a.id}
+                  type="button"
+                  className={`tcm-theme-pill ${accent === a.id ? 'active' : ''}`}
+                  onClick={() => setAccent(a.id)}
+                >
                   <span className="tcm-theme-dot" style={{ background: a.hex }} />
                   {a.label}
                 </button>
               ))}
               {onTogglePoints3D && (
-                <button type="button" className={`tcm-theme-pill ${showPoints3D ? 'active' : ''}`} onClick={() => onTogglePoints3D(!showPoints3D)}>
+                <button
+                  type="button"
+                  className={`tcm-theme-pill ${showPoints3D ? 'active' : ''}`}
+                  onClick={() => onTogglePoints3D(!showPoints3D)}
+                >
                   <Eye size={12} /> 3D穴位{showPoints3D ? '开' : '关'}
                 </button>
               )}
-              {onToggleNeedleXray && (
-                <button type="button" className={`tcm-theme-pill ${needleXray ? 'active' : ''}`} onClick={() => onToggleNeedleXray(!needleXray)}>
-                  针刺透视{needleXray ? '开' : '关'}
-                  </button>
-                )}
-                <button type="button" className={`tcm-theme-pill ${showLigaments ? 'active' : ''}`} onClick={() => onToggleLigaments?.(!showLigaments)}>关节韧带{showLigaments ? '开' : '关'}</button>
+              {onToggleBCun && (
+                <button
+                  type="button"
+                  className={`tcm-theme-pill ${showBCun ? 'active' : ''}`}
+                  onClick={() => onToggleBCun(!showBCun)}
+                >
+                  <Ruler size={12} /> 骨度尺{showBCun ? '开' : '关'}
+                </button>
+              )}
+              {onToggleLigaments && (
+                <button
+                  type="button"
+                  className={`tcm-theme-pill ${showLigaments ? 'active' : ''}`}
+                  onClick={() => onToggleLigaments(!showLigaments)}
+                >
+                  韧带{showLigaments ? '开' : '关'}
+                </button>
+              )}
             </div>
 
             <div className="tcm-tabs">
               <button type="button" className={tab === 'ziwu' ? 'active' : ''} onClick={() => setTab('ziwu')}>
-                <Clock size={13} /> 子午流注
+                <Clock size={13} /> 时辰八法
               </button>
               <button type="button" className={tab === 'points' ? 'active' : ''} onClick={() => setTab('points')}>
-                <Compass size={13} /> 经穴361
+                <Compass size={13} /> 经穴409
               </button>
-              <button type="button" className={tab === 'meridians' ? 'active' : ''} onClick={() => setTab('meridians')}>
-                <Layers size={13} /> 经脉名解
+              <button type="button" className={tab === 'sinews' ? 'active' : ''} onClick={() => setTab('sinews')}>
+                <Flame size={13} /> 经筋藏象
               </button>
-              <button type="button" className={tab === 'rx' ? 'active' : ''} onClick={() => setTab('rx')}>
-                <BookOpen size={13} /> 方剂护理
+              <button type="button" className={tab === 'books' ? 'active' : ''} onClick={() => setTab('books')}>
+                <BookMarked size={13} /> 典籍图谱
+              </button>
+              <button type="button" className={tab === 'cases' ? 'active' : ''} onClick={() => setTab('cases')}>
+                <BookOpen size={13} /> 病案方剂
               </button>
               <button type="button" className={tab === 'micro' ? 'active' : ''} onClick={() => setTab('micro')}>
                 <Activity size={13} /> 显微耳穴
               </button>
               <button type="button" className={tab === 'notes' ? 'active' : ''} onClick={() => setTab('notes')}>
-                <FileText size={13} /> 影像笔记
+                <FileText size={13} /> 影像书签
               </button>
             </div>
 
             <div className="tcm-body">
+              {/* TAB 1: Ziwu Liuzhu + Linggui Bafa Real-Time Open Points */}
               {tab === 'ziwu' && (
                 <div className="tcm-stack">
                   <div className="tcm-hero-card">
-                    <div className="tcm-badge">当前时辰 · {currentZiwu.shichen}</div>
-                    <h3>{currentZiwu.meridian}</h3>
-                    <p className="tcm-meta">当令要穴：<strong>{currentZiwu.point}</strong></p>
-                    <p className="tcm-verse">{currentZiwu.verse}</p>
-                    <button type="button" className="tcm-action-btn" onClick={() => { selectMeridian(currentZiwu.meridian); setTab('points'); }}>
-                      在 3D 人体与列表高亮该经络
-                    </button>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                      <span className="tcm-badge">子午流注 · {linggui.shichen.shichen}</span>
+                      <span className="tcm-badge">离线干支 · {linggui.dayGanZhi} {linggui.hourGanZhi}</span>
+                    </div>
+                    <h3>{linggui.shichen.meridian} · 气血当令</h3>
+                    <p className="tcm-meta">当令要穴：<strong>{linggui.shichen.point}</strong></p>
+                    <p className="tcm-verse">{linggui.shichen.verse}</p>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="tcm-action-btn"
+                        onClick={() => {
+                          selectMeridian(linggui.shichen.meridian);
+                          setOpen(false);
+                        }}
+                      >
+                        <Sparkles size={13} /> 3D 开启本经动态气血流注
+                      </button>
+                      <button
+                        type="button"
+                        className="tcm-theme-pill active"
+                        onClick={() => focusPointByName(linggui.shichen.primaryPointName)}
+                      >
+                        定位 {linggui.shichen.primaryPointName}
+                      </button>
+                    </div>
                   </div>
+
+                  {/* Linggui Bafa Card */}
+                  <div className="tcm-item-card static" style={{ borderColor: 'var(--accent-border)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <strong style={{ color: 'var(--accent-hex)', fontSize: 14 }}>
+                        灵龟八法 · 实时按时开穴（{linggui.gua}）
+                      </strong>
+                      <span style={{ fontSize: 11, opacity: 0.78 }}>{linggui.isYangDay ? '阳日除九' : '阴日除六'} · 余 {linggui.remainder}</span>
+                    </div>
+                    <p style={{ marginTop: 6 }}>
+                      <b>主开奇经八脉交会穴：</b>
+                      <strong style={{ color: 'var(--accent-text)' }}>{linggui.mainPoint}</strong>
+                      {' '}（配穴：<strong>{linggui.pairPoint}</strong>）
+                    </p>
+                    <p>{linggui.indication}</p>
+                    <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                      <button
+                        type="button"
+                        className="tcm-action-btn"
+                        onClick={() => {
+                          onHighlightPointNames?.([linggui.mainPoint, linggui.pairPoint]);
+                          const pt = findPointByName(linggui.mainPoint);
+                          if (pt) onFocusPoint3D?.(pt);
+                          setOpen(false);
+                        }}
+                      >
+                        在 3D 人体同屏点亮「{linggui.mainPoint} + {linggui.pairPoint}」
+                      </button>
+                    </div>
+                  </div>
+
                   <div className="tcm-grid">
                     {ZIWU_TABLE.map((z) => (
-                      <button type="button" key={z.shichen} className={`tcm-mini-card ${z.shichen === currentZiwu.shichen ? 'now' : ''}`} onClick={() => { selectMeridian(z.meridian); setTab('points'); }}>
+                      <button
+                        type="button"
+                        key={z.shichen}
+                        className={`tcm-mini-card ${z.shichen === linggui.shichen.shichen ? 'now' : ''}`}
+                        onClick={() => {
+                          selectMeridian(z.meridian);
+                          setTab('points');
+                        }}
+                      >
                         <strong>{z.shichen.split(' ')[0]} · {z.meridian}</strong>
                         <span>{z.point}</span>
                       </button>
@@ -317,88 +538,220 @@ cursor: 'pointer',
                 </div>
               )}
 
+              {/* TAB 2: 409 Acupoints (361 Meridian + 48 Extra) + Special Categories + Quiz */}
               {tab === 'points' && (
                 <div className="tcm-stack">
-              <div className="tcm-card" style={{ padding: '10px 12px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <strong>随机抽穴自测</strong>
-                  <button
-                    type="button"
-                    className="tcm-theme-pill"
-                    onClick={() => {
-                      const pts = bundle?.points ?? [];
-                      if (pts.length > 0) {
-                        setQuizPt(pts[Math.floor(Math.random() * pts.length)]);
-                        setQuizReveal(false);
-                      }
-                    }}
-                  >
-                    随机抽一穴
-                  </button>
-                </div>
-                {quizPt && (
-                  <div style={{ marginTop: 8 }}>
+                  <div className="tcm-item-card static" style={{ padding: '10px 12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <span>
-                        <strong>{quizPt.name}</strong> {quizPt.code ? `(${quizPt.code})` : ''}
-                      </span>
+                      <strong>随机抽穴 3D 考核（409 穴全库）</strong>
                       <button
                         type="button"
                         className="tcm-theme-pill active"
                         onClick={() => {
-                          setQuizReveal(true);
-                          onFocusPoint3D?.(quizPt);
+                          const pts = bundle?.points ?? [];
+                          if (pts.length > 0) {
+                            setQuizPt(pts[Math.floor(Math.random() * pts.length)]);
+                            setQuizReveal(false);
+                          }
                         }}
                       >
-                        查看答案并3D定位
+                        随机抽一穴
                       </button>
                     </div>
-                    {quizReveal && (
-                      <div className="tcm-meta" style={{ marginTop: 6 }}>
-                        <div>所属经脉：{quizPt.meridian}</div>
-                        <div>定位：{bundle?.acupoint_details?.[quizPt.name]?.simple || bundle?.acupoint_details?.[quizPt.name]?.detailed || '暂无定位说明'}</div>
+                    {quizPt && (
+                      <div style={{ marginTop: 8 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                          <span>
+                            <strong>{quizPt.name}</strong> {quizPt.code ? `(${quizPt.code})` : ''}
+                          </span>
+                          <button
+                            type="button"
+                            className="tcm-action-btn"
+                            onClick={() => {
+                              setQuizReveal(true);
+                              onFocusPoint3D?.(quizPt);
+                            }}
+                          >
+                            揭晓并 3D 定位
+                          </button>
+                        </div>
+                        {quizReveal && (
+                          <div className="tcm-meta" style={{ marginTop: 6 }}>
+                            <div>归经：{quizPt.meridian}</div>
+                            <div>定位：{bundle?.acupoint_details?.[quizPt.name]?.simple || '见国标定位'}</div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
-                )}
-              </div>
+
                   <div className="tcm-search-bar">
                     <Search size={15} />
-                    <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索穴位名称、编码(LU1)、经络或主治..." />
+                    <input
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="搜索穴位、编码(LU1/EX-HN5)、特定穴(原穴/背俞)或主治..."
+                    />
                   </div>
+
+                  {/* Special Point Category Filter Bar */}
+                  <div style={{ fontSize: 11, color: 'var(--accent-hex)', fontWeight: 700 }}>特定穴与经外奇穴 3D 彩色筛选：</div>
                   <div className="tcm-chip-row">
-                    <button type="button" className={meridianFilter === '全部' ? 'active' : ''} onClick={() => selectMeridian('全部')}>全部</button>
-                    {(bundle?.meridians ?? []).map((m) => (
-                      <button type="button" key={m.name} className={meridianFilter === m.name ? 'active' : ''} onClick={() => selectMeridian(m.name)}>{m.name}</button>
+                    <button
+                      type="button"
+                      className={!specialPointFilter ? 'active' : ''}
+                      onClick={() => onSelectSpecialFilter?.('')}
+                    >
+                      不限特定穴
+                    </button>
+                    {specialTagsList.map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        className={specialPointFilter === tag ? 'active' : ''}
+                        onClick={() => {
+                          onHighlightPointNames?.([]);
+                          onSelectSpecialFilter?.(specialPointFilter === tag ? '' : tag);
+                        }}
+                      >
+                        {tag}
+                      </button>
                     ))}
                   </div>
+
+                  {/* Meridian Filter Bar */}
+                  <div className="tcm-chip-row">
+                    <button type="button" className={meridianFilter === '全部' && !specialPointFilter ? 'active' : ''} onClick={() => selectMeridian('全部')}>
+                      全部 ({bundle?.full_acupoints_catalog.length ?? 0})
+                    </button>
+                    <button type="button" className={meridianFilter === '经外奇穴' ? 'active' : ''} onClick={() => selectMeridian('经外奇穴')}>
+                      经外奇穴 (48)
+                    </button>
+                    {(bundle?.meridians ?? []).map((m) => (
+                      <button
+                        type="button"
+                        key={m.name}
+                        className={meridianFilter === m.name && !specialPointFilter ? 'active' : ''}
+                        onClick={() => selectMeridian(m.name)}
+                      >
+                        {m.name}
+                      </button>
+                    ))}
+                  </div>
+
                   <div className="tcm-list">
-                    {filteredPoints.map((pt) => {
+                    {filteredPoints.slice(0, 140).map((pt) => {
                       const detail = bundle?.acupoint_details?.[pt.name];
                       const isExp = expandedPoint === pt.name;
                       return (
                         <div key={`${pt.code || ''}-${pt.name}`} className="tcm-item-card">
                           <button type="button" className="tcm-item-trigger" onClick={() => setExpandedPoint(isExp ? null : pt.name)}>
-                            <span><strong>{pt.name}</strong> {pt.code ? `(${pt.code})` : ''}</span>
+                            <span>
+                              <strong>{pt.name}</strong> {pt.code ? `(${pt.code})` : ''}
+                              {pt.specialTags && pt.specialTags.length > 0 && (
+                                <span style={{ marginLeft: 6, fontSize: 10, padding: '1px 6px', borderRadius: 99, background: 'var(--accent-soft)', color: 'var(--accent-text)' }}>
+                                  {pt.specialTags[0]}
+                                </span>
+                              )}
+                            </span>
                             <small>{pt.meridian || '经外奇穴'}</small>
                           </button>
                           {isExp && (
                             <div className="tcm-item-detail">
                               {pt.ontology && <p><b>国标：</b>{pt.ontology}</p>}
                               {detail?.simple && <p><b>概要：</b>{detail.simple}</p>}
-                              {detail?.detailed && <p><b>详解：</b>{detail.detailed}</p>} {onFocusPoint3D && (() => { const foundPt = (bundle?.points ?? []).find((p) => p.name === pt.name || (pt.code && p.code === pt.code)); return foundPt ? (<button type="button" className="tcm-action-btn" onClick={() => { onFocusPoint3D(foundPt); onSelectMeridian3D?.(foundPt.meridian); setOpen(false); }}>在 3D 人体中定位该穴位</button>) : null; })()}
+                              {detail?.detailed && <p><b>详解：</b>{detail.detailed}</p>}
+                              <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                                <button type="button" className="tcm-action-btn" onClick={() => focusPointByName(pt.name)}>
+                                  3D 飞镜定位
+                                </button>
+                                <button
+                                  type="button"
+                                  className="tcm-theme-pill active"
+                                  onClick={() => {
+                                    const found = findPointByName(pt.name);
+                                    if (found) {
+                                      onFocusPoint3D?.(found);
+                                      onSelectMeridian3D?.(found.meridian);
+                                      onToggleNeedleXray?.(true);
+                                      setOpen(false);
+                                    }
+                                  }}
+                                >
+                                  🎯 3D 进针模拟
+                                </button>
+                                <button
+                                  type="button"
+                                  className="tcm-theme-pill"
+                                  onClick={() => speakTerm(`${pt.name}，${detail?.simple || ''}`, 'zh-CN')}
+                                >
+                                  <Volume2 size={12} /> 朗读
+                                </button>
+                              </div>
                             </div>
                           )}
                         </div>
                       );
                     })}
+                    {filteredPoints.length > 140 && (
+                      <p style={{ fontSize: 11.5, opacity: 0.72, textAlign: 'center' }}>
+                        共匹配 {filteredPoints.length} 穴，输入更精准名称或选择经脉缩小范围。
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
 
-              {tab === 'meridians' && (
+              {/* TAB 3: Twelve Meridian Sinews × Fascia + Zang-Fu ↔ Spinal Segments */}
+              {tab === 'sinews' && (
                 <div className="tcm-stack">
-                  <h4 className="tcm-sec-title">二十脉循行与主治 ({bundle?.meridians.length ?? 0})</h4>
+                  <h4 className="tcm-sec-title">十二经筋 × 现代筋膜链与肌骨痛点（点击在 3D 高亮整条肌链）</h4>
+                  {(bundle?.sinews ?? []).map((sn) => (
+                    <div key={sn.id} className="tcm-item-card static">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <strong style={{ fontSize: 14 }}>{sn.name}</strong>
+                        <button
+                          type="button"
+                          className="tcm-action-btn"
+                          onClick={() => {
+                            onHighlightSinewKeywords?.(sn.muscleKeywords, sn.name, sn.meridian, sn.keyPoints);
+                            setOpen(false);
+                          }}
+                        >
+                          3D 高亮肌链
+                        </button>
+                      </div>
+                      <p style={{ color: 'var(--accent-text)', marginTop: 6 }}><b>现代解剖链：</b>{sn.modernChain}</p>
+                      <p><b>《灵枢·经筋》：</b>{sn.classic}</p>
+                      <p><b>高发筋结/激痛点：</b>{sn.triggerPoints.join('；')}</p>
+                      <p><b>临床主治：</b>{sn.indications}</p>
+                    </div>
+                  ))}
+
+                  <h4 className="tcm-sec-title">藏象脏腑 ↔ 表里经络 ↔ 俞募特定穴 ↔ 脊神经节段</h4>
+                  {ZANGFU_MAPPINGS.map((zf, i) => (
+                    <div key={i} className="tcm-item-card static">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <strong>{zf.organZh} · <span style={{ color: 'var(--accent-hex)' }}>{zf.element}</span></strong>
+                        <button
+                          type="button"
+                          className="tcm-theme-pill active"
+                          onClick={() => {
+                            onHighlightPointNames?.([zf.backShu, zf.frontMu, zf.yuanPoint, zf.hePoint]);
+                            onSelectMeridian3D?.(zf.meridian);
+                            setOpen(false);
+                          }}
+                        >
+                          3D 点亮俞募原合
+                        </button>
+                      </div>
+                      <p><b>表里经：</b>{zf.pairedMeridian} ｜ <b>背俞：</b>{zf.backShu} · <b>腹募：</b>{zf.frontMu} · <b>原穴：</b>{zf.yuanPoint} · <b>合穴：</b>{zf.hePoint}</p>
+                      <p><b>脊神经节段对照：</b>{zf.spinalSegment}</p>
+                      <p>{zf.tcmTheory}</p>
+                    </div>
+                  ))}
+
+                  <h4 className="tcm-sec-title">二十脉循行与主治全览 ({bundle?.meridians.length ?? 0})</h4>
                   {(bundle?.meridians ?? []).map((m, i) => (
                     <div key={i} className="tcm-item-card static">
                       <strong>{m.name} {m.code || m.id ? `(${m.code || m.id})` : ''}</strong>
@@ -406,23 +759,97 @@ cursor: 'pointer',
                       {m.indications && <p><b>主治：</b>{m.indications}</p>}
                     </div>
                   ))}
-                  {!!(bundle?.glossary && bundle.glossary.length) && (
-                    <>
-                      <h4 className="tcm-sec-title">中医经络术语名解 ({bundle.glossary.length})</h4>
-                      {bundle.glossary.map((g, i) => (
-                        <div key={i} className="tcm-item-card static">
-                          <strong>{g.term || g.name || `术语 ${i + 1}`}</strong>
-                          {(g.def || g.desc || g.definition) && <p>{g.def || g.desc || g.definition}</p>}
-                        </div>
-                      ))}
-                    </>
-                  )}
                 </div>
               )}
 
-              {tab === 'rx' && (
+              {/* TAB 4: Offline Books & 30 Public-Domain Plates Library */}
+              {tab === 'books' && (
+                <BooksLibraryPanel
+                  classics={bundle?.classics || []}
+                  onFocusPointName={focusPointByName}
+                  onSelectMeridian={(m) => {
+                    selectMeridian(m);
+                    setOpen(false);
+                  }}
+                />
+              )}
+
+              {/* TAB 5: 12 Interactive Clinical OSCE Cases + 24 Prescriptions + 13 Nursing Protocols */}
+              {tab === 'cases' && (
                 <div className="tcm-stack">
-                  <h4 className="tcm-sec-title">辨证配穴处方 ({bundle?.tcm_prescriptions.length ?? 0})</h4>
+                  <h4 className="tcm-sec-title">临床辨证实战病案与随堂考核 ({bundle?.built_in_cases?.length ?? 0})</h4>
+                  {(bundle?.built_in_cases ?? []).map((cs, idx) => {
+                    const chosen = caseQuizChoice[idx];
+                    return (
+                      <div key={idx} className="tcm-item-card static">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                          <strong style={{ fontSize: 14 }}>{cs.title}</strong>
+                          <button
+                            type="button"
+                            className="tcm-action-btn"
+                            onClick={() => {
+                              onHighlightPointNames?.(cs.acupoints);
+                              const firstPt = findPointByName(cs.acupoints[0]);
+                              if (firstPt) onFocusPoint3D?.(firstPt);
+                              setOpen(false);
+                            }}
+                          >
+                            3D 展示处方穴组
+                          </button>
+                        </div>
+                        {cs.syndrome && <p style={{ color: 'var(--accent-hex)' }}><b>辨证分型：</b>{cs.syndrome}</p>}
+                        {cs.presentation && <p><b>临床表现：</b>{cs.presentation}</p>}
+                        <p><b>核心配穴：</b>{cs.acupoints.join('、')}</p>
+                        <p><b>中医护理与安全：</b>{cs.nursing}</p>
+                        {cs.quiz && (
+                          <div style={{ marginTop: 8, padding: 10, borderRadius: 10, background: 'rgba(148,163,184,0.08)', border: '1px solid rgba(148,163,184,0.16)' }}>
+                            <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>📝 OSCE 随堂考：{cs.quiz.question}</div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                              {cs.quiz.options.map((opt, oi) => {
+                                const isPicked = chosen === oi;
+                                const isRight = chosen !== undefined && oi === cs.quiz!.answer;
+                                const isWrong = isPicked && oi !== cs.quiz!.answer;
+                                return (
+                                  <button
+                                    key={oi}
+                                    type="button"
+                                    onClick={() => setCaseQuizChoice((prev) => ({ ...prev, [idx]: oi }))}
+                                    style={{
+                                      textAlign: 'left',
+                                      padding: '6px 8px',
+                                      borderRadius: 8,
+                                      fontSize: 11.5,
+                                      cursor: 'pointer',
+                                      border: isRight
+                                        ? '1px solid #10b981'
+                                        : isWrong
+                                          ? '1px solid #ef4444'
+                                          : '1px solid rgba(148,163,184,0.22)',
+                                      background: isRight
+                                        ? 'rgba(16,185,129,0.2)'
+                                        : isWrong
+                                          ? 'rgba(239,68,68,0.2)'
+                                          : 'rgba(15,23,42,0.45)',
+                                      color: 'inherit',
+                                    }}
+                                  >
+                                    {opt}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {chosen !== undefined && (
+                              <p style={{ marginTop: 6, fontSize: 11.5, color: chosen === cs.quiz.answer ? '#34d399' : '#fbbf24' }}>
+                                {chosen === cs.quiz.answer ? '✓ 回答正确！' : '✕ 建议复盘：'}{cs.quiz.explain}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  <h4 className="tcm-sec-title">常见病证辨证配穴处方 ({bundle?.tcm_prescriptions.length ?? 0})</h4>
                   {(bundle?.tcm_prescriptions ?? []).map((rx, i) => (
                     <div key={i} className="tcm-item-card static">
                       <strong>{rx.disease || `处方 ${i + 1}`}</strong>
@@ -431,6 +858,7 @@ cursor: 'pointer',
                       {rx.care && <p><b>护理：</b>{rx.care}</p>}
                     </div>
                   ))}
+
                   <h4 className="tcm-sec-title">中医护理操作规范 ({(bundle?.nursing_protocols.length ?? 0) + (bundle?.nursing_details.length ?? 0)})</h4>
                   {[...(bundle?.nursing_protocols ?? []), ...(bundle?.nursing_details ?? [])].map((n, i) => (
                     <div key={i} className="tcm-item-card static">
@@ -444,8 +872,85 @@ cursor: 'pointer',
                 </div>
               )}
 
+              {/* TAB 6: Upgraded 3D Micro-Anatomy & 24-Point Ear Atlas */}
               {tab === 'micro' && <MicroEarViewer />}
-              {tab === 'notes' && <CtAndNotesPanel />}
+
+              {/* TAB 7: Multi-Planar CT Atlas + Offline Scene Bookmarks + Notes */}
+              {tab === 'notes' && (
+                <div className="tcm-stack">
+                  <div className="tcm-item-card static">
+                    <strong style={{ color: 'var(--accent-hex)' }}>离线 3D 场景快照书签 ({bookmarks.length})</strong>
+                    <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                      <input
+                        value={bmTitle}
+                        onChange={(e) => setBmTitle(e.target.value)}
+                        placeholder="输入书签名称（如：膝关节韧带剖切复习）..."
+                        style={{
+                          flex: 1,
+                          padding: '6px 10px',
+                          borderRadius: 8,
+                          border: '1px solid rgba(148,163,184,0.28)',
+                          background: 'rgba(15,23,42,0.5)',
+                          color: 'inherit',
+                          fontSize: 12,
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="tcm-action-btn"
+                        onClick={() => {
+                          const title = bmTitle.trim() || `解剖书签 ${new Date().toLocaleTimeString()}`;
+                          onSaveCurrentBookmark?.(title, '');
+                          setBmTitle('');
+                          setTimeout(() => setBookmarks(loadBookmarks()), 80);
+                        }}
+                      >
+                        存当前视图
+                      </button>
+                    </div>
+                    {bookmarks.length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+                        {bookmarks.map((bm) => (
+                          <div
+                            key={bm.id}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: 8,
+                              padding: '6px 10px',
+                              borderRadius: 8,
+                              background: 'rgba(148,163,184,0.08)',
+                            }}
+                          >
+                            <button
+                              type="button"
+                              style={{ background: 'none', border: 'none', color: 'inherit', textAlign: 'left', cursor: 'pointer', flex: 1, fontSize: 12 }}
+                              onClick={() => {
+                                onApplyBookmark?.(bm);
+                                setOpen(false);
+                              }}
+                            >
+                              <strong>{bm.title}</strong>
+                              <span style={{ display: 'block', fontSize: 10.5, opacity: 0.7 }}>
+                                {bm.sex === 'female' ? '女性' : '男性'} · {bm.visible.length}系统 · 隐藏{bm.hiddenIds.length} · 淡化{bm.fadedIds.length}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              className="tcm-theme-pill"
+                              onClick={() => setBookmarks(deleteBookmark(bm.id))}
+                            >
+                              删除
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <CtAndNotesPanel />
+                </div>
+              )}
             </div>
           </aside>
         </div>
