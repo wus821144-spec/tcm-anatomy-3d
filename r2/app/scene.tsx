@@ -20,6 +20,9 @@ export interface ExtendedSceneState extends SceneState {
   hiddenIds?: string[];
   fadedIds?: string[];
   linkedIds?: string[];
+  isolatedExtraId?: string;
+  hiddenExtraIds?: string[];
+  fadedExtraIds?: string[];
   peelLevel?: number; // 0 (none) -> 6 (skeleton only)
   clipping?: ClippingConfig;
   showPoints3D?: boolean;
@@ -93,6 +96,7 @@ export default function AnatomyScene({ atlas, state, onSelect, onProgress, onErr
     let lastView = '';
     let lastReset = -1;
     let lastIsolate = '';
+    let lastIsolateExtra = '';
     let layoutKey = '';
     let lastTheme = '';
     let amount = 0;
@@ -122,7 +126,7 @@ export default function AnatomyScene({ atlas, state, onSelect, onProgress, onErr
     renderer.domElement.setAttribute('aria-label', '交互式3D人体解剖视图：单指旋转、双指缩放、点击查看详情');
 
     const scene = new T.Scene();
-    const camera = new T.PerspectiveCamera(34, 1, 0.005, 100);
+    const camera = new T.PerspectiveCamera(34, 1, 0.002, 100);
     const controls = new OrbitControls(camera, renderer.domElement);
     camera.position.set(1.35, 1.02, 3.45);
     controls.target.set(0, 0.85, 0);
@@ -649,6 +653,7 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
         lastState?.visible !== s.visible ||
         lastState?.selected !== s.selected ||
         lastState?.isolate !== s.isolate ||
+        lastState?.isolatedExtraId !== s.isolatedExtraId ||
         lastState?.hiddenIds !== s.hiddenIds ||
         lastState?.fadedIds !== s.fadedIds ||
         lastState?.linkedIds !== s.linkedIds ||
@@ -667,8 +672,10 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
         const fadedSet = new Set(s.fadedIds || []);
         const linkedSet = new Set(s.linkedIds || []);
         const peel = Number(s.peelLevel || 0);
+        const hasExtraIso = !!s.isolatedExtraId;
 
         const isPartVisible = (p: any) => {
+          if (hasExtraIso) return false;
           if (s.isolate) return selection.has(p.id);
           if (hiddenSet.has(p.id) && !selection.has(p.id)) return false;
           if (peel > 0 && !selection.has(p.id) && !linkedSet.has(p.id)) {
@@ -689,7 +696,7 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
             offsets[i] = cell ? new T.Vector3(cell.x, cell.y + 0.85, 0) : centers[i].clone();
           });
           layoutKey = nextLayoutKey;
-          if (amount > 0.05 && !s.isolate) fit(s.view, Math.max(0, (amount - 0.3) / 0.7));
+          if (amount > 0.05 && !s.isolate && !hasExtraIso) fit(s.view, Math.max(0, (amount - 0.3) / 0.7));
         }
 
         atlas.parts.forEach((p, i) => {
@@ -741,11 +748,24 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
       }
 
       if (s.view !== lastView || s.reset !== lastReset) {
+        controls.minDistance = 0.07;
         fit(s.view, amount);
         lastView = s.view;
         lastReset = s.reset;
       }
-      if (moving && !s.isolate) fit(amount > 0.5 ? 'front' : s.view, Math.max(0, (amount - 0.3) / 0.7));
+      if (moving && !s.isolate && !s.isolatedExtraId) {
+        fit(amount > 0.5 ? 'front' : s.view, Math.max(0, (amount - 0.3) / 0.7));
+      }
+
+      const curExtraIso = String(s.isolatedExtraId || '');
+      if (curExtraIso !== lastIsolateExtra) {
+        if (!curExtraIso && lastIsolateExtra && !s.isolate) {
+          controls.minDistance = 0.07;
+          fit(s.view, amount);
+        }
+        lastIsolateExtra = curExtraIso;
+        dirty = true;
+      }
 
       const isolateKey = s.isolate ? `${s.selected.join(',')}:${s.reset}:${s.inspectorOpen}:${camera.aspect}` : '';
       if (isolateKey !== lastIsolate || (s.isolate && moving)) {
@@ -759,24 +779,27 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
           if (!box.isEmpty()) {
             const center = box.getCenter(new T.Vector3());
             const size = box.getSize(new T.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z, 0.01);
             const w = el.clientWidth;
             const h = el.clientHeight;
             const mobile = w < 768;
             const availableWidth = Math.max(180, w - (mobile ? 40 : 380));
             const availableHeight = Math.max(160, h - (mobile ? 300 : 210));
             const distance = Math.max(
-              0.08,
+              0.025,
               (Math.max((size.y * h) / availableHeight, ((size.x * w) / availableWidth) / camera.aspect, size.z) /
                 (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)))) *
                 1.38
             );
-            controls.maxDistance = Math.max(36, distance * 2.2);
+            controls.minDistance = Math.max(0.012, Math.min(0.07, maxDim * 0.45));
+            controls.maxDistance = Math.max(36, distance * 2.4);
             controls.target.copy(center);
             camera.position.copy(center).add(new T.Vector3(0.2, 0.1, 1).normalize().multiplyScalar(distance));
             controls.update();
             dirty = true;
           }
         } else if (lastIsolate) {
+          controls.minDistance = 0.07;
           camera.clearViewOffset();
           fit(s.view, amount);
         }
@@ -801,12 +824,13 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
         dirty = true;
       }
 
+      const anyIso = !!s.isolate || !!s.isolatedExtraId;
       controls.enableRotate = amount < 0.8;
       controls.mouseButtons.LEFT = amount < 0.8 ? T.MOUSE.ROTATE : T.MOUSE.PAN;
       controls.touches.ONE = amount < 0.8 ? T.TOUCH.ROTATE : T.TOUCH.PAN;
-      ground.visible = platform.visible = ring.visible = innerRing.visible = amount < 0.5 && !s.isolate;
+      ground.visible = platform.visible = ring.visible = innerRing.visible = amount < 0.5 && !anyIso;
       markers.visible = amount > 0.75;
-      controls.autoRotate = s.rotate && !s.isolate && amount < 0.4;
+      controls.autoRotate = s.rotate && !anyIso && amount < 0.4;
       controls.autoRotateSpeed = 0.65;
       controls.update();
       if (controls.autoRotate) dirty = true;

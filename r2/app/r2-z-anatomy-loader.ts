@@ -1,8 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
+export type ZSystemKey = 'ligaments' | 'lymphatic' | 'nerves' | 'special';
+export type ZSpecialSub = 'sensory' | 'endocrine' | 'facial_muscle' | 'fascia' | '';
+
 export interface ZMetaEntry {
-  system: 'ligaments' | 'lymphatic';
+  system: ZSystemKey;
+  sub?: ZSpecialSub;
   en: string;
   la: string;
   ta2: string;
@@ -16,7 +20,13 @@ export interface ZMetaFile {
     center: [number, number, number];
     size: [number, number, number];
   };
-  counts: { ligaments: number; lymphatic: number; osteologyRef: number };
+  counts: {
+    ligaments: number;
+    lymphatic: number;
+    nerves?: number;
+    special?: number;
+    osteologyRef: number;
+  };
   items: Record<string, ZMetaEntry>;
 }
 
@@ -26,19 +36,26 @@ export interface RegionalBoneBoxes {
   torso?: THREE.Box3;
 }
 
+export interface ZCatalogItem {
+  id: string;
+  name: string;
+  enName: string;
+  laName: string;
+  system: ZSystemKey;
+  sub?: ZSpecialSub;
+  systemLabel: string;
+  center: THREE.Vector3;
+  mesh: THREE.Mesh;
+}
+
 export interface ZAnatomyLoadResult {
   ligamentGroup: THREE.Group;
   lymphGroup: THREE.Group;
+  nerveGroup: THREE.Group;
+  specialGroup: THREE.Group;
   hitTargets: THREE.Object3D[];
-  catalog: Array<{
-    id: string;
-    name: string;
-    enName: string;
-    laName: string;
-    system: 'ligaments' | 'lymphatic';
-    center: THREE.Vector3;
-    mesh: THREE.Mesh;
-  }>;
+  nerveHitTargets: THREE.Mesh[];
+  catalog: ZCatalogItem[];
 }
 
 let cachedZhDict: Record<string, string> | null = null;
@@ -47,7 +64,7 @@ function normalizeZName(raw: string): string {
   let s = raw.replace(/\.\d{3}$/, '').trim();
   const isRight = /\.r\b|\b_r$/i.test(s);
   const isLeft = /\.l\b|\b_l$/i.test(s);
-  s = s.replace(/\.(r|l|el|ol|e|o)\b/gi, '').replace(/[_-]+/g, ' ').trim();
+  s = s.replace(/\.(r|l|el|ol|er|or|e|o)\b/gi, '').replace(/[_-]+/g, ' ').trim();
   if (isRight && !/^right\b/i.test(s)) s = `Right ${s}`;
   if (isLeft && !/^left\b/i.test(s)) s = `Left ${s}`;
   return s;
@@ -86,6 +103,112 @@ function createLymphMaterial(isNode: boolean, clippingPlanes: THREE.Plane[]): TH
   });
 }
 
+function createNerveMaterial(isGanglion: boolean, clippingPlanes: THREE.Plane[]): THREE.MeshPhysicalMaterial {
+  return new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(isGanglion ? '#fbbf24' : '#fde047'),
+    emissive: new THREE.Color('#b45309'),
+    emissiveIntensity: isGanglion ? 0.36 : 0.22,
+    roughness: 0.36,
+    metalness: 0.04,
+    clearcoat: 0.42,
+    clearcoatRoughness: 0.32,
+    depthTest: true,
+    depthWrite: true,
+    side: THREE.DoubleSide,
+    clippingPlanes,
+    clipShadows: true,
+  });
+}
+
+function createSpecialMaterial(sub: ZSpecialSub, clippingPlanes: THREE.Plane[]): THREE.MeshPhysicalMaterial {
+  if (sub === 'endocrine') {
+    return new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color('#f472b6'),
+      emissive: new THREE.Color('#9d174d'),
+      emissiveIntensity: 0.16,
+      roughness: 0.38,
+      metalness: 0.04,
+      clearcoat: 0.48,
+      side: THREE.DoubleSide,
+      clippingPlanes,
+      clipShadows: true,
+    });
+  }
+  if (sub === 'sensory') {
+    return new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color('#fef3c7'),
+      emissive: new THREE.Color('#78350f'),
+      emissiveIntensity: 0.12,
+      roughness: 0.34,
+      metalness: 0.06,
+      clearcoat: 0.45,
+      side: THREE.DoubleSide,
+      clippingPlanes,
+      clipShadows: true,
+    });
+  }
+  if (sub === 'fascia') {
+    return new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color('#cbd5e1'),
+      emissive: new THREE.Color('#000000'),
+      emissiveIntensity: 0,
+      roughness: 0.52,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      clippingPlanes,
+      clipShadows: true,
+    });
+  }
+  // facial_muscle
+  return new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#c85a5a'),
+    emissive: new THREE.Color('#3b0a0a'),
+    emissiveIntensity: 0.06,
+    roughness: 0.56,
+    metalness: 0.02,
+    clearcoat: 0.14,
+    side: THREE.DoubleSide,
+    clippingPlanes,
+    clipShadows: true,
+  });
+}
+
+function labelForZSystem(sysKey: ZSystemKey, sub?: ZSpecialSub): string {
+  if (sysKey === 'ligaments') return '关节韧带与滑囊';
+  if (sysKey === 'lymphatic') return '淋巴系统';
+  if (sysKey === 'nerves') return '周围神经与脑神经';
+  if (sub === 'sensory') return '内耳听小骨与迷路';
+  if (sub === 'endocrine') return '内分泌腺（真实网格）';
+  if (sub === 'fascia') return '深筋膜与筋膜鞘';
+  return '面部表情肌';
+}
+
+function descForZSystem(sysKey: ZSystemKey, sub: ZSpecialSub | undefined, termLabel: string, ta2: string): string {
+  const std = `标准术语：${termLabel}${ta2 ? ` (${ta2})` : ''}。`;
+  if (sysKey === 'ligaments') {
+    return `${std}源自 Z-Anatomy 真实关节韧带/关节囊/滑囊网格，支持单结构 360° 孤立观察与三轴实时剖切。`;
+  }
+  if (sysKey === 'lymphatic') {
+    return `${std}源自 Z-Anatomy 真实淋巴结与淋巴干网格，支持肌肉 X-Ray 自动透视、孤立观察与三轴剖切。`;
+  }
+  if (sysKey === 'nerves') {
+    return `${std}源自 Z-Anatomy 周围神经/脑神经真实 3D 神经干网格，已接入 3D 进针安全雷达——针刺触及时实时预警！`;
+  }
+  if (sub === 'sensory') {
+    return `${std}补齐 BodyParts3D 缺失的内耳听小骨（锤/砧/镫骨）与骨迷路结构，点击「孤立」可超微距 360° 观察。`;
+  }
+  if (sub === 'endocrine') {
+    return `${std}源自 Z-Anatomy 真实甲状腺与甲状旁腺三维网格，与颈前气管、颈动脉鞘及扶突/人迎穴空间对齐。`;
+  }
+  if (sub === 'fascia') {
+    return `${std}源自 Z-Anatomy 深筋膜隔室结构，可与中医十二经筋肌链对照观察。`;
+  }
+  return `${std}补齐 BodyParts3D 缺失的面部表情肌群，可与面神经（CN VII）分支及面部穴位对照学习。`;
+}
+
 export async function loadZAnatomyMeshes(
   targetOsteoCoreBox: THREE.Box3,
   zhDict: Record<string, string>,
@@ -115,19 +238,21 @@ export async function loadZAnatomyMeshes(
     }
 
     const loader = new GLTFLoader();
-    const [ligGltf, lymphGltf] = await Promise.all([
+    const [ligGltf, lymphGltf, nerveGltf, specialGltf] = await Promise.all([
       loader.loadAsync('/models/z_ligaments.glb').catch(() => null),
       loader.loadAsync('/models/z_lymphatic.glb').catch(() => null),
+      loader.loadAsync('/models/z_nerves.glb').catch(() => null),
+      loader.loadAsync('/models/z_special.glb').catch(() => null),
     ]);
 
-    if (!ligGltf && !lymphGltf) return null;
+    if (!ligGltf && !lymphGltf && !nerveGltf && !specialGltf) return null;
 
     const zCenter = new THREE.Vector3(...meta.osteoBounds.center);
     const zSize = new THREE.Vector3(...meta.osteoBounds.size);
     const tCenter = targetOsteoCoreBox.getCenter(new THREE.Vector3());
     const tSize = targetOsteoCoreBox.getSize(new THREE.Vector3());
 
-    // Use true core skeletal height (Y) and clamped X/Z so female A-pose arms never stretch ligaments/lymphatics
+    // Use true core skeletal height (Y) and clamped X/Z so female A-pose arms never stretch torso structures
     const scaleY = tSize.y / Math.max(1e-4, zSize.y);
     const rawScaleX = tSize.x / Math.max(1e-4, zSize.x);
     const rawScaleZ = tSize.z / Math.max(1e-4, zSize.z);
@@ -159,16 +284,16 @@ export async function loadZAnatomyMeshes(
     ligamentGroup.name = 'z_ligaments_group';
     const lymphGroup = new THREE.Group();
     lymphGroup.name = 'z_lymph_group';
+    const nerveGroup = new THREE.Group();
+    nerveGroup.name = 'z_nerves_group';
+    const specialGroup = new THREE.Group();
+    specialGroup.name = 'z_special_group';
 
     const hitTargets: THREE.Object3D[] = [];
-    const catalog: ZAnatomyLoadResult['catalog'] = [];
-    const ligMat = createLigamentMaterial(clippingPlanes);
+    const nerveHitTargets: THREE.Mesh[] = [];
+    const catalog: ZCatalogItem[] = [];
 
-    const processGltf = (
-      gltf: any,
-      targetGroup: THREE.Group,
-      sysKey: 'ligaments' | 'lymphatic'
-    ) => {
+    const processGltf = (gltf: any, targetGroup: THREE.Group, sysKey: ZSystemKey) => {
       if (!gltf?.scene) return;
       alignGroup(gltf.scene);
 
@@ -198,44 +323,65 @@ export async function loadZAnatomyMeshes(
         const fuzzy = !direct
           ? metaBySanitized.get(child.name.replace(/[^a-zA-Z0-9]/g, '').toLowerCase())
           : undefined;
-        const rawEntry = direct || fuzzy?.entry || {
+        const rawEntry: ZMetaEntry = direct || fuzzy?.entry || {
           system: sysKey,
+          sub: '',
           en: child.name,
           la: '',
           ta2: '',
         };
+        const sub: ZSpecialSub = rawEntry.sub || '';
         const cleanEn = normalizeZName(fuzzy?.rawKey || rawEntry.en || child.name);
-        const isNode = sysKey === 'lymphatic' && /nod|tonsil|thymus|spleen/i.test(cleanEn);
-        child.material =
-          sysKey === 'ligaments' ? ligMat.clone() : createLymphMaterial(isNode, clippingPlanes);
-        child.renderOrder = sysKey === 'lymphatic' ? 4 : 2;
+
+        if (sysKey === 'ligaments') {
+          child.material = createLigamentMaterial(clippingPlanes);
+          child.renderOrder = 2;
+        } else if (sysKey === 'lymphatic') {
+          const isNode = /nod|tonsil|thymus|spleen/i.test(cleanEn);
+          child.material = createLymphMaterial(isNode, clippingPlanes);
+          child.renderOrder = 4;
+        } else if (sysKey === 'nerves') {
+          const isGanglion = /gangli|plexus/i.test(cleanEn);
+          child.material = createNerveMaterial(isGanglion, clippingPlanes);
+          child.renderOrder = 5;
+          nerveHitTargets.push(child);
+        } else {
+          child.material = createSpecialMaterial(sub, clippingPlanes);
+          child.renderOrder = sub === 'fascia' ? 1 : 3;
+        }
 
         const zhDisplay = formatBilingual(cleanEn, activeDict);
         const box = new THREE.Box3().setFromObject(child);
         const center = box.getCenter(new THREE.Vector3());
+        const systemLabel = labelForZSystem(sysKey, sub);
+        const id = `z_${sysKey}_${child.name}`;
 
         child.userData = {
           ...child.userData,
+          id,
           r2Extra: true,
           system: sysKey,
+          sub,
+          systemLabel,
           name: zhDisplay,
           enName: cleanEn,
           laName: rawEntry.la,
           ta2: rawEntry.ta2,
-          desc:
-            sysKey === 'ligaments'
-              ? `标准术语：${rawEntry.la || cleanEn}${rawEntry.ta2 ? ` (${rawEntry.ta2})` : ''}。源自 Z-Anatomy 真实关节韧带网格，已与当前骨骼坐标系高精度对齐。`
-              : `标准术语：${rawEntry.la || cleanEn}${rawEntry.ta2 ? ` (${rawEntry.ta2})` : ''}。源自 Z-Anatomy 真实淋巴系统网格，支持肌肉 X-Ray 自动透视与实时三轴剖切。`,
+          baseOpacity: (child.material as THREE.MeshPhysicalMaterial).opacity ?? 1.0,
+          baseTransparent: (child.material as THREE.MeshPhysicalMaterial).transparent ?? false,
+          desc: descForZSystem(sysKey, sub, rawEntry.la || cleanEn, rawEntry.ta2),
         };
 
         registerMesh(child, sysKey, tCenter, child.userData);
         hitTargets.push(child);
         catalog.push({
-          id: `z_${sysKey}_${child.name}`,
+          id,
           name: zhDisplay,
           enName: cleanEn,
           laName: rawEntry.la,
           system: sysKey,
+          sub,
+          systemLabel,
           center,
           mesh: child,
         });
@@ -244,8 +390,10 @@ export async function loadZAnatomyMeshes(
 
     processGltf(ligGltf, ligamentGroup, 'ligaments');
     processGltf(lymphGltf, lymphGroup, 'lymphatic');
+    processGltf(nerveGltf, nerveGroup, 'nerves');
+    processGltf(specialGltf, specialGroup, 'special');
 
-    return { ligamentGroup, lymphGroup, hitTargets, catalog };
+    return { ligamentGroup, lymphGroup, nerveGroup, specialGroup, hitTargets, nerveHitTargets, catalog };
   } catch (err) {
     console.warn('[ZAnatomyLoader] Fallback to procedural builders:', err);
     return null;

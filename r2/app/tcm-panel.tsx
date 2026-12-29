@@ -27,6 +27,7 @@ import {
 } from './plugin-registry';
 import { CtAndNotesPanel, MicroEarViewer } from './micro-ear-plugin';
 import { BooksLibraryPanel, type ClassicBook } from './books-library';
+import { AxialSliceSyncCard } from './slice-sync-viewer';
 import {
   computeLingguiBafa,
   deleteBookmark,
@@ -37,16 +38,17 @@ import {
   type StudyBookmark,
 } from './tcm-engine';
 
-r2Plugins.register({ id: 'tcm-ziwu-linggui', name: '子午流注与灵龟八法实时开穴', version: '2.0.0', category: 'tcm' });
-r2Plugins.register({ id: 'tcm-409-acupoints', name: '国标361经穴+48经外奇穴体系', version: '2.0.0', category: 'tcm' });
-r2Plugins.register({ id: 'tcm-needle-radar', name: '3D进针解剖层次与高危警戒雷达', version: '2.0.0', category: 'tcm' });
-r2Plugins.register({ id: 'tcm-bcun-ruler', name: '3D骨度分寸同身寸标尺', version: '2.0.0', category: 'tcm' });
-r2Plugins.register({ id: 'tcm-sinews-zangfu', name: '十二经筋筋膜链与藏象节段联动', version: '2.0.0', category: 'tcm' });
-r2Plugins.register({ id: 'offline-books-plates', name: '格氏解剖与古今图书集成离线书库', version: '2.0.0', category: 'anatomy' });
-r2Plugins.register({ id: 'realtime-clipping', name: 'WebGL真·三轴实时剖切与截面封口', version: '2.0.0', category: 'anatomy' });
-r2Plugins.register({ id: 'micro-ear-3d', name: '3D动态显微解剖与24穴耳穴图谱', version: '2.0.0', category: 'anatomy' });
-r2Plugins.register({ id: 'ct-notes-bookmarks', name: '多平面CT断层与离线场景书签', version: '2.0.0', category: 'tool' });
-r2Plugins.register({ id: 'dual-theme-carbon', name: '碳墨黑/医疗白双模旗舰视觉', version: '2.0.0', category: 'theme' });
+r2Plugins.register({ id: 'tcm-ziwu-linggui', name: '子午流注与灵龟八法实时开穴', version: '2.5.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-409-acupoints', name: '国标361经穴+48经外奇穴体系', version: '2.5.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-needle-radar', name: '3D进针解剖层次与周围神经高危雷达', version: '2.5.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-bcun-ruler', name: '3D骨度分寸同身寸标尺', version: '2.5.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-sinews-zangfu', name: '十二经筋筋膜链与临床肌学起止点库', version: '2.5.0', category: 'tcm' });
+r2Plugins.register({ id: 'z-anatomy-pns-ear', name: 'Z-Anatomy 235周围/脑神经与内耳/甲状腺', version: '2.5.0', category: 'anatomy' });
+r2Plugins.register({ id: 'offline-books-plates', name: '格氏解剖与古今图书集成离线书库', version: '2.5.0', category: 'anatomy' });
+r2Plugins.register({ id: 'realtime-clipping', name: 'WebGL真·三轴剖切与11层真实CT断层联动', version: '2.5.0', category: 'anatomy' });
+r2Plugins.register({ id: 'micro-ear-3d', name: '3D动态显微解剖与25穴耳穴图谱', version: '2.5.0', category: 'anatomy' });
+r2Plugins.register({ id: 'ct-notes-bookmarks', name: '真实CT断层图谱与离线场景书签', version: '2.5.0', category: 'tool' });
+r2Plugins.register({ id: 'dual-theme-carbon', name: '碳墨黑/医疗白双模旗舰视觉', version: '2.5.0', category: 'theme' });
 
 export interface Point3D {
   name: string;
@@ -157,6 +159,9 @@ interface TcmOverlayProps {
   onToggleBCun?: (next: boolean) => void;
   surfaceTheme?: SurfaceTheme;
   onChangeSurfaceTheme?: (t: SurfaceTheme) => void;
+  axialValue?: number;
+  axialEnabled?: boolean;
+  onJumpAxial?: (normY: number) => void;
   onSaveCurrentBookmark?: (title: string, note: string) => void;
   onApplyBookmark?: (bm: StudyBookmark) => void;
 }
@@ -181,6 +186,9 @@ export function TcmOverlay({
   onToggleBCun,
   surfaceTheme,
   onChangeSurfaceTheme,
+  axialValue = 0.55,
+  axialEnabled = false,
+  onJumpAxial,
   onSaveCurrentBookmark,
   onApplyBookmark,
 }: TcmOverlayProps) {
@@ -948,6 +956,13 @@ export function TcmOverlay({
                       </div>
                     )}
                   </div>
+                  <AxialSliceSyncCard
+                    axialValue={axialValue}
+                    axialEnabled={axialEnabled}
+                    onJumpAxial={(normY) => {
+                      onJumpAxial?.(normY);
+                    }}
+                  />
                   <CtAndNotesPanel />
                 </div>
               )}

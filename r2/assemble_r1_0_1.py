@@ -18,7 +18,8 @@ ZH_DIR = sys.argv[2] if len(sys.argv) > 2 else "/tmp/zh-bp3d"
 for gz in glob.glob(f"{ATLAS_DIR}/public/models/*.gz"):
     os.remove(gz)
 
-# 2. Cleanly tag BodyParts3D / HRA FMA systems (lymphatic, endocrine, ligaments, fascia)
+# 2. Cleanly tag & fix BodyParts3D / HRA FMA systems (brain ventricles, lymphatic, endocrine, ligaments, fascia)
+BRAIN_VENTRICLE_RE = re.compile(r"third ventricle|fourth ventricle|lateral ventricle|interventricular foramen", re.I)
 LYMPH_RE = re.compile(r"lymph|thoracic duct|thymus|tonsil|spleen", re.I)
 ENDO_RE = re.compile(r"thyroid|parathyroid|adrenal|suprarenal|pituitary|hypophysis|pineal", re.I)
 CONN_RE = re.compile(r"ligament|retinaculum|capsule|interosseous membrane|aponeurosis|symphysis|meniscus|fascia", re.I)
@@ -34,6 +35,10 @@ for jp in glob.glob(f"{ATLAS_DIR}/public/models/*.json"):
         if not isinstance(part, dict):
             continue
         nm = str(part.get("name", ""))
+        if part.get("system") == "cardiac" and BRAIN_VENTRICLE_RE.search(nm):
+            part["system"] = "nervous"
+        elif part.get("system") == "digestive" and re.search(r"\bpalatine tonsil\b", nm, re.I):
+            part["system"] = "lymphatic"
         if TRUE_LIG_RE.search(nm):
             part["isLigament"] = True
         if not part.get("system"):
@@ -106,7 +111,7 @@ if os.path.isdir(ZH_DIR):
 with open(f"{ATLAS_DIR}/public/data/zh_dict.json", "w", encoding="utf-8") as f:
     json.dump(zh_map, f, ensure_ascii=False, separators=(",", ":"))
 
-# 5. Copy 100% offline public-domain book illustrations (Gray's Anatomy 1918 + Imperial Encyclopaedia 1726)
+# 5. Copy 100% offline public-domain book illustrations & axial CT/Gray cross-section slices
 books_src = "r2/assets/books"
 books_dst = f"{ATLAS_DIR}/public/books"
 if os.path.isdir(books_src):
@@ -115,6 +120,15 @@ if os.path.isdir(books_src):
     shutil.copytree(books_src, books_dst)
     plate_count = len(glob.glob(f"{books_dst}/*.png"))
     print(f"[ok] Copied {plate_count} offline book plates -> {books_dst}")
+
+slices_src = "r2/assets/slices"
+slices_dst = f"{ATLAS_DIR}/public/slices"
+if os.path.isdir(slices_src):
+    if os.path.exists(slices_dst):
+        shutil.rmtree(slices_dst)
+    shutil.copytree(slices_src, slices_dst)
+    slice_count = len(glob.glob(f"{slices_dst}/slice_*"))
+    print(f"[ok] Copied {slice_count} offline axial CT/anatomy slices -> {slices_dst}")
 
 # 6. Copy complete modular R2 Pro 2.0 TypeScript/React/CSS overlay directly (no brittle regex patching!)
 copied = []
@@ -180,11 +194,11 @@ if os.path.exists(an_p):
         at = re.sub(rf"(name|label)\s*:\s*(['\"]){re.escape(en)}\2", rf"\1:'{zh}'", at)
     open(an_p, "w", encoding="utf-8").write(at)
 
-# Update web/index.html title to Chinese Pro 2.0
+# Update web/index.html title to Chinese Pro 2.5
 idx_html = f"{ATLAS_DIR}/web/index.html"
 if os.path.exists(idx_html):
     hs = open(idx_html, "r", encoding="utf-8").read()
-    hs = re.sub(r"<title>.*?</title>", "<title>岐黄3D解剖 Pro 2.0 · 中西医离线典藏版</title>", hs, flags=re.S)
+    hs = re.sub(r"<title>.*?</title>", "<title>岐黄3D解剖 Pro 2.5 · 全离线中西医解剖典藏版</title>", hs, flags=re.S)
     open(idx_html, "w", encoding="utf-8").write(hs)
 
-print(f"[ok] Assembled 岐黄3D解剖 Pro 2.0 cleanly ({len(copied)} modules, zh_dict={len(zh_map)} entries)")
+print(f"[ok] Assembled 岐黄3D解剖 Pro 2.5 cleanly ({len(copied)} modules, zh_dict={len(zh_map)} entries)")

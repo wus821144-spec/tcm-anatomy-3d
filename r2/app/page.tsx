@@ -33,14 +33,6 @@ import { Badge } from '@/components/ui/badge';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
-import {
-  Combobox,
-  ComboboxInput,
-  ComboboxContent,
-  ComboboxList,
-  ComboboxItem,
-  ComboboxEmpty,
-} from '@/components/ui/combobox';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 import AnatomyScene, { type ClippingConfig } from './scene';
 import {
@@ -67,6 +59,8 @@ import { loadBilingualDict, formatBilingualName, matchesBilingualQuery, type Bil
 import { getChineseAnatomyExplanation } from './r2-bone-landmarks';
 import { RelatedPlatesStrip } from './books-library';
 import { DrawAnnotationOverlay } from './draw-overlay';
+import { lookupMuscleClinical } from './muscle-clinical-db';
+import { AxialSliceSyncCard } from './slice-sync-viewer';
 import {
   applySurfaceTheme,
   loadSavedSurfaceTheme,
@@ -123,10 +117,13 @@ export default function Home() {
   const [query, setQuery] = useState('');
   const [chosen, setChosen] = useState<Concept | null>(null);
 
-  // Pro 2.0 Anatomical Dissection & Rendering State
+  // Pro 2.5 Anatomical Dissection & Rendering State
   const [surfaceTheme, setSurfaceTheme] = useState<SurfaceTheme>(() => loadSavedSurfaceTheme());
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [fadedIds, setFadedIds] = useState<string[]>([]);
+  const [isolatedExtraId, setIsolatedExtraId] = useState<string>('');
+  const [hiddenExtraIds, setHiddenExtraIds] = useState<string[]>([]);
+  const [fadedExtraIds, setFadedExtraIds] = useState<string[]>([]);
   const [linkedIds, setLinkedIds] = useState<string[]>([]);
   const [linkedBanner, setLinkedBanner] = useState<string>('');
   const [multiSelect, setMultiSelect] = useState(false);
@@ -153,9 +150,13 @@ export default function Home() {
   const [needleReport, setNeedleReport] = useState<NeedleSimulationReport | null>(null);
 
   const [extraInfo, setExtraInfo] = useState<{
+    id?: string;
     name: string;
     en?: string;
     system: string;
+    sysKey?: string;
+    sub?: string;
+    canIsolate?: boolean;
     desc: string;
     clinical?: string;
     isQuizHit?: boolean;
@@ -177,6 +178,10 @@ export default function Home() {
 
   const source = edition_(sex, language);
   const tooth = chosen ? toothBySourceName(chosen.name) : undefined;
+  const muscleClinical = useMemo(
+    () => (chosen ? lookupMuscleClinical(chosen.name, formatBilingualName(chosen.name, zhDict)) : null),
+    [chosen, zhDict]
+  );
 
   useEffect(() => {
     pinsRef.current = bonePins;
@@ -202,6 +207,10 @@ export default function Home() {
     setState(initialScene(sex));
     setHiddenIds([]);
     setFadedIds([]);
+    setIsolatedExtraId('');
+    setHiddenExtraIds([]);
+    setFadedExtraIds([]);
+    setExtraInfo(null);
     setLinkedIds([]);
     setLinkedBanner('');
     setPeelLevel(0);
@@ -231,6 +240,9 @@ export default function Home() {
         e.preventDefault();
         setPanel('search');
         setDetails(false);
+      } else if (e.key === 'Escape') {
+        setIsolatedExtraId('');
+        setState((s) => (s.isolate ? { ...s, isolate: false } : s));
       }
     };
     window.addEventListener('keydown', key);
@@ -405,6 +417,9 @@ export default function Home() {
     setState((s) => ({ ...initialScene(sex), reset: s.reset + 1 }));
     setHiddenIds([]);
     setFadedIds([]);
+    setIsolatedExtraId('');
+    setHiddenExtraIds([]);
+    setFadedExtraIds([]);
     setLinkedIds([]);
     setLinkedBanner('');
     setPeelLevel(0);
@@ -514,6 +529,9 @@ export default function Home() {
             surfaceTheme,
             hiddenIds,
             fadedIds,
+            isolatedExtraId,
+            hiddenExtraIds,
+            fadedExtraIds,
             linkedIds,
             peelLevel,
             clipping,
@@ -549,8 +567,12 @@ export default function Home() {
               }
             },
             onBlankTapInIsolate: () => {
+              setIsolatedExtraId((curIso) => {
+                if (curIso) return '';
+                return curIso;
+              });
               setExtraInfo((cur) => {
-                if (cur) return null;
+                if (cur && !isolatedExtraId) return null;
                 setState((prev) => ({ ...prev, isolate: false, selected: [] }));
                 setBoneQuiz('');
                 return null;
@@ -558,7 +580,10 @@ export default function Home() {
             },
             onNeedleReport: (rep: NeedleSimulationReport | null) => setNeedleReport(rep),
           }}
-          onSelect={(id) => choosePart(id)}
+          onSelect={(id) => {
+            setIsolatedExtraId('');
+            choosePart(id);
+          }}
           onProgress={(n) => {
             setProgress(n);
             if (n === 100) setError('');
@@ -577,11 +602,11 @@ export default function Home() {
         <h1>
           {t('title')}
           <Badge variant="outline" className="edition">
-            PRO 2.0
+            PRO 2.5
           </Badge>
         </h1>
         <div className="identity-meta">
-          {atlas ? atlas.parts.length.toLocaleString('en') : '—'} {t('pieces')} <span>·</span> 全离线双性别
+          {atlas ? (atlas.parts.length + extraCatalog.length).toLocaleString('en') : '—'} {t('pieces')} <span>·</span> 全离线双性别
         </div>
         <div className="anatomy-choice">
           <Select value={sex} onValueChange={(value) => setSex(value as Sex)}>
@@ -725,7 +750,7 @@ export default function Home() {
             aria-pressed={showLigaments}
             onClick={() => setShowLigaments((v) => !v)}
           >
-            韧带513
+            韧带521
           </Button>
         </div>
 
@@ -771,106 +796,179 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Global Search Panel (Anatomy + 409 Acupoints + Z-Anatomy Ligaments/Lymph) */}
+      {/* Global Search Panel (Anatomy + 409 Acupoints + 1,019 Z-Anatomy Nerves/Ligaments/Lymph/Inner Ear) */}
       {panel === 'search' && (
         <section className="search-panel glass" aria-label={t('findAnatomy')}>
           <div className="panel-heading">
-            <span>{t('findStructure')}（解剖 / 409穴 / 韧带淋巴）</span>
+            <span>{t('findStructure')}（解剖 / 周围神经 / 409穴 / 韧带）</span>
             <Button variant="ghost" className="icon-button" onClick={() => setPanel(null)} aria-label={t('closeSearch')}>
               <X size={18} />
             </Button>
           </div>
-          <Combobox<Concept>
-            items={results}
-            value={null}
-            onValueChange={(value) => {
-              if (value) choose(value);
-            }}
-            inputValue={query}
-            onInputValueChange={setQuery}
-            itemToStringLabel={(c) => formatBilingualName(c.name, zhDict)}
-            filter={null}
-            open
-            onOpenChange={(open) => {
-              if (!open) setPanel(null);
-            }}
-          >
-            <ComboboxInput autoFocus placeholder={t('searchPlaceholder')} aria-label={t('searchNamed')} showTrigger={false} />
-            <ComboboxContent className="anatomy-search-results">
-              <ComboboxEmpty>{t('noMatches')}</ComboboxEmpty>
-              <ComboboxList>
-                {(c: Concept) => (
-                  <ComboboxItem key={c.id} value={c}>
-                    <span className="search-result-name">{formatBilingualName(c.name, zhDict)}</span>
-                    <span className="small-number">
-                      {c.elements.length} {t('piece')}
-                    </span>
-                  </ComboboxItem>
-                )}
-              </ComboboxList>
-            </ComboboxContent>
-          </Combobox>
+          <div className="pro-search-input-wrap">
+            <Search size={15} />
+            <input
+              type="text"
+              className="pro-search-input"
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setPanel(null);
+              }}
+              placeholder={t('searchPlaceholder')}
+              aria-label={t('searchNamed')}
+            />
+            {query && (
+              <button
+                type="button"
+                className="pro-search-clear"
+                onClick={() => setQuery('')}
+                aria-label="清空搜索"
+              >
+                <X size={12} />
+              </button>
+            )}
+          </div>
 
-          {matchedAcupoints.length > 0 && (
-            <div className="search-extra-block">
-              <div className="search-extra-title">经穴 / 经外奇穴直达 ({matchedAcupoints.length})</div>
-              <div className="search-extra-list">
-                {matchedAcupoints.map((pt) => (
-                  <button
-                    key={`${pt.code}-${pt.name}`}
-                    type="button"
-                    className="search-extra-item"
-                    onClick={() => {
-                      setShowPoints3D(true);
-                      setActiveMeridian(pt.meridian);
-                      setFocusPoint3D(pt);
-                      setTappedPoint3D(pt);
-                      setPanel(null);
-                    }}
-                  >
-                    <span>
-                      <strong>{pt.name}</strong> ({pt.code}) · {pt.meridian}
-                    </span>
-                    <span className="search-extra-badge">穴位</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {matchedExtra.length > 0 && (
-            <div className="search-extra-block">
-              <div className="search-extra-title">Z-Anatomy 真实韧带与淋巴直达 ({matchedExtra.length})</div>
-              <div className="search-extra-list">
-                {matchedExtra.map((it) => (
-                  <button
-                    key={it.id}
-                    type="button"
-                    className="search-extra-item"
-                    onClick={() => {
-                      setFocusExtraId(it.id);
-                      if (it.system === '关节韧带' || it.system === 'ligament') setShowLigaments(true);
-                      if (it.system === '淋巴系统' || it.system === 'lymphatic') {
+          <div className="search-results-scroll">
+            {matchedExtra.length > 0 && (
+              <div className="search-extra-block">
+                <div className="search-extra-title">Z-Anatomy 周围神经 / 韧带 / 淋巴 / 内耳直达 ({matchedExtra.length})</div>
+                <div className="search-extra-list">
+                  {matchedExtra.map((it) => {
+                    const ensureExtraLayerVisible = () => {
+                      const sysKey = it.sysKey || '';
+                      const sub = it.sub || '';
+                      setHiddenExtraIds((prev) => prev.filter((id) => id !== it.id));
+                      if (sysKey === 'ligaments' || sub === 'fascia' || it.system.includes('韧带')) setShowLigaments(true);
+                      const needSys: SystemId[] = [];
+                      if (sysKey === 'lymphatic' || it.system.includes('淋巴')) needSys.push('lymphatic');
+                      if (sysKey === 'nerves' || it.system.includes('神经')) needSys.push('nervous');
+                      if (sub === 'sensory' || it.system.includes('内耳')) needSys.push('sensory');
+                      if (sub === 'endocrine' || it.system.includes('内分泌')) needSys.push('endocrine');
+                      if (sub === 'facial_muscle' || it.system.includes('表情肌')) needSys.push('muscular');
+                      if (needSys.length) {
                         setState((s) => ({
                           ...s,
-                          visible: s.visible.includes('lymphatic') ? s.visible : [...s.visible, 'lymphatic'],
+                          isolate: false,
+                          visible: Array.from(new Set([...s.visible, ...needSys])) as SystemId[],
                         }));
                       }
-                      setPanel(null);
-                    }}
-                  >
-                    <span>{it.name}</span>
-                    <span className="search-extra-badge">{it.system}</span>
-                  </button>
-                ))}
+                    };
+                    return (
+                      <div key={it.id} className="search-extra-row">
+                        <button
+                          type="button"
+                          className="search-extra-item"
+                          onClick={() => {
+                            ensureExtraLayerVisible();
+                            setIsolatedExtraId('');
+                            setExtraInfo({
+                              id: it.id,
+                              name: it.name,
+                              en: it.en,
+                              system: it.system,
+                              sysKey: it.sysKey,
+                              sub: it.sub,
+                              desc: it.desc || '',
+                              canIsolate: true,
+                            });
+                            setFocusExtraId(it.id);
+                            setPanel(null);
+                          }}
+                        >
+                          <span>{it.name}</span>
+                          <span className="search-extra-badge">{it.system}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="search-iso-chip"
+                          title="360° 孤立精查该结构"
+                          onClick={() => {
+                            ensureExtraLayerVisible();
+                            setState((s) => ({ ...s, isolate: false, selected: [], explode: 0 }));
+                            setDetails(false);
+                            setExtraInfo({
+                              id: it.id,
+                              name: it.name,
+                              en: it.en,
+                              system: it.system,
+                              sysKey: it.sysKey,
+                              sub: it.sub,
+                              desc: it.desc || '',
+                              canIsolate: true,
+                            });
+                            setIsolatedExtraId(it.id);
+                            setPanel(null);
+                          }}
+                        >
+                          <Focus size={11} /> 孤立
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+
+            {matchedAcupoints.length > 0 && (
+              <div className="search-extra-block">
+                <div className="search-extra-title">经穴 / 经外奇穴直达 ({matchedAcupoints.length})</div>
+                <div className="search-extra-list">
+                  {matchedAcupoints.map((pt) => (
+                    <button
+                      key={`${pt.code}-${pt.name}`}
+                      type="button"
+                      className="search-extra-item"
+                      onClick={() => {
+                        setShowPoints3D(true);
+                        setActiveMeridian(pt.meridian);
+                        setFocusPoint3D(pt);
+                        setTappedPoint3D(pt);
+                        setPanel(null);
+                      }}
+                    >
+                      <span>
+                        <strong>{pt.name}</strong> ({pt.code}) · {pt.meridian}
+                      </span>
+                      <span className="search-extra-badge">穴位</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {results.length > 0 && (
+              <div className="search-extra-block">
+                <div className="search-extra-title">标准解剖图谱结构 ({results.length})</div>
+                <div className="search-extra-list">
+                  {results.map((c: Concept) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className="search-extra-item"
+                      onClick={() => choose(c)}
+                    >
+                      <span className="search-result-name">{formatBilingualName(c.name, zhDict)}</span>
+                      <span className="small-number">
+                        {c.elements.length} {t('piece')}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {results.length === 0 && matchedAcupoints.length === 0 && matchedExtra.length === 0 && (
+              <div className="pro-search-empty">{t('noMatches')}</div>
+            )}
+          </div>
           <p className="search-note">{query ? t('searchHintTyping') : t('searchHintEmpty')}</p>
         </section>
       )}
 
-      {/* Real-Time 3-Axis WebGL Clipping Control Panel */}
+      {/* Real-Time 3-Axis WebGL Clipping Control Panel + Synced Offline CT Cross-Section */}
       {panel === 'clip' && (
         <section className="clip-panel glass" aria-label="三维实时剖切控制">
           <div className="panel-heading">
@@ -922,6 +1020,14 @@ export default function Home() {
               </div>
             );
           })}
+          <AxialSliceSyncCard
+            axialValue={clipping.axial.value}
+            axialEnabled={clipping.axial.enabled}
+            compact
+            onJumpAxial={(normY) =>
+              setClipping((prev) => ({ ...prev, axial: { ...prev.axial, enabled: true, value: normY } }))
+            }
+          />
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, gap: 8 }}>
             <button type="button" className="tcm-theme-pill" onClick={() => setClipping(DEFAULT_CLIPPING)}>
               关闭全部剖切
@@ -934,7 +1040,7 @@ export default function Home() {
                 window.dispatchEvent(new CustomEvent('r2-open-tcm', { detail: { tab: 'notes' } }));
               }}
             >
-              对照 CT/MRI 断层图谱
+              全屏断层图谱馆
             </button>
           </div>
         </section>
@@ -1283,19 +1389,77 @@ export default function Home() {
         </Button>
       </nav>
 
-      {/* Single Unified Floating Card for Bone Pins / Z-Anatomy Ligaments & Lymph */}
+      {/* Single Unified Floating Card for Bone Pins / Z-Anatomy Nerves, Ligaments, Lymph & Special Organs */}
       {extraInfo && (
         <div className="extra-landmark-card glass">
-          <button type="button" className="tcm-close" onClick={() => setExtraInfo(null)} style={{ position: 'absolute', top: 10, right: 10, width: 28, height: 28 }}>
+          <button
+            type="button"
+            className="tcm-close"
+            onClick={() => {
+              if (isolatedExtraId && isolatedExtraId === extraInfo.id) setIsolatedExtraId('');
+              setFocusExtraId('');
+              setExtraInfo(null);
+            }}
+            style={{ position: 'absolute', top: 10, right: 10, width: 28, height: 28 }}
+          >
             <X size={15} />
           </button>
           <div className="tcm-eyebrow">{extraInfo.system}</div>
-          <div style={{ fontSize: 17, fontWeight: 700, marginTop: 2 }}>{extraInfo.name}</div>
+          <div style={{ fontSize: 17, fontWeight: 700, marginTop: 2, paddingRight: 30 }}>{extraInfo.name}</div>
           {extraInfo.en && <div style={{ fontSize: 11.5, color: 'var(--accent-hex)', marginTop: 2 }}>{extraInfo.en}</div>}
           <div style={{ marginTop: 8, fontSize: 12.5, lineHeight: 1.5, opacity: 0.92 }}>{extraInfo.desc}</div>
           {extraInfo.clinical && (
             <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed rgba(148,163,184,0.22)', fontSize: 12, color: 'var(--accent-text)' }}>
               临床与中医关联：{extraInfo.clinical}
+            </div>
+          )}
+          {extraInfo.canIsolate && extraInfo.id && (
+            <div className="extra-action-row">
+              <button
+                type="button"
+                className={`sel-btn ${isolatedExtraId === extraInfo.id ? 'primary' : ''}`}
+                onClick={() => {
+                  const id = extraInfo.id!;
+                  if (isolatedExtraId === id) {
+                    setIsolatedExtraId('');
+                  } else {
+                    setState((s) => ({ ...s, isolate: false, selected: [], explode: 0 }));
+                    setDetails(false);
+                    setIsolatedExtraId(id);
+                  }
+                }}
+              >
+                <Focus size={13} /> {isolatedExtraId === extraInfo.id ? '退出孤立' : '孤立独看'}
+              </button>
+              <button
+                type="button"
+                className={`sel-btn ${fadedExtraIds.includes(extraInfo.id) ? 'primary' : ''}`}
+                onClick={() => {
+                  const id = extraInfo.id!;
+                  setFadedExtraIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+                }}
+              >
+                <Eye size={13} /> 淡化
+              </button>
+              <button
+                type="button"
+                className="sel-btn"
+                onClick={() => {
+                  const id = extraInfo.id!;
+                  if (isolatedExtraId === id) setIsolatedExtraId('');
+                  setHiddenExtraIds((prev) => Array.from(new Set([...prev, id])));
+                  setExtraInfo(null);
+                }}
+              >
+                <EyeOff size={13} /> 隐藏
+              </button>
+              <button
+                type="button"
+                className="sel-btn"
+                onClick={() => speakTerm(extraInfo.name.split(' · ')[0], 'zh-CN')}
+              >
+                <Volume2 size={13} /> 朗读
+              </button>
             </div>
           )}
         </div>
@@ -1371,13 +1535,15 @@ export default function Home() {
       <div className="scene-caption">
         <span className="caption-line" />
         <span>
-          {state.isolate
-            ? chosen
-              ? formatBilingualName(chosen.name, zhDict)
-              : t('selectedStructure')
-            : state.explode > 0.95
-              ? t('inventory')
-              : state.explode > 0.05
+          {isolatedExtraId && extraInfo
+            ? `孤立精查 · ${extraInfo.name}`
+            : state.isolate
+              ? chosen
+                ? formatBilingualName(chosen.name, zhDict)
+                : t('selectedStructure')
+              : state.explode > 0.95
+                ? t('inventory')
+                : state.explode > 0.05
                 ? t('separated')
                 : sex === 'female'
                   ? '成年女性 · 3D 中西医解剖图谱'
@@ -1507,6 +1673,92 @@ export default function Home() {
               {chosen && selected ? getChineseAnatomyExplanation(chosen.name, selected.system) : ''}
             </SheetDescription>
 
+            {/* Structured Clinical Myology Card: Origin / Insertion / Innervation / Blood Supply / Trigger Points */}
+            {muscleClinical && (
+              <div className="muscle-clinical-card">
+                <div className="tcm-eyebrow">临床肌学档案 · 起止点 / 神经支配 / 血供 / 激痛点</div>
+                <strong style={{ fontSize: 13.5 }}>
+                  {muscleClinical.zh} · {muscleClinical.region}
+                </strong>
+                <div className="mc-grid">
+                  <div>
+                    <span>起点</span>
+                    <p>{muscleClinical.origin}</p>
+                  </div>
+                  <div>
+                    <span>止点</span>
+                    <p>{muscleClinical.insertion}</p>
+                  </div>
+                  <div>
+                    <span>功能</span>
+                    <p>{muscleClinical.action}</p>
+                  </div>
+                  <div>
+                    <span>神经支配</span>
+                    <p>{muscleClinical.innervation}</p>
+                  </div>
+                  <div>
+                    <span>动脉血供</span>
+                    <p>{muscleClinical.bloodSupply}</p>
+                  </div>
+                  <div>
+                    <span>中医经筋</span>
+                    <p>{muscleClinical.meridianSinew}</p>
+                  </div>
+                </div>
+                <div className="mc-trigger">
+                  <b>激痛点 / 牵涉痛：</b>
+                  {muscleClinical.triggerPoints}
+                </div>
+                <div className="mc-pearl">
+                  <b>临床要点：</b>
+                  {muscleClinical.clinicalPearl}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                  <button
+                    type="button"
+                    className="tcm-action-btn"
+                    onClick={() => {
+                      setHighlightPointNames(muscleClinical.acupoints);
+                      setShowPoints3D(true);
+                      setLinkedBanner(`肌肉-穴位联动：${muscleClinical.zh} → ${muscleClinical.acupoints.join('、')}`);
+                      setDetails(false);
+                    }}
+                  >
+                    <Sparkles size={12} /> 3D 点亮本肌穴位 ({muscleClinical.acupoints.join('·')})
+                  </button>
+                  {(() => {
+                    const matchedNerve = extraCatalog.find(
+                      (it) =>
+                        it.sysKey === 'nerves' &&
+                        muscleClinical.nerveKeywords.some((kw) =>
+                          String(it.en || it.name || '').toLowerCase().includes(kw.toLowerCase())
+                        )
+                    );
+                    if (!matchedNerve) return null;
+                    return (
+                      <button
+                        type="button"
+                        className="tcm-theme-pill active"
+                        onClick={() => {
+                          setIsolatedExtraId('');
+                          setState((s) => ({
+                            ...s,
+                            isolate: false,
+                            visible: Array.from(new Set([...s.visible, 'nervous'])) as SystemId[],
+                          }));
+                          setFocusExtraId(matchedNerve.id);
+                          setDetails(false);
+                        }}
+                      >
+                        ⚡ 3D 定位支配神经
+                      </button>
+                    );
+                  })()}
+                </div>
+              </div>
+            )}
+
             {/* Zang-Fu TCM Correspondence Card inside Organ Detail */}
             {zangFuLink && (
               <div className="zangfu-inline-card">
@@ -1585,7 +1837,8 @@ export default function Home() {
             <h3>{t('sourceHeading')}</h3>
             <p>
               • BodyParts3D 4.0 (CC BY 4.0) & NIH HuBMAP Human Reference Atlas (CC BY 4.0)
-              <br />• Z-Anatomy 真实关节韧带与淋巴系统 (CC BY-SA 4.0)
+              <br />• Z-Anatomy 真实周围神经/12对脑神经/关节韧带/淋巴/内耳/甲状腺/表情肌/深筋膜 (CC BY-SA 4.0)
+              <br />• 正常人体头颈胸腹盆高分辨 CT 横断面图谱 — Mikael Häggström MD (CC0 Public Domain)
               <br />• 《格氏解剖学》Gray&apos;s Anatomy 20th Ed. (1918, Public Domain)
               <br />• 清代《古今图书集成·博物汇编·艺术典·医部汇考》(1726, Public Domain)
               <br />• 《黄帝内经·灵枢》《针灸大成》及国家标准 GB/T 12346-2021 / GB/T 40997-2021
@@ -1637,6 +1890,11 @@ export default function Home() {
         onToggleBCun={setShowBCun}
         surfaceTheme={surfaceTheme}
         onChangeSurfaceTheme={setSurfaceTheme}
+        axialValue={clipping.axial.value}
+        axialEnabled={clipping.axial.enabled}
+        onJumpAxial={(normY) =>
+          setClipping((prev) => ({ ...prev, axial: { ...prev.axial, enabled: true, value: normY } }))
+        }
         onSaveCurrentBookmark={(title, note) => {
           saveBookmark({
             id: `bm_${Date.now()}`,

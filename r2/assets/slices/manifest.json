@@ -1,0 +1,103 @@
+{
+  "slices": [
+    {
+      "id": "slice_02_brain_base",
+      "file": "/slices/slice_02_brain_base.png",
+      "normY": 0.95,
+      "title": "颅脑大脑半球与半卵圆中心层 (CT)",
+      "desc": "高顶颅脑横断面，清晰显示左右大脑半球皮层/髓质、大脑镰与纵裂，对应百会、四神聪深面颅内层次。",
+      "license": "CC0",
+      "source": "Mikael Häggström MD (CC0)"
+    },
+    {
+      "id": "slice_01_brain_high",
+      "file": "/slices/slice_01_brain_high.png",
+      "normY": 0.91,
+      "title": "颅底眼眶、中脑与蝶窦层 (CT)",
+      "desc": "经眼球、视神经管、蝶窦、鞍上池及中脑大脑脚层面，对应睛明、太阳、风池深部颅底高危区。",
+      "license": "CC0",
+      "source": "Mikael Häggström MD (CC0)"
+    },
+    {
+      "id": "slice_03_neck_c5",
+      "file": "/slices/slice_03_neck_c5.jpg",
+      "normY": 0.84,
+      "title": "颈部 C4–C5 椎体与气管层 (CT)",
+      "desc": "显示颈椎椎体/椎管脊髓、气管与甲状腺区、双侧胸锁乳突肌及颈动脉鞘，对应扶突、人迎、天柱水平。",
+      "license": "CC0",
+      "source": "Mikael Häggström MD (CC0)"
+    },
+    {
+      "id": "slice_04_thorax_upper",
+      "file": "/slices/slice_04_thorax_upper.jpg",
+      "normY": 0.77,
+      "title": "上胸主动脉弓与肺上叶层 (HRCT)",
+      "desc": "显示肺上叶、主动脉弓与上腔静脉、气管与胸椎，对应肺俞、大杼、中府/云门深面胸膜高危区。",
+      "license": "CC0",
+      "source": "Mikael Häggström MD (CC0)"
+    },
+    {
+      "id": "slice_05_thorax_heart",
+      "file": "/slices/slice_05_thorax_heart.jpg",
+      "normY": 0.71,
+      "title": "中胸肺门、支气管与心脏层 (HRCT)",
+      "desc": "高分辨胸部断层，清晰显示肺门血管支气管、心影、降主动脉及竖脊肌，对应心俞、厥阴俞、膻中水平。",
+      "license": "CC0",
+      "source": "Mikael Häggström MD (CC0)"
+    },
+    {
+      "id": "slice_06_abdomen_liver",
+      "file": "/slices/slice_06_abdomen_liver.png",
+      "normY": 0.65,
+      "title": "下胸心尖与膈顶纵隔层 (增强CT)",
+      "desc": "增强 CT 清晰显示心室腔、下腔静脉、降主动脉、食管及双肺下叶底段，对应膈俞、鸠尾、巨阙水平。",
+      "license": "CC0",
+      "source": "Mikael Häggström MD (CC0)"
+    },
+    {
+      "id": "slice_07_abdomen_kidney",
+      "file": "/slices/slice_07_abdomen_kidney.png",
+      "normY": 0.59,
+      "title": "上腹肝、脾、胃与腹主动脉层 (增强CT)",
+      "desc": "清晰显示肝左右叶、胃底/胃体、脾脏、腹主动脉与膈脚，对应期门、中脘、肝俞、脾俞水平。",
+      "license": "CC0",
+      "source": "Mikael Häggström MD (CC0)"
+    },
+    {
+      "id": "slice_08_abdomen_iliac",
+      "file": "/slices/slice_08_abdomen_iliac.png",
+      "normY": 0.54,
+      "title": "中腹双肾、腰大肌与竖脊肌层 (增强CT)",
+      "desc": "双侧肾实质/肾门、腹主动脉、肝右叶下段、腰大肌、腰方肌与竖脊肌一览无遗，对应肾俞、志室、京门、天枢水平。",
+      "license": "CC0",
+      "source": "Mikael Häggström MD (CC0)"
+    },
+    {
+      "id": "slice_09_pelvis_hip",
+      "file": "/slices/slice_09_pelvis_hip.png",
+      "normY": 0.48,
+      "title": "下腹 L4–L5 髂骨翼与髂血管层 (增强CT)",
+      "desc": "显示腰骶过渡椎体、双侧髂骨翼、髂腰肌、髂总动静脉与腹直肌，对应大肠俞、气海、关元、带脉水平。",
+      "license": "CC0",
+      "source": "Mikael Häggström MD (CC0)"
+    },
+    {
+      "id": "slice_10_thigh_mid",
+      "file": "/slices/slice_10_thigh_mid.png",
+      "normY": 0.30,
+      "title": "大腿中段肌群与血管神经断面 (Gray's 1918)",
+      "desc": "经典公版断面：股骨、股四头肌、内收肌群、腘绳肌、收肌管（股动静脉/隐神经）与坐骨神经，对应伏兔、殷门、风市、血海水平。",
+      "license": "Public domain",
+      "source": "Gray's Anatomy 20th Ed. (1918, Public Domain)"
+    },
+    {
+      "id": "slice_11_leg_mid",
+      "file": "/slices/slice_11_leg_mid.png",
+      "normY": 0.16,
+      "title": "小腿中段筋膜隔室与血管神经断面 (Gray's 1918)",
+      "desc": "经典公版断面：胫腓骨、骨间膜、前/外/后浅/后深四大筋膜室及胫前/胫后/腓深浅神经血管，对应足三里、丰隆、承山、三阴交水平。",
+      "license": "Public domain",
+      "source": "Gray's Anatomy 20th Ed. (1918, Public Domain)"
+    }
+  ]
+}

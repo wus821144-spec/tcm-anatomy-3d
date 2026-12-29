@@ -334,27 +334,115 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
 
 .extra-landmark-card {
   position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(108px + env(safe-area-inset-bottom));
+  right: 82px;
+  left: auto;
+  transform: none;
+  bottom: calc(24px + env(safe-area-inset-bottom));
   z-index: 45;
-  width: min(92vw, 430px);
+  width: min(365px, calc(100vw - 110px));
+  max-height: 46dvh;
+  overflow-y: auto;
   border-radius: 18px;
-  padding: 14px 36px 14px 16px;
+  padding: 13px 36px 13px 16px;
   border-color: var(--accent-border) !important;
 }
+@media (max-width: 960px) {
+  .extra-landmark-card {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(156px + env(safe-area-inset-bottom));
+    width: min(92vw, 410px);
+    max-height: 38dvh;
+  }
+}
 
+.search-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: min(76dvh, 560px) !important;
+  overflow: hidden !important;
+}
+.pro-search-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: var(--panel-item-bg);
+  border: 1px solid var(--accent-border);
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+.pro-search-input-wrap svg {
+  color: var(--accent-hex);
+  flex-shrink: 0;
+}
+.pro-search-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  color: var(--text-strong) !important;
+  caret-color: var(--accent-hex);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.pro-search-input::placeholder {
+  color: var(--text-muted) !important;
+  opacity: 0.9;
+}
+.pro-search-clear {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: none;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.search-results-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+.pro-search-empty {
+  padding: 18px 10px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
 .search-extra-block {
-  margin-top: 10px;
-  padding-top: 8px;
+  padding-top: 6px;
   border-top: 1px solid var(--border);
 }
+.search-extra-block:first-child {
+  padding-top: 0;
+  border-top: none;
+}
 .search-extra-title { font-size: 11px; color: var(--accent-hex); font-weight: 700; margin-bottom: 6px; }
-.search-extra-list { max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.search-extra-list { display: flex; flex-direction: column; gap: 4px; }
+.search-extra-row {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+}
 .search-extra-item {
+  flex: 1;
+  min-width: 0;
   text-align: left;
-  padding: 6px 9px;
-  border-radius: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
   background: var(--panel-item-bg);
   border: 1px solid var(--border);
   color: var(--text-strong);
@@ -364,8 +452,32 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.search-extra-item:hover {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
 }
 .search-extra-badge { font-size: 10px; color: var(--accent-hex); flex-shrink: 0; }
+.search-iso-chip {
+  padding: 0 9px;
+  border-radius: 9px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.search-iso-chip:hover {
+  background: var(--accent-hex);
+  color: #05080f;
+}
 
 /* TCM 7-Tab Workbench Sheet (wide enough on desktop for all 7 tabs cleanly without clipping) */
 .tcm-modal-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(2, 4, 8, 0.62); display: flex; align-items: flex-end; justify-content: center; }
@@ -513,6 +625,167 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
   }
 }
 
+/* Pro 2.5: Z-Anatomy Universal Isolation Action Row, Clinical Myology Card & Synced CT Viewer */
+.extra-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.muscle-clinical-card {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+}
+.mc-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.mc-grid > div {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.42);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+[data-surface-theme="light"] .mc-grid > div {
+  background: rgba(255, 255, 255, 0.72);
+}
+.mc-grid span {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent-hex);
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+}
+.mc-grid p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.42;
+}
+.mc-trigger,
+.mc-pearl {
+  margin-top: 7px;
+  font-size: 11.5px;
+  line-height: 1.48;
+  opacity: 0.92;
+}
+
+.clip-panel {
+  max-height: calc(100dvh - 155px);
+  overflow-y: auto;
+}
+
+.slice-sync-card {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid rgba(56, 189, 248, 0.26);
+}
+[data-surface-theme="light"] .slice-sync-card {
+  background: rgba(241, 245, 249, 0.85);
+}
+.slice-sync-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+.slice-sync-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+}
+[data-surface-theme="light"] .slice-sync-badge {
+  color: #0369a1;
+}
+.slice-img-wrap {
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #020409;
+  cursor: pointer;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+.slice-img-wrap img {
+  display: block;
+  width: 100%;
+  height: 185px;
+  object-fit: contain;
+}
+.slice-sync-card.compact .slice-img-wrap img {
+  height: 138px;
+}
+.slice-zoom-pill {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(2, 6, 23, 0.82);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+.slice-caption {
+  margin-top: 7px;
+}
+.slice-caption strong {
+  display: block;
+  font-size: 12px;
+}
+.slice-caption p {
+  margin: 3px 0 6px;
+  font-size: 11px;
+  line-height: 1.42;
+  opacity: 0.84;
+}
+.slice-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.slice-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.2);
+}
+.slice-dot-btn {
+  font-size: 10.5px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.45);
+  color: inherit;
+  cursor: pointer;
+}
+.slice-dot-btn.active {
+  background: rgba(56, 189, 248, 0.24);
+  border-color: #38bdf8;
+  color: #38bdf8;
+  font-weight: 700;
+}
+
 /* Transparent HUD wrappers must never block 3D OrbitControls gestures */
 .hud, .hud-top, .top-bar, .studio > header, .vignette {
   pointer-events: none !important;
@@ -522,6 +795,7 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
 .identity select, .identity button, .anatomy-choice,
 .bottom-dock, .bottom-dock *,
 .layers-panel, .detail-sheet, .search-panel, .about-sheet, .clip-panel,
-.selection-action-bar, .needle-radar-card, .extra-landmark-card, .bone-quiz-bar, .linked-banner {
+.selection-action-bar, .needle-radar-card, .extra-landmark-card, .bone-quiz-bar, .linked-banner, .books-lightbox {
   pointer-events: auto !important;
 }
+

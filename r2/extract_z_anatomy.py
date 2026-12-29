@@ -1,5 +1,9 @@
-"""Headless Blender script to extract Z-Anatomy Arthrology (ligaments/capsules)
-and Lymphatic system meshes into Three.js-ready binary .glb files + TA2 metadata.
+"""Headless Blender script to extract Z-Anatomy real 3D anatomical meshes:
+1. z_ligaments.glb  - Arthrology (joint ligaments, capsules, menisci, discs, bursae, tendon sheaths)
+2. z_lymphatic.glb  - Lymphatic system (lymph nodes, thoracic duct, lymphatic trunks)
+3. z_nerves.glb     - Peripheral nervous system (12 cranial nerves CN I-XII, spinal nerves, plexuses, sympathetic trunk)
+4. z_special.glb    - Missing fine structures (inner ear ossicles/labyrinth, thyroid/parathyroids, facial muscles, deep fascia)
+Plus TA2 bilingual metadata in z_meta.json.
 """
 import csv
 import json
@@ -23,12 +27,38 @@ JUNK_NAME_RE = re.compile(
     r"^(joints|lymphoid organs|lymphatic|arthrology|osteology|myology|angiology|"
     r"neurology|splanchnology|cardiovascular|nervous|muscular|skeletal|digestive|"
     r"respiratory|urinary|reproductive|endocrine|integumentary|regions|overview|"
-    r"text|label|title|legend|header|arrow|line|plane|axis|camera|light|empty|cube)",
+    r"text|label|title|legend|header|arrow|line|plane|axis|camera|light|empty|cube|profile)",
     re.I,
 )
-JUNK_PART_RE = re.compile(r"\b(label|text|legend|header|title|arrow|pointer|callout)\b", re.I)
+JUNK_PART_RE = re.compile(r"\b(label|text|legend|header|title|arrow|pointer|callout|profile)\b", re.I)
+AUX_SUFFIX_RE = re.compile(r"\.(t|g|j|ol|or|el|er|o|e)(\.\d{3})?$", re.I)
 
-# Strictly match true lymphatic nodes, vessels, ducts, and lymphoid organs by object name
+NERVE_NAME_RE = re.compile(
+    r"\b(nerve|nerves|nervus|nervi|plexus|ganglion|ganglia|ramus|rami|chorda tympani|"
+    r"sympathetic|ansa cervicalis|cauda equina|filum terminale|spinal cord|root of|"
+    r"trunk of brachial|trunks of brachial|cords of brachial|sciatic|median|ulnar|radial|"
+    r"femoral|tibial|fibular|peroneal|vagus|phrenic|trigeminal|oculomotor|trochlear|"
+    r"abducens|glossopharyngeal|hypoglossal|olfactory|vestibulocochlear|cochlear|"
+    r"vestibular|sural|saphenous|obturator|pudendal|intercostal|subcostal|ilioinguinal|"
+    r"iliohypogastric|genitofemoral|axillary|musculocutaneous|suprascapular|thoracodorsal|"
+    r"dorsal scapular|greater occipital|lesser occipital|recurrent laryngeal|ciliary ganglion|"
+    r"pterygopalatine|otic ganglion|submandibular ganglion|stellate|celiac ganglion)\b",
+    re.I,
+)
+NERVE_EXCLUDE_RE = re.compile(
+    r"\b(muscle|musculus|artery|arteria|vein|vena|ligament|bone|fascia|bursa|tendon|cartilage|"
+    r"nucleus|nuclei|sulcus|gyrus|fossa|foramen|canal|groove|notch|line|node|nodes|"
+    r"abductor|adductor|flexor|extensor|rectus|vastus|biceps|triceps|gluteus|deltoid|"
+    r"trapezius|zygomaticus|orbicularis|masseter|temporalis|gastrocnemius|soleus|sartorius|"
+    r"gracilis|pectoralis|latissimus|rhomboid|serratus|sternocleidomastoid|piriformis|"
+    r"pronator|supinator|brachialis|brachioradialis|coracobrachialis|anconeus|platysma|"
+    r"digastric|mylohyoid|stylohyoid|scalene|splenius|erector|multifidus|psoas|iliacus|"
+    r"quadratus|oblique|transversus|levator|depressor|corrugator|frontalis|nasalis|"
+    r"buccinator|mentalis|risorius|procerus|popliteus|plantaris|lumbrical|interosseous|"
+    r"opponens|palmaris|diaphragm|sphincter|coccygeus|optic tract|optic chiasm|optic disc|"
+    r"cochlea|vestibule|tympanic|malleus|incus|stapes|auditory tube)\b",
+    re.I,
+)
 LYMPH_NAME_RE = re.compile(
     r"lymph|nodus|nodi|\bnode\b|\bnodes\b|thoracic duct|cisterna chyli|"
     r"tonsil|waldeyer|jugular trunk|subclavian trunk|bronchomediastinal|lumbar trunk|"
@@ -39,18 +69,28 @@ LYMPH_EXCLUDE_RE = re.compile(
     r"joint|ligament|lig\.|capsule|cartilage|suture|disc|skull|cranium|hand|foot|"
     r"knee|hip|rib|vertebra|spine|tendon|bursa|meniscus|fascia|aponeurosis|"
     r"retinaculum|membrane|labrum|symphysis|interosseous|sinus node|atrioventricular node|"
-    r"sinoatrial node|ranvier|bone|muscle|spleen|thymus",
+    r"sinoatrial node|ranvier|bone|muscle|spleen|thymus|cerebell|cerebr|sulcus|gyrus",
     re.I,
 )
 LIG_NAME_RE = re.compile(
     r"ligament|lig\.|capsule|retinaculum|meniscus|symphysis|interosseous|"
     r"aponeurosis|labrum|bursa|annular|cruciate|collateral|deltoid lig|inguinal|"
     r"sacrotuberous|sacrospinous|flava|nuchal|longitudinal|supraspinous|"
-    r"intervertebral disc|articular disc|joint capsule|membrane of",
+    r"intervertebral disc|articular disc|joint capsule|membrane of|tendon sheath",
     re.I,
 )
-# Include cranial vault (parietal/frontal/occipital) & foot bones (calcaneus/talus/metatarsal/phalanx)
-# so osteoBounds spans 100% of true head-to-foot height (no ~10% vertical overshoot)
+LIG_EXCLUDE_RE = re.compile(
+    r"\b(muscle|musculus|bone|node|nodes|sulcus|gyrus|cerebr|cerebell|ventricle|nerve|artery|vein)\b",
+    re.I,
+)
+INNER_EAR_RE = re.compile(
+    r"\b(malleus|incus|stapes|cochlea|vestibule|semicircular|tympanic membrane|auditory tube|ossicle)\b",
+    re.I,
+)
+ENDOCRINE_SPECIAL_RE = re.compile(
+    r"\b(thyroid gland|parathyroid gland|inferior parathyroid|superior parathyroid)\b",
+    re.I,
+)
 CORE_BONE_RE = re.compile(
     r"\b(parietal|frontal|occipital|temporal|femur|humerus|tibia|fibula|radius|ulna|"
     r"sternum|sacrum|clavicle|scapula|hip bone|ilium|ischium|pubis|cranium|skull|"
@@ -59,10 +99,20 @@ CORE_BONE_RE = re.compile(
 )
 
 
-def is_junk_mesh(obj) -> bool:
-    if obj.type != "MESH" or not obj.data or len(obj.data.polygons) == 0:
-        return True
+def is_junk_obj(obj, allow_curve: bool = False) -> bool:
+    if allow_curve:
+        if obj.type not in ("MESH", "CURVE") or not obj.data:
+            return True
+        if obj.type == "MESH" and len(obj.data.polygons) == 0:
+            return True
+        if obj.type == "CURVE" and len(obj.data.splines) == 0:
+            return True
+    else:
+        if obj.type != "MESH" or not obj.data or len(obj.data.polygons) == 0:
+            return True
     nm = obj.name.strip()
+    if AUX_SUFFIX_RE.search(nm):
+        return True
     alpha = re.sub(r"[^A-Za-z]", "", nm)
     if len(alpha) >= 4 and alpha.isupper():
         return True
@@ -92,17 +142,18 @@ def parse_ta2(csv_path: str) -> dict:
     return ta2_map
 
 
-def get_leaf_collections() -> dict:
-    obj_colls = {}
+def get_collection_ancestry() -> dict:
+    obj_anc = {}
 
-    def walk_coll(coll):
+    def walk_coll(coll, chain):
+        cur_chain = chain + [coll.name.lower()]
         for obj in coll.objects:
-            obj_colls.setdefault(obj.name, []).append(coll.name)
+            obj_anc.setdefault(obj.name, set()).update(cur_chain)
         for child in coll.children:
-            walk_coll(child)
+            walk_coll(child, cur_chain)
 
-    walk_coll(bpy.context.scene.collection)
-    return obj_colls
+    walk_coll(bpy.context.scene.collection, [])
+    return obj_anc
 
 
 def obj_center_yup(obj) -> list:
@@ -156,7 +207,7 @@ def in_body_envelope(obj, osteo_bounds: dict) -> bool:
     bmin = osteo_bounds["min"]
     bmax = osteo_bounds["max"]
     bsize = osteo_bounds["size"]
-    pad_x = bsize[0] * 0.18
+    pad_x = bsize[0] * 0.20
     pad_y = bsize[1] * 0.06
     pad_z = bsize[2] * 0.35
     return (
@@ -166,13 +217,13 @@ def in_body_envelope(obj, osteo_bounds: dict) -> bool:
     )
 
 
-def decimate_if_heavy(objs: list, max_faces: int = 12000):
+def decimate_if_heavy(objs: list, max_faces: int = 8000):
     for obj in objs:
         if obj.type != "MESH" or not obj.data:
             continue
         faces = len(obj.data.polygons)
         if faces > max_faces:
-            ratio = max(0.35, float(max_faces) / float(faces))
+            ratio = max(0.28, float(max_faces) / float(faces))
             mod = obj.modifiers.new(name="R2Decimate", type="DECIMATE")
             mod.ratio = ratio
 
@@ -191,31 +242,77 @@ def deselect_everything():
             pass
 
 
-def export_group(objs: list, filepath: str):
-    valid = [o for o in objs if not is_junk_mesh(o)]
+def export_group(objs: list, filepath: str, allow_curve: bool = False, max_faces: int = 8000) -> list:
+    valid = [o for o in objs if not is_junk_obj(o, allow_curve=allow_curve)]
     if not valid:
         print(f"[extract_z_anatomy] WARNING: 0 objects for {filepath}")
-        return
-    temp_coll = None
-    unlinked = [o for o in valid if o.name not in bpy.context.view_layer.objects]
-    if unlinked:
-        temp_coll = bpy.data.collections.new("R2_Temp_Export")
-        bpy.context.scene.collection.children.link(temp_coll)
-        for o in unlinked:
-            temp_coll.objects.link(o)
+        return []
+
+    temp_coll = bpy.data.collections.new("R2_Temp_Export")
+    bpy.context.scene.collection.children.link(temp_coll)
+    created_objs = []
+    created_meshes = []
+    export_targets = []
+    orig_name_map = {}
+
     try:
+        # Prepare curves with compact bevels before evaluating depsgraph
+        if allow_curve:
+            for obj in valid:
+                if obj.type == "CURVE" and obj.data:
+                    cd = obj.data
+                    cd.dimensions = "3D"
+                    cd.resolution_u = min(getattr(cd, "resolution_u", 6), 4)
+                    cd.bevel_resolution = min(getattr(cd, "bevel_resolution", 2), 1)
+                    if cd.bevel_object is None and getattr(cd, "bevel_depth", 0.0) <= 1e-6:
+                        cd.bevel_depth = 0.0014
+                    elif cd.bevel_object is None and cd.bevel_depth < 0.0008:
+                        cd.bevel_depth = 0.0010
+
+        bpy.context.view_layer.update()
+        depsgraph = bpy.context.evaluated_depsgraph_get()
+
         for obj in valid:
-            obj.hide_set(False)
-            obj.hide_viewport = False
-            obj.hide_render = False
-        decimate_if_heavy(valid)
+            if obj.type == "CURVE":
+                try:
+                    eval_obj = obj.evaluated_get(depsgraph)
+                    me = bpy.data.meshes.new_from_object(eval_obj, preserve_all_data_layers=False, depsgraph=depsgraph)
+                    if me and len(me.polygons) > 0:
+                        orig_name = obj.name
+                        obj.name = f"__orig_curve_{orig_name}"
+                        new_obj = bpy.data.objects.new(orig_name, me)
+                        new_obj.matrix_world = obj.matrix_world.copy()
+                        temp_coll.objects.link(new_obj)
+                        created_objs.append(new_obj)
+                        created_meshes.append(me)
+                        export_targets.append(new_obj)
+                        orig_name_map[new_obj.name] = orig_name
+                    elif me:
+                        bpy.data.meshes.remove(me)
+                except Exception as e:
+                    print(f"[extract_z_anatomy] curve bake skip {obj.name}: {e}")
+            elif obj.type == "MESH" and obj.data and len(obj.data.polygons) > 0:
+                if obj.name not in bpy.context.view_layer.objects:
+                    temp_coll.objects.link(obj)
+                obj.hide_set(False)
+                obj.hide_viewport = False
+                obj.hide_render = False
+                export_targets.append(obj)
+                orig_name_map[obj.name] = obj.name
+
+        if not export_targets:
+            print(f"[extract_z_anatomy] WARNING: 0 baked meshes for {filepath}")
+            return []
+
+        decimate_if_heavy(export_targets, max_faces=max_faces)
         deselect_everything()
-        for obj in valid:
+        for obj in export_targets:
             try:
                 obj.select_set(True)
             except RuntimeError:
                 pass
-        sel = [o for o in valid if o.select_get()]
+        sel = [o for o in export_targets if o.select_get()]
+        exported_names = []
         if sel:
             bpy.context.view_layer.objects.active = sel[0]
             bpy.ops.export_scene.gltf(
@@ -230,12 +327,19 @@ def export_group(objs: list, filepath: str):
                 export_cameras=False,
                 export_lights=False,
             )
-            print(f"[extract_z_anatomy] Exported {len(sel)} meshes -> {filepath}")
+            exported_names = [orig_name_map.get(o.name, o.name) for o in sel]
+            sz_mb = os.path.getsize(filepath) / (1024 * 1024)
+            print(f"[extract_z_anatomy] Exported {len(sel)} meshes ({sz_mb:.2f} MB) -> {filepath}")
+        return exported_names
     finally:
         deselect_everything()
-        if temp_coll is not None:
-            bpy.context.scene.collection.children.unlink(temp_coll)
-            bpy.data.collections.remove(temp_coll)
+        for o in created_objs:
+            bpy.data.objects.remove(o, do_unlink=True)
+        for m in created_meshes:
+            if m.users == 0:
+                bpy.data.meshes.remove(m)
+        bpy.context.scene.collection.children.unlink(temp_coll)
+        bpy.data.collections.remove(temp_coll)
 
 
 def clean_struct_name(raw_name: str) -> str:
@@ -246,11 +350,11 @@ def clean_struct_name(raw_name: str) -> str:
 def main():
     enable_all_collections(bpy.context.view_layer.layer_collection)
     ta2_map = parse_ta2(TA2_CSV_PATH)
-    leaf_colls = get_leaf_collections()
+    obj_anc = get_collection_ancestry()
 
     osteo_objs = []
     for obj in bpy.data.objects:
-        if is_junk_mesh(obj):
+        if is_junk_obj(obj, allow_curve=False):
             continue
         nm = obj.name
         if CORE_BONE_RE.search(nm) and not LIG_NAME_RE.search(nm) and not re.search(r"\b(muscle|artery|vein|nerve|ligament|suture|cartilage)\b", nm, re.I):
@@ -261,34 +365,98 @@ def main():
 
     lig_objs = []
     lymph_objs = []
+    nerve_objs = []
+    special_objs = []
 
     for obj in bpy.data.objects:
-        if is_junk_mesh(obj):
+        if obj.type not in ("MESH", "CURVE"):
+            continue
+        if is_junk_obj(obj, allow_curve=(obj.type == "CURVE")):
             continue
         if not in_body_envelope(obj, osteo_bounds):
             continue
-        nm = obj.name
-        leaf_str = " | ".join(leaf_colls.get(nm, []))
 
-        # Strictly classify lymphatics by object name ONLY (never by loose collection bleed)
+        nm = obj.name
+        anc = obj_anc.get(nm, set())
+        anc_str = " | ".join(anc)
+
+        # 1. Peripheral Nervous System + 12 Cranial Nerves + Autonomic Sympathetic Trunk
+        # Strictly exclude innervated muscles/bones/vessels that Z-Anatomy links into nerve collections!
+        is_pns_coll = (
+            "peripheral nervous system" in anc
+            or "cranial nerves" in anc
+            or "automatic division of peripheral nervous system" in anc
+        )
+        if (
+            (obj.type == "CURVE" and is_pns_coll and not NERVE_EXCLUDE_RE.search(nm))
+            or (is_pns_coll and NERVE_NAME_RE.search(nm) and not NERVE_EXCLUDE_RE.search(nm))
+        ):
+            nerve_objs.append(obj)
+            continue
+
+        if obj.type != "MESH":
+            continue
+
+        # 2. Inner Ear Ossicles/Labyrinth, Real Thyroid/Parathyroids, Facial Expression Muscles, Deep Fascia
+        if (
+            (INNER_EAR_RE.search(nm) and not re.search(r"nucleus|nuclei|nerve", nm, re.I))
+            or ENDOCRINE_SPECIAL_RE.search(nm)
+            or "facial muscles" in anc
+            or "fascia" in anc
+        ):
+            special_objs.append(obj)
+            continue
+
+        # 3. Lymphatic system (nodes, thoracic duct, trunks; strictly exclude cerebellar tonsils!)
         if LYMPH_NAME_RE.search(nm) and not LYMPH_EXCLUDE_RE.search(nm):
             lymph_objs.append(obj)
-        elif (LIG_NAME_RE.search(nm) or re.search(r"ligament|arthrolog|joint", leaf_str, re.I)) and not LYMPH_NAME_RE.search(nm) and not re.search(r"\b(muscle|musculus|bone|node|nodes)\b", nm, re.I):
+            continue
+
+        # 4. Joint ligaments, capsules, menisci, intervertebral discs, bursae, tendon sheaths
+        if (
+            (LIG_NAME_RE.search(nm) or "bursae" in anc or "tendon sheaths" in anc or re.search(r"ligament|arthrolog|joint", anc_str, re.I))
+            and not LYMPH_NAME_RE.search(nm)
+            and not LIG_EXCLUDE_RE.search(nm)
+        ):
             lig_objs.append(obj)
 
-    print("[extract_z_anatomy] Sample ligaments:", [o.name for o in lig_objs[:15]])
-    print("[extract_z_anatomy] Sample lymphatics:", [o.name for o in lymph_objs[:15]])
+    print("[extract_z_anatomy] Counts raw:", {
+        "ligaments": len(lig_objs),
+        "lymphatic": len(lymph_objs),
+        "nerves": len(nerve_objs),
+        "nerves_curves": sum(1 for o in nerve_objs if o.type == "CURVE"),
+        "nerves_meshes": sum(1 for o in nerve_objs if o.type == "MESH"),
+        "special": len(special_objs),
+    })
 
-    export_group(lig_objs, os.path.join(OUT_MODELS_DIR, "z_ligaments.glb"))
-    export_group(lymph_objs, os.path.join(OUT_MODELS_DIR, "z_lymphatic.glb"))
+    exp_lig = set(export_group(lig_objs, os.path.join(OUT_MODELS_DIR, "z_ligaments.glb"), allow_curve=False, max_faces=8000))
+    exp_lymph = set(export_group(lymph_objs, os.path.join(OUT_MODELS_DIR, "z_lymphatic.glb"), allow_curve=False, max_faces=6000))
+    exp_nerves = set(export_group(nerve_objs, os.path.join(OUT_MODELS_DIR, "z_nerves.glb"), allow_curve=True, max_faces=3500))
+    exp_special = set(export_group(special_objs, os.path.join(OUT_MODELS_DIR, "z_special.glb"), allow_curve=False, max_faces=6000))
 
     meta_items = {}
-    for sys_key, group in [("ligaments", lig_objs), ("lymphatic", lymph_objs)]:
-        for obj in group:
-            clean = clean_struct_name(obj.name)
-            lookup = ta2_map.get(clean.lower()) or ta2_map.get(obj.name.lower()) or {}
-            meta_items[obj.name] = {
+    for sys_key, names_set in [
+        ("ligaments", exp_lig),
+        ("lymphatic", exp_lymph),
+        ("nerves", exp_nerves),
+        ("special", exp_special),
+    ]:
+        for raw_name in sorted(names_set):
+            clean = clean_struct_name(raw_name)
+            lookup = ta2_map.get(clean.lower()) or ta2_map.get(raw_name.lower()) or {}
+            sub = ""
+            if sys_key == "special":
+                if INNER_EAR_RE.search(raw_name):
+                    sub = "sensory"
+                elif ENDOCRINE_SPECIAL_RE.search(raw_name):
+                    sub = "endocrine"
+                elif "fascia" in obj_anc.get(raw_name, set()):
+                    sub = "fascia"
+                else:
+                    sub = "facial_muscle"
+            meta_items[raw_name] = {
                 "system": sys_key,
+                "sub": sub,
                 "en": lookup.get("en") or clean,
                 "la": lookup.get("la") or "",
                 "ta2": lookup.get("ta2") or "",
@@ -297,7 +465,13 @@ def main():
     meta_out = {
         "source": "Z-Anatomy (CC BY-SA 4.0)",
         "osteoBounds": osteo_bounds,
-        "counts": {"ligaments": len(lig_objs), "lymphatic": len(lymph_objs), "osteologyRef": len(osteo_objs)},
+        "counts": {
+            "ligaments": len(exp_lig),
+            "lymphatic": len(exp_lymph),
+            "nerves": len(exp_nerves),
+            "special": len(exp_special),
+            "osteologyRef": len(osteo_objs),
+        },
         "items": meta_items,
     }
     meta_path = os.path.join(OUT_DATA_DIR, "z_meta.json")

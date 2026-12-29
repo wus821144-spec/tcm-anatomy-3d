@@ -195,11 +195,15 @@ export class R2OverlayEngine {
   lymphGroup = new T.Group();
   endoGroup = new T.Group();
   connGroup = new T.Group();
+  nerveGroup = new T.Group();
+  specialGroup = new T.Group();
   bonePinGroup = new T.Group();
   needleGroup = new T.Group();
 
   registeredMeshes: T.Object3D[] = [];
   extraHitTargets: T.Object3D[] = [];
+  nerveHitTargets: T.Mesh[] = [];
+  extraMeshById = new Map<string, T.Object3D>();
   extraCatalog: ExtraAnatMeta[] = [];
   tubeMats: T.MeshStandardMaterial[] = [];
   qiFlows: Array<{ curve: T.CatmullRomCurve3; bead: T.Mesh; offset: number }> = [];
@@ -211,6 +215,8 @@ export class R2OverlayEngine {
   private lastNeedleKey = '';
   private lastFocusKey = '';
   private lastFocusExtraId = '';
+  private lastIsoExtraId = '';
+  private lastExtraVisKey = '';
   private lastExplode = -1;
   private extraCatalogSent = false;
   private zLoadedSex: string | null = null;
@@ -246,9 +252,11 @@ export class R2OverlayEngine {
     this.lymphGroup.name = 'r2_lymph_group';
     this.endoGroup.name = 'r2_endo_group';
     this.connGroup.name = 'r2_conn_group';
+    this.nerveGroup.name = 'r2_nerve_group';
+    this.specialGroup.name = 'r2_special_group';
     this.bonePinGroup.name = 'r2_bone_pin_group';
 
-    this.extraGroup.add(this.lymphGroup, this.endoGroup, this.connGroup);
+    this.extraGroup.add(this.lymphGroup, this.endoGroup, this.connGroup, this.nerveGroup, this.specialGroup);
     handles.scene.add(this.acuGroup, this.bcunGroup, this.needleGroup, this.extraGroup, this.bonePinGroup);
 
     const dom = handles.renderer.domElement;
@@ -354,8 +362,8 @@ export class R2OverlayEngine {
         }
       }
 
-      // 4. Blank tap in isolate mode -> clear active pin or exit isolate
-      if (this.latestState?.isolate) {
+      // 4. Blank tap in isolate mode (base atlas OR Z-Anatomy extra isolate) -> clear active pin or exit isolate
+      if (this.latestState?.isolate || this.latestState?.isolatedExtraId) {
         const visiblePickers = (this.latestPickers || []).filter((p: any) => p && p.visible);
         const boneHits = visiblePickers.length ? tr.intersectObjects(visiblePickers, true) : [];
         if (boneHits.length === 0) {
@@ -445,10 +453,15 @@ export class R2OverlayEngine {
     this.endoGroup.clear();
     this.lymphGroup.clear();
     this.connGroup.clear();
+    this.nerveGroup.clear();
+    this.specialGroup.clear();
     this.registeredMeshes = [];
     this.extraHitTargets = [];
+    this.nerveHitTargets = [];
+    this.extraMeshById.clear();
     this.extraCatalog = [];
     this.extraCatalogSent = false;
+    this.lastExtraVisKey = '';
 
     const clips = this.handles.clippingPlanes;
     const c = anchors.torso.getCenter(new T.Vector3());
@@ -456,15 +469,19 @@ export class R2OverlayEngine {
     const spanY = Math.max(0.5, anchors.body.max.y - minY);
     const tsz = anchors.torso.getSize(new T.Vector3());
 
+    let endoSeq = 0;
     const addEndo = (geo: T.BufferGeometry, color: number, p: T.Vector3, info: any) => {
+      const id = `r2_endo_${++endoSeq}`;
       const m = new T.Mesh(
         geo,
         new T.MeshPhysicalMaterial({ color, roughness: 0.32, clearcoat: 0.45, clippingPlanes: clips, side: T.DoubleSide })
       );
       m.position.copy(p);
-      m.userData = { extraInfo: info };
+      const fullInfo = { ...info, id, canIsolate: true, sysKey: 'endocrine' };
+      m.userData = { id, extraInfo: fullInfo, baseOpacity: 1.0, baseTransparent: false };
       this.endoGroup.add(m);
-      this.registerAnatomicalMesh(m, 'endocrine', c, info);
+      this.extraMeshById.set(id, m);
+      this.registerAnatomicalMesh(m, 'endocrine', c, fullInfo);
     };
 
     const hC = anchors.head.getCenter(new T.Vector3());
@@ -480,11 +497,6 @@ export class R2OverlayEngine {
     });
     for (const sgn of [-1, 1]) {
       const side = sgn > 0 ? '左' : '右';
-      addEndo(new T.SphereGeometry(0.0024, 10, 10), 0xf59e0b, new T.Vector3(c.x + sgn * 0.02, anchors.thorax.max.y + 0.035, anchors.sternumZ - 0.03), {
-        name: `${side}侧甲状旁腺 · Parathyroid`,
-        system: '内分泌系统',
-        desc: '位于甲状腺侧叶后面，分泌甲状旁腺素（PTH）精密调节血钙与骨钙代谢。',
-      });
       addEndo(new T.ConeGeometry(0.0075, 0.012, 12), 0xf97316, new T.Vector3(c.x + sgn * (tsz.x * 0.22), minY + spanY * 0.62, anchors.spineZ + 0.045), {
         name: `${side}侧肾上腺 · Adrenal Gland`,
         system: '内分泌系统',
@@ -501,6 +513,12 @@ export class R2OverlayEngine {
           mt.clippingPlanes = clips;
           mt.depthTest = true;
           mt.depthWrite = true;
+        }
+        const eid = o.userData?.extraInfo?.id || o.userData?.id;
+        if (eid) {
+          o.userData.id = eid;
+          if (o.userData.extraInfo) o.userData.extraInfo.canIsolate = true;
+          this.extraMeshById.set(eid, o);
         }
         if (!String(o.name || '').toLowerCase().includes('hitbox')) {
           this.registerAnatomicalMesh(o, 'lymphatic', c, o.userData?.extraInfo);
@@ -539,6 +557,12 @@ export class R2OverlayEngine {
           if (o?.isMesh && o.material) {
             const mats = Array.isArray(o.material) ? o.material : [o.material];
             for (const mt of mats) mt.clippingPlanes = this.handles.clippingPlanes;
+            const eid = o.userData?.extraInfo?.id || o.userData?.id;
+            if (eid) {
+              o.userData.id = eid;
+              if (o.userData.extraInfo) o.userData.extraInfo.canIsolate = true;
+              this.extraMeshById.set(eid, o);
+            }
           }
         });
         this.connGroup.add(lig.group);
@@ -546,15 +570,17 @@ export class R2OverlayEngine {
         this.extraCatalog.push(...lig.metas);
         onCatalogReady?.(this.extraCatalog);
         this.zLoadedSex = sex;
+        this.lastExtraVisKey = '';
         onLoaded?.();
         return;
       }
 
       this.extraHitTargets = this.extraHitTargets.filter(
-        (o: any) => !o?.userData?.r2Extra && o?.userData?.systemKey !== 'ligaments' && o?.userData?.systemKey !== 'lymphatic'
+        (o: any) => !o?.userData?.r2Extra && o?.userData?.systemKey !== 'ligaments' && o?.userData?.systemKey !== 'lymphatic' && o?.userData?.systemKey !== 'nerves' && o?.userData?.systemKey !== 'special'
       );
       this.registeredMeshes = this.registeredMeshes.filter((o: any) => !o?.userData?.r2Extra);
       this.extraCatalog = this.extraCatalog.filter((e: any) => !String(e.id || '').startsWith('z_'));
+      this.nerveHitTargets = [...res.nerveHitTargets];
 
       if (res.ligamentGroup.children.length > 0) {
         this.connGroup.clear();
@@ -564,17 +590,28 @@ export class R2OverlayEngine {
         if (res.lymphGroup.children.length >= 25) this.lymphGroup.clear();
         this.lymphGroup.add(res.lymphGroup);
       }
+      if (res.nerveGroup.children.length > 0) {
+        this.nerveGroup.clear();
+        this.nerveGroup.add(res.nerveGroup);
+      }
+      if (res.specialGroup.children.length > 0) {
+        this.specialGroup.clear();
+        this.specialGroup.add(res.specialGroup);
+      }
 
       for (const item of res.catalog) {
-        const sysLabel = item.system === 'ligaments' ? '关节韧带' : '淋巴系统';
         const info = {
           id: item.id,
           name: item.name,
           en: item.enName,
-          system: sysLabel,
+          system: item.systemLabel,
+          sysKey: item.system,
+          sub: item.sub || '',
+          canIsolate: true,
           desc: item.mesh.userData?.desc || '',
         };
         item.mesh.userData.extraInfo = info;
+        this.extraMeshById.set(item.id, item.mesh);
         if (!this.extraCatalog.some((e) => e.id === item.id)) {
           this.extraCatalog.push({ ...info, region: '' } as any);
         }
@@ -582,6 +619,7 @@ export class R2OverlayEngine {
       this.extraHitTargets.push(...res.hitTargets);
       onCatalogReady?.(this.extraCatalog);
       this.zLoadedSex = sex;
+      this.lastExtraVisKey = '';
       onLoaded?.();
     } finally {
       this.zLoading = false;
@@ -621,6 +659,31 @@ export class R2OverlayEngine {
         for (const h of hs) {
           const dMm = Math.max(0, (h.distance - 0.002) * 1000);
           rawHits.push({ nameEn: pt.name || pt.id, system: pt.system || 'anatomy', distMm: dMm });
+        }
+      }
+    }
+    // ALSO raycast Z-Anatomy REAL peripheral & cranial nerves + thyroid/ligaments for true clinical safety radar!
+    for (const nm of this.nerveHitTargets) {
+      const hs = rc.intersectObject(nm, false);
+      if (hs.length > 0) {
+        const en = nm.userData?.enName || nm.name || 'Peripheral nerve';
+        for (const h of hs) {
+          const dMm = Math.max(0, (h.distance - 0.002) * 1000);
+          rawHits.push({ nameEn: en, system: 'nervous', distMm: dMm });
+        }
+      }
+    }
+    for (const em of this.extraHitTargets) {
+      if ((em as any)?.userData?.system === 'nerves') continue;
+      const hs = rc.intersectObject(em, false);
+      if (hs.length > 0) {
+        const en = em.userData?.enName || em.name || '';
+        const sys = em.userData?.sub === 'endocrine' ? 'endocrine' : em.userData?.system || 'connective';
+        if (en) {
+          for (const h of hs) {
+            const dMm = Math.max(0, (h.distance - 0.002) * 1000);
+            rawHits.push({ nameEn: en, system: sys, distMm: dMm });
+          }
         }
       }
     }
@@ -740,11 +803,16 @@ export class R2OverlayEngine {
       dirty = true;
     }
 
-    // 3. Extra search focus camera flight
+    // 3. Extra search focus camera flight (skipped while actively isolating)
+    const isoExtraId = String(s.isolatedExtraId || '');
     const fid = String(s.focusExtraId || '');
-    if (fid && fid !== this.lastFocusExtraId) {
+    if (!fid) {
+      this.lastFocusExtraId = '';
+    } else if (fid !== this.lastFocusExtraId && !isoExtraId) {
       this.lastFocusExtraId = fid;
-      let targetObj: any = this.extraHitTargets.find((o: any) => o.userData?.extraInfo?.id === fid || o.userData?.id === fid);
+      let targetObj: any =
+        this.extraMeshById.get(fid) ||
+        this.extraHitTargets.find((o: any) => o.userData?.extraInfo?.id === fid || o.userData?.id === fid);
       if (!targetObj) {
         this.extraGroup.traverse((o: any) => {
           if (!targetObj && (o.userData?.extraInfo?.id === fid || o.userData?.id === fid)) targetObj = o;
@@ -753,13 +821,18 @@ export class R2OverlayEngine {
       if (targetObj) {
         const tb = new T.Box3().setFromObject(targetObj);
         const centerPt = tb.isEmpty() ? targetObj.getWorldPosition(new T.Vector3()) : tb.getCenter(new T.Vector3());
-        const tSizeLen = tb.isEmpty() ? 0.14 : tb.getSize(new T.Vector3()).length();
-        const focusDist = Math.max(0.22, Math.min(0.68, tSizeLen * 2.4));
-        this.flyCamTarget = centerPt.clone();
-        this.flyCamPos = centerPt.clone().add(new T.Vector3(0, focusDist * 0.14, focusDist));
+        const tSizeLen = tb.isEmpty() ? 0.16 : tb.getSize(new T.Vector3()).length();
+        const focusDist = Math.max(0.36, Math.min(0.88, tSizeLen * 2.15));
+        if (this.handles.controls?.target) {
+          this.handles.controls.target.copy(centerPt);
+        }
+        this.handles.camera.position.copy(centerPt).add(new T.Vector3(0.14, focusDist * 0.14, focusDist));
+        this.handles.controls?.update?.();
+        this.flyCamPos = null;
+        this.flyCamTarget = null;
         if (!this.highlightMesh) {
           this.highlightMesh = new T.Mesh(
-            new T.SphereGeometry(0.015, 16, 16),
+            new T.SphereGeometry(0.014, 16, 16),
             new T.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.78, depthTest: false })
           );
           this.highlightMesh.renderOrder = 99;
@@ -773,6 +846,39 @@ export class R2OverlayEngine {
       }
     }
 
+    // 3b. Universal Isolation Camera Framing for ANY Z-Anatomy mesh (ligament, lymph, nerve, inner ear, thyroid, fascia)
+    if (isoExtraId !== this.lastIsoExtraId) {
+      this.lastIsoExtraId = isoExtraId;
+      if (this.highlightMesh) this.highlightMesh.visible = false;
+      if (isoExtraId) {
+        const targetObj = this.extraMeshById.get(isoExtraId);
+        if (targetObj) {
+          targetObj.visible = true;
+          targetObj.updateMatrixWorld(true);
+          const tb = new T.Box3().setFromObject(targetObj);
+          if (!tb.isEmpty()) {
+            const centerPt = tb.getCenter(new T.Vector3());
+            const sz = tb.getSize(new T.Vector3());
+            const sizeLen = Math.max(0.008, sz.length());
+            const focusDist = Math.max(0.032, Math.min(0.95, sizeLen * 1.95));
+            if (this.handles.controls) {
+              this.handles.controls.minDistance = Math.max(0.01, Math.min(0.05, sizeLen * 0.35));
+              this.handles.controls.maxDistance = Math.max(24, focusDist * 4);
+              this.handles.controls.target.copy(centerPt);
+            }
+            this.handles.camera.position
+              .copy(centerPt)
+              .add(new T.Vector3(0.22, 0.12, 1).normalize().multiplyScalar(focusDist));
+            this.handles.controls?.update?.();
+            this.flyCamPos = null;
+            this.flyCamTarget = null;
+          }
+        }
+      }
+      this.lastExtraVisKey = '';
+      dirty = true;
+    }
+
     if (this.flyCamTarget && this.flyCamPos) {
       this.handles.camera.position.lerp(this.flyCamPos, 0.14);
       if (this.handles.controls?.target) this.handles.controls.target.lerp(this.flyCamTarget, 0.14);
@@ -783,29 +889,96 @@ export class R2OverlayEngine {
       dirty = true;
     }
 
-    // 4. Visibility for Lymph / Endocrine / Z-Anatomy Ligaments / B-Cun ruler
+    // 4. Universal Visibility / Peel / Hide / Fade / Isolate for ALL Z-Anatomy & Fallback Structures
     const visArr = Array.isArray(s.visible) ? (s.visible as string[]) : null;
     const anyVis = visArr ? visArr.length > 0 : true;
     const sysOn = (id: string) => (visArr ? visArr.includes(id) : true);
-    const baseVis = ready && !s.isolate;
+    const peel = Number(s.peelLevel || 0);
+    const hiddenExtra: string[] = Array.isArray(s.hiddenExtraIds) ? s.hiddenExtraIds : [];
+    const fadedExtra: string[] = Array.isArray(s.fadedExtraIds) ? s.fadedExtraIds : [];
+    const baseVis = ready && !s.isolate && !isoExtraId;
 
-    const nextLymphVis = baseVis && anyVis && sysOn('lymphatic');
-    const nextEndoVis = baseVis && anyVis && sysOn('endocrine');
-    const nextConnVis = baseVis && (!!s.showLigaments || (anyVis && (sysOn('connective') || sysOn('ligaments'))));
-    const nextExtraVis = nextLymphVis || nextEndoVis || nextConnVis;
+    const nextLymphVis = baseVis && anyVis && sysOn('lymphatic') && peel < 3;
+    const nextEndoVis = baseVis && anyVis && sysOn('endocrine') && peel < 5;
+    const nextConnVis = baseVis && (!!s.showLigaments || (anyVis && (sysOn('connective') || sysOn('ligaments')))) && peel < 5;
+    const nextNerveVis = baseVis && anyVis && sysOn('nervous') && peel < 4;
+    const showSensory = baseVis && anyVis && sysOn('sensory') && peel < 4;
+    const showFacial = baseVis && anyVis && sysOn('muscular') && peel < 2;
+    const showFascia = baseVis && (!!s.showLigaments || (anyVis && sysOn('connective'))) && peel < 2;
+    const nextSpecialVis = showSensory || nextEndoVis || showFacial || showFascia;
     const nextBCunVis = baseVis && !!s.showBCun && amount < 0.08;
 
-    if (
-      this.lymphGroup.visible !== nextLymphVis ||
-      this.endoGroup.visible !== nextEndoVis ||
-      this.connGroup.visible !== nextConnVis ||
-      this.extraGroup.visible !== nextExtraVis ||
-      this.bcunGroup.visible !== nextBCunVis
-    ) {
-      this.lymphGroup.visible = nextLymphVis;
-      this.endoGroup.visible = nextEndoVis;
-      this.connGroup.visible = nextConnVis;
-      this.extraGroup.visible = nextExtraVis;
+    const extraVisKey = `${ready ? 1 : 0}|${s.isolate ? 1 : 0}|${isoExtraId}|${nextLymphVis ? 1 : 0}${nextEndoVis ? 1 : 0}${nextConnVis ? 1 : 0}${nextNerveVis ? 1 : 0}${showSensory ? 1 : 0}${showFacial ? 1 : 0}${showFascia ? 1 : 0}|${hiddenExtra.join(',')}|${fadedExtra.join(',')}`;
+    if (extraVisKey !== this.lastExtraVisKey) {
+      this.lastExtraVisKey = extraVisKey;
+      const hiddenSet = new Set(hiddenExtra);
+      const fadedSet = new Set(fadedExtra);
+
+      if (isoExtraId) {
+        this.extraGroup.visible = true;
+        this.lymphGroup.visible = false;
+        this.endoGroup.visible = false;
+        this.connGroup.visible = false;
+        this.nerveGroup.visible = false;
+        this.specialGroup.visible = false;
+
+        this.extraMeshById.forEach((mesh, id) => {
+          const isTarget = id === isoExtraId;
+          mesh.visible = isTarget;
+          if (isTarget) {
+            let p: T.Object3D | null = mesh.parent;
+            while (p && p !== this.handles.scene) {
+              p.visible = true;
+              p = p.parent;
+            }
+            const mt = (mesh as any).material;
+            if (mt && typeof mt.opacity === 'number') {
+              mt.opacity = 1.0;
+              mt.transparent = false;
+              mt.depthWrite = true;
+              mt.needsUpdate = true;
+            }
+          }
+        });
+      } else {
+        this.lymphGroup.visible = nextLymphVis;
+        this.endoGroup.visible = nextEndoVis;
+        this.connGroup.visible = nextConnVis;
+        this.nerveGroup.visible = nextNerveVis;
+        this.specialGroup.visible = nextSpecialVis;
+        this.extraGroup.visible = nextLymphVis || nextEndoVis || nextConnVis || nextNerveVis || nextSpecialVis;
+
+        this.extraMeshById.forEach((mesh, id) => {
+          const sub = mesh.userData?.sub || '';
+          const sysKey = mesh.userData?.system || mesh.userData?.systemKey || '';
+          let allowed = !hiddenSet.has(id);
+          if (allowed && sysKey === 'special') {
+            if (sub === 'sensory') allowed = showSensory;
+            else if (sub === 'endocrine') allowed = nextEndoVis;
+            else if (sub === 'fascia') allowed = showFascia;
+            else allowed = showFacial;
+          }
+          mesh.visible = allowed;
+          const mt = (mesh as any).material;
+          if (mt && typeof mt.opacity === 'number') {
+            const faded = fadedSet.has(id);
+            const baseOp = typeof mesh.userData?.baseOpacity === 'number' ? mesh.userData.baseOpacity : 1.0;
+            const baseTr = !!mesh.userData?.baseTransparent;
+            const nextOp = faded ? Math.min(0.22, baseOp) : baseOp;
+            const nextTr = faded ? true : baseTr;
+            if (mt.opacity !== nextOp || mt.transparent !== nextTr) {
+              mt.opacity = nextOp;
+              mt.transparent = nextTr;
+              mt.depthWrite = !nextTr;
+              mt.needsUpdate = true;
+            }
+          }
+        });
+      }
+      dirty = true;
+    }
+
+    if (this.bcunGroup.visible !== nextBCunVis) {
       this.bcunGroup.visible = nextBCunVis;
       dirty = true;
     }
@@ -1013,7 +1186,7 @@ export class R2OverlayEngine {
     const angleOverride = s.needleAngle as 'perp' | 'oblique' | 'flat' | undefined;
     const savedPos = this.acuGroup.userData.focusPos as T.Vector3 | undefined;
     const savedNorm = this.acuGroup.userData.focusNormal as T.Vector3 | undefined;
-    const needleKey = nx && fpt && savedPos ? `${fKey}|${depthMm}|${angleOverride || ''}|${sex}` : '';
+    const needleKey = nx && fpt && savedPos ? `${fKey}|${depthMm}|${angleOverride || ''}|${sex}|N${this.nerveHitTargets.length}` : '';
     if (needleKey !== this.lastNeedleKey) {
       this.lastNeedleKey = needleKey;
       if (needleKey && savedPos && savedNorm) {
@@ -1035,7 +1208,7 @@ export class R2OverlayEngine {
       dirty = true;
     }
 
-    const nextAcuVis = !!s.showPoints3D && amount < 0.08 && !s.isolate;
+    const nextAcuVis = !!s.showPoints3D && amount < 0.08 && !s.isolate && !isoExtraId;
     if (this.acuGroup.visible !== nextAcuVis || this.needleGroup.visible !== (nextAcuVis && nx)) {
       this.acuGroup.visible = nextAcuVis;
       this.needleGroup.visible = nextAcuVis && nx;
