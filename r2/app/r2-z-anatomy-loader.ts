@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 
 export type ZSystemKey = 'ligaments' | 'lymphatic' | 'nerves' | 'special' | 'female_muscles' | 'female_vessels';
 export type ZSpecialSub =
@@ -400,14 +401,22 @@ export async function loadZAnatomyMeshes(
     }
 
     const loader = new GLTFLoader();
-    const [ligGltf, lymphGltf, nerveGltf, specialGltf, fMuscleGltf, fVesselGltf] = await Promise.all([
-      loader.loadAsync('/models/z_ligaments.glb').catch(() => null),
-      loader.loadAsync('/models/z_lymphatic.glb').catch(() => null),
-      loader.loadAsync('/models/z_nerves.glb').catch(() => null),
-      loader.loadAsync('/models/z_special.glb').catch(() => null),
-      sex === 'female' ? loader.loadAsync('/models/z_female_muscles.glb').catch(() => null) : Promise.resolve(null),
-      sex === 'female' ? loader.loadAsync('/models/z_female_vessels.glb').catch(() => null) : Promise.resolve(null),
-    ]);
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('/draco/');
+    loader.setDRACOLoader(dracoLoader);
+    let ligGltf: any, lymphGltf: any, nerveGltf: any, specialGltf: any, fMuscleGltf: any, fVesselGltf: any;
+    try {
+      [ligGltf, lymphGltf, nerveGltf, specialGltf, fMuscleGltf, fVesselGltf] = await Promise.all([
+        loader.loadAsync('/models/z_ligaments.glb').catch(() => null),
+        loader.loadAsync('/models/z_lymphatic.glb').catch(() => null),
+        loader.loadAsync('/models/z_nerves.glb').catch(() => null),
+        loader.loadAsync('/models/z_special.glb').catch(() => null),
+        sex === 'female' ? loader.loadAsync('/models/z_female_muscles.glb').catch(() => null) : Promise.resolve(null),
+        sex === 'female' ? loader.loadAsync('/models/z_female_vessels.glb').catch(() => null) : Promise.resolve(null),
+      ]);
+    } finally {
+      dracoLoader.dispose();
+    }
 
     if (!ligGltf && !lymphGltf && !nerveGltf && !specialGltf && !fMuscleGltf && !fVesselGltf) return null;
 

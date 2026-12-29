@@ -96,7 +96,7 @@ ENDOCRINE_SPECIAL_RE = re.compile(
     re.I,
 )
 FEMALE_ENDOCRINE_RE = re.compile(
-    r"\b(suprarenal gland|adrenal gland|adenohypophysis|neurohypophysis|pituitary)\b",
+    r"\b(suprarenal gland|adrenal gland|adenohypophysis|neurohypophysis|pituitary|pineal gland|pineal body)\b",
     re.I,
 )
 MASTICATION_RE = re.compile(
@@ -352,7 +352,7 @@ def export_group(objs: list, filepath: str, allow_curve: bool = False, max_faces
         exported_names = []
         if sel:
             bpy.context.view_layer.objects.active = sel[0]
-            bpy.ops.export_scene.gltf(
+            gltf_kwargs = dict(
                 filepath=filepath,
                 export_format="GLB",
                 use_selection=True,
@@ -363,7 +363,18 @@ def export_group(objs: list, filepath: str, allow_curve: bool = False, max_faces
                 export_animations=False,
                 export_cameras=False,
                 export_lights=False,
+                export_draco_mesh_compression_enable=True,
+                export_draco_mesh_compression_level=6,
+                export_draco_position_quantization=14,
+                export_draco_normal_quantization=10,
             )
+            try:
+                bpy.ops.export_scene.gltf(**gltf_kwargs)
+            except TypeError:
+                for dk in list(gltf_kwargs.keys()):
+                    if dk.startswith("export_draco_"):
+                        gltf_kwargs.pop(dk, None)
+                bpy.ops.export_scene.gltf(**gltf_kwargs)
             exported_names = [orig_name_map.get(o.name, o.name) for o in sel]
             sz_mb = os.path.getsize(filepath) / (1024 * 1024)
             print(f"[extract_z_anatomy] Exported {len(sel)} meshes ({sz_mb:.2f} MB) -> {filepath}")
@@ -539,6 +550,8 @@ def main():
                     sex_only = "male"
                 elif MEMBRANE_RE.search(raw_name):
                     sub = "membrane"
+                    if "omentum" in raw_name.lower():
+                        sex_only = "male"
                 elif MENINGES_RE.search(raw_name):
                     sub = "meninges"
                 elif NAIL_RE.search(raw_name):

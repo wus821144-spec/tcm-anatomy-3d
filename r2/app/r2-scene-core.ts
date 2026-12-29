@@ -551,7 +551,8 @@ export class R2OverlayEngine {
     ev: PointerEvent,
     tr: T.Raycaster,
     baseHitDist: number,
-    hasBaseHit: boolean
+    hasBaseHit: boolean,
+    muscleXray = false
   ): boolean {
     const dom = this.handles.renderer.domElement;
     try {
@@ -618,24 +619,34 @@ export class R2OverlayEngine {
         }
       }
 
-      // 3. Z-Anatomy Nerves / Ligaments / Lymphatics / Inner Ear / Endocrine
-      // Respect BOTH clipping planes AND foreground depth occlusion by base atlas structures!
+      // 3. Z-Anatomy Nerves / Ligaments / Lymphatics / Inner Ear / Endocrine / Female Muscles & Vessels
+      // Respect clipping planes, foreground depth occlusion, AND X-Ray click-through on translucent muscles!
       if (this.extraGroup.visible && this.extraGroup.children.length) {
         const hs = tr.intersectObjects(this.extraGroup.children, true);
+        let bestInfo: any = null;
+        let bestEff = Infinity;
         for (const h of hs) {
           if (!this.isTrulyVisible(h.object) || this.isPointClipped(h.point)) continue;
-          if (hasBaseHit && h.distance > baseHitDist + 0.006) {
-            // Foreground base organ/muscle is strictly closer -> let scene.tsx select the base part cleanly
-            break;
-          }
           let cur: any = h.object;
+          let info: any = null;
           while (cur && cur !== this.extraGroup) {
             if (cur.userData?.extraInfo) {
-              this.extraCb?.(cur.userData.extraInfo);
-              return true;
+              info = cur.userData.extraInfo;
+              break;
             }
             cur = cur.parent;
           }
+          if (!info) continue;
+          const isXrayFMuscle = muscleXray && info.sysKey === 'female_muscles';
+          const eff = h.distance + (isXrayFMuscle ? 0.35 : 0);
+          if (eff < bestEff) {
+            bestEff = eff;
+            bestInfo = info;
+          }
+        }
+        if (bestInfo && (!hasBaseHit || bestEff <= baseHitDist + 0.006)) {
+          this.extraCb?.(bestInfo);
+          return true;
         }
       }
 
@@ -936,8 +947,17 @@ export class R2OverlayEngine {
         this.specialGroup.clear();
         this.specialGroup.add(res.specialGroup);
         if (sex === 'female') {
-          // Real Z-Anatomy suprarenals + adenohypophysis/neurohypophysis replace procedural placeholders
-          this.endoGroup.clear();
+          // Real Z-Anatomy suprarenals & pituitary replace procedural duplicates while preserving Pineal Gland
+          const hasZPineal = res.catalog.some((it) => /pineal/i.test(it.enName || ''));
+          const toRemove = this.endoGroup.children.filter((ch: any) => {
+            const nm = String(ch?.userData?.extraInfo?.name || '');
+            if (!hasZPineal && nm.includes('松果体')) return false;
+            return true;
+          });
+          for (const rem of toRemove) {
+            this.endoGroup.remove(rem);
+            if (rem.userData?.id) this.extraMeshById.delete(rem.userData.id);
+          }
         }
       }
       this.femaleMuscleGroup.clear();

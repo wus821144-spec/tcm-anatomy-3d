@@ -669,6 +669,15 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
       const hasSolid = atlas.parts.some((p, i) => p.system !== 'integumentary' && data[i * 4 + 3] > 0.5);
       const s = latest.current;
       const fadedSet = new Set(s.fadedIds || []);
+      const visArrTap = Array.isArray(s.visible) ? s.visible : [];
+      const peelTap = Number(s.peelLevel || 0);
+      const isMuscleXray =
+        visArrTap.includes('muscular') &&
+        ((visArrTap.includes('lymphatic') && peelTap < 3) ||
+          !!s.needleXray ||
+          !!s.showInternalMeridian ||
+          !!s.arXray ||
+          (!!s.livePhysio && !!s.liveBloodFlow));
 
       pickers.forEach((mesh, i) => {
         if (!mesh || data[i * 4 + 3] < 0.5 || (hasSolid && atlas.parts[i].system === 'integumentary')) return;
@@ -681,11 +690,12 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
           if (clippingPlanes.some((pl) => pl.distanceToPoint(h.point) < 0)) {
             continue;
           }
-          // Slightly deprioritize faded structures so users can tap organs behind faded muscles!
-          const effDist = h.distance + (fadedSet.has(atlas.parts[i].id) ? 0.35 : 0);
+          // Deprioritize faded structures AND system-level X-Ray translucent muscles so users click right through to deep organs!
+          const isXrayMusc = isMuscleXray && (atlas.parts[i].system === 'muscular' || atlas.parts[i].system === 'donor-muscle');
+          const effDist = h.distance + (fadedSet.has(atlas.parts[i].id) || isXrayMusc ? 0.35 : 0);
           if (effDist < nearest) {
             nearest = effDist;
-            nearestRawDist = h.distance;
+            nearestRawDist = effDist;
             nearestPoint = h.point.clone();
             if (h.face?.normal) {
               nearestNormal.copy(h.face.normal).transformDirection(mesh.matrixWorld).normalize();
@@ -752,7 +762,7 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
       }
 
       // Unified depth-sorted overlay picking (Custom Pins -> Bone Pins -> Acupoints -> Foreground Z-Anatomy -> Blank Isolate Tap)
-      const overlayHandled = r2Engine.handleUnifiedTap(e, raycaster, nearestRawDist, found >= 0);
+      const overlayHandled = r2Engine.handleUnifiedTap(e, raycaster, nearestRawDist, found >= 0, isMuscleXray);
       if (overlayHandled) {
         hover.hidden = true;
         dirty = true;
@@ -768,7 +778,16 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
       }
     };
 
+    let regFlyPos: T.Vector3 | null = null;
+    let regFlyTarget: T.Vector3 | null = null;
+    const cancelRegFly = () => {
+      regFlyPos = null;
+      regFlyTarget = null;
+    };
+
     renderer.domElement.addEventListener('pointerdown', down);
+    renderer.domElement.addEventListener('pointerdown', cancelRegFly);
+    renderer.domElement.addEventListener('wheel', cancelRegFly, { passive: true });
     renderer.domElement.addEventListener('pointermove', move);
     renderer.domElement.addEventListener('pointerup', up);
     renderer.domElement.addEventListener('pointercancel', cancel);
@@ -807,15 +826,36 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
         applySceneTheme(theme, arActive);
       }
 
-      // Sync Regional Anatomy Camera Preset framing
+      // Sync Regional Anatomy Camera Preset framing (smooth damped fly-in on hardware GPU, crisp snap on software GL)
       const regCam = s.regionalCamera;
       if (regCam && regCam.seq !== lastRegionalSeq && ready) {
         lastRegionalSeq = regCam.seq;
         const tgtY = wholeBox.min.y + wholeHeight * regCam.targetYRatio;
         const tgt = new T.Vector3(wholeCenter.x, tgtY, wholeCenter.z);
-        controls.target.copy(tgt);
-        camera.position.set(tgt.x + regCam.offset[0], tgt.y + regCam.offset[1], tgt.z + regCam.offset[2]);
+        const dstPos = new T.Vector3(tgt.x + regCam.offset[0], tgt.y + regCam.offset[1], tgt.z + regCam.offset[2]);
+        if (isSoftwareGl) {
+          controls.target.copy(tgt);
+          camera.position.copy(dstPos);
+          controls.update();
+          regFlyPos = null;
+          regFlyTarget = null;
+        } else {
+          regFlyTarget = tgt;
+          regFlyPos = dstPos;
+        }
+        dirty = true;
+      }
+      if (regFlyPos && regFlyTarget) {
+        const alpha = 1 - Math.exp(-8.5 * Math.max(0.016, dt));
+        camera.position.lerp(regFlyPos, alpha);
+        controls.target.lerp(regFlyTarget, alpha);
         controls.update();
+        if (camera.position.distanceTo(regFlyPos) < 0.008 && controls.target.distanceTo(regFlyTarget) < 0.008) {
+          camera.position.copy(regFlyPos);
+          controls.target.copy(regFlyTarget);
+          regFlyPos = null;
+          regFlyTarget = null;
+        }
         dirty = true;
       }
 
@@ -841,7 +881,7 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
         }
       }
 
-      // Sync Real-Time 4-Plane Clipping (Axial Y, Sagittal X, Coronal Z, Oblique Pitch/Yaw)
+      // Sync Real-Time 4-Plane Clipping (Adaptive to actual Male/Female wholeBox bounds)
       const clip = s.clipping;
       const ob = clip?.oblique;
       const clipKey = clip
@@ -849,8 +889,16 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
         : 'none';
       if (clipKey !== lastClipKey) {
         lastClipKey = clipKey;
+        const bMinY = wholeBox.isEmpty() ? 0.0 : wholeBox.min.y - 0.02;
+        const bMaxY = wholeBox.isEmpty() ? 1.72 : wholeBox.max.y + 0.02;
+        const bMinX = wholeBox.isEmpty() ? -0.42 : Math.max(-0.48, wholeBox.min.x - 0.02);
+        const bMaxX = wholeBox.isEmpty() ? 0.42 : Math.min(0.48, wholeBox.max.x + 0.02);
+        const bMinZ = wholeBox.isEmpty() ? -0.22 : wholeBox.min.z - 0.02;
+        const bMaxZ = wholeBox.isEmpty() ? 0.22 : wholeBox.max.z + 0.02;
+        const obSpan = Math.max(0.55, wholeHeight * 0.46);
+
         if (clip?.axial.enabled) {
-          const y = T.MathUtils.lerp(0.0, 1.72, clip.axial.value);
+          const y = T.MathUtils.lerp(bMinY, bMaxY, clip.axial.value);
           clipAxial.normal.set(0, clip.axial.flip ? 1 : -1, 0);
           clipAxial.constant = clip.axial.flip ? -y : y;
         } else {
@@ -858,7 +906,7 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
           clipAxial.constant = 10;
         }
         if (clip?.sagittal.enabled) {
-          const x = T.MathUtils.lerp(-0.42, 0.42, clip.sagittal.value);
+          const x = T.MathUtils.lerp(bMinX, bMaxX, clip.sagittal.value);
           clipSagittal.normal.set(clip.sagittal.flip ? 1 : -1, 0, 0);
           clipSagittal.constant = clip.sagittal.flip ? -x : x;
         } else {
@@ -866,7 +914,7 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
           clipSagittal.constant = 10;
         }
         if (clip?.coronal.enabled) {
-          const z = T.MathUtils.lerp(-0.22, 0.22, clip.coronal.value);
+          const z = T.MathUtils.lerp(bMinZ, bMaxZ, clip.coronal.value);
           clipCoronal.normal.set(0, 0, clip.coronal.flip ? 1 : -1);
           clipCoronal.constant = clip.coronal.flip ? -z : z;
         } else {
@@ -880,8 +928,8 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
           clipOblique.normal
             .set(Math.cos(pRad) * Math.sin(yRad) * sgn, Math.sin(pRad) * sgn, Math.cos(pRad) * Math.cos(yRad) * sgn)
             .normalize();
-          const distOffset = T.MathUtils.lerp(-0.78, 0.78, ob.value);
-          const coplanarPt = new T.Vector3(0, 0.92, 0).addScaledVector(clipOblique.normal, -distOffset);
+          const distOffset = T.MathUtils.lerp(-obSpan, obSpan, ob.value);
+          const coplanarPt = wholeCenter.clone().addScaledVector(clipOblique.normal, -distOffset);
           clipOblique.setFromNormalAndCoplanarPoint(clipOblique.normal, coplanarPt);
         } else {
           clipOblique.normal.set(0, -1, 0);
@@ -973,10 +1021,20 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
         const peel = Number(s.peelLevel || 0);
         const hasExtraIso = !!s.isolatedExtraId;
 
+        const femaleAbdomWallOn = atlas.sex === 'female' && visible.has('muscular') && peel < 2;
         const isPartVisible = (p: any) => {
           if (hasExtraIso) return false;
           if (s.isolate) return selection.has(p.id);
           if (hiddenSet.has(p.id) && !selection.has(p.id)) return false;
+          // Tuck protruding native HRA Female anterior peritoneal/colon loops behind anterior abdominal wall muscles unless muscles are hidden/peeled or explicitly selected
+          if (
+            femaleAbdomWallOn &&
+            (p.name === 'Omentum' || p.name === 'Transverse colon' || p.name === 'Epiploic appendage of transverse colon') &&
+            !selection.has(p.id) &&
+            !linkedSet.has(p.id)
+          ) {
+            return false;
+          }
           if (peel > 0 && !selection.has(p.id) && !linkedSet.has(p.id)) {
             const depth = SYSTEM_PEEL_DEPTH[p.system] ?? 5;
             if (depth <= peel) return false;
@@ -1192,6 +1250,8 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
       abort.abort();
       cancelAnimationFrame(frame);
       observer.disconnect();
+      renderer.domElement.removeEventListener('pointerdown', cancelRegFly);
+      renderer.domElement.removeEventListener('wheel', cancelRegFly);
       renderer.domElement.removeEventListener('webglcontextlost', contextLost);
       r2Engine.dispose();
       muscleBump.dispose();

@@ -107,15 +107,30 @@ export function ArPassThroughLayer({
     };
   }, [active, facing]);
 
+  useEffect(() => {
+    if (active && camStatus === 'live' && videoRef.current && streamRef.current) {
+      if (videoRef.current.srcObject !== streamRef.current) {
+        videoRef.current.srcObject = streamRef.current;
+      }
+      void videoRef.current.play().catch(() => {});
+    }
+  }, [active, camStatus]);
+
   if (!active) return null;
 
   return (
     <>
-      {/* Live Rear/Front Camera Feed OR Optical Calibration Grid sitting BEHIND the transparent 3D WebGL Canvas */}
+      {/* Live Rear/Front Camera Feed (always mounted while active so MediaStream binds immediately) + Optical Fallback */}
       <div className="ar-backdrop" aria-hidden="true">
-        {camStatus === 'live' ? (
-          <video ref={videoRef} className="ar-video-feed" autoPlay playsInline muted />
-        ) : (
+        <video
+          ref={videoRef}
+          className="ar-video-feed"
+          autoPlay
+          playsInline
+          muted
+          style={{ display: camStatus === 'live' ? 'block' : 'none' }}
+        />
+        {camStatus !== 'live' && (
           <div className="ar-fallback-stage">
             <div className="ar-grid-plane" />
             <div className="ar-reticle" />

@@ -478,12 +478,72 @@ export default function Home() {
   const visibleCount = useMemo(() => {
     if (!atlas) return 0;
     const hSet = new Set(hiddenIds);
-    return atlas.parts.filter((p) =>
-      state.isolate
-        ? state.selected.includes(p.id)
-        : !hSet.has(p.id) && (state.visible.includes(p.system) || state.selected.includes(p.id))
-    ).length;
-  }, [atlas, state.isolate, state.selected, state.visible, hiddenIds]);
+    const baseCount = atlas.parts.filter((p) => {
+      if (isolatedExtraId) return false;
+      if (state.isolate) return state.selected.includes(p.id);
+      if (hSet.has(p.id) && !state.selected.includes(p.id)) return false;
+      if (peelLevel > 0 && !state.selected.includes(p.id) && !linkedIds.includes(p.id)) {
+        const dMap: Record<string, number> = {
+          integumentary: 1,
+          muscular: 2,
+          'donor-muscle': 2,
+          'pterygoid-reference': 2,
+          arterial: 3,
+          venous: 3,
+          lymphatic: 3,
+          nervous: 4,
+          brain: 4,
+          sensory: 4,
+          connective: 5,
+          cardiac: 5,
+          respiratory: 5,
+          digestive: 5,
+          urinary: 5,
+          endocrine: 5,
+          reproductive: 5,
+          pregnancy: 5,
+          skeletal: 7,
+          borrowed: 7,
+        };
+        if ((dMap[p.system] ?? 5) <= peelLevel) return false;
+      }
+      return state.visible.includes(p.system) || state.selected.includes(p.id) || linkedIds.includes(p.id);
+    }).length;
+
+    if (isolatedExtraId) return 1;
+    if (state.isolate) return baseCount;
+
+    const hExtra = new Set(hiddenExtraIds);
+    const anyVis = state.visible.length > 0;
+    const sysOn = (id: SystemId) => state.visible.includes(id);
+    let extraCount = 0;
+    for (const ex of extraCatalog) {
+      if (hExtra.has(ex.id)) continue;
+      const sk = ex.sysKey || '';
+      const sub = ex.sub || '';
+      const en = String(ex.en || '').toLowerCase();
+      let vis = false;
+      if (sk === 'lymphatic') vis = anyVis && sysOn('lymphatic') && peelLevel < 3;
+      else if (sk === 'endocrine') vis = anyVis && sysOn('endocrine') && peelLevel < 5;
+      else if (sk === 'ligaments') vis = (showLigaments || (anyVis && sysOn('connective'))) && peelLevel < 5;
+      else if (sk === 'nerves') vis = anyVis && sysOn('nervous') && peelLevel < 4;
+      else if (sk === 'female_muscles') vis = anyVis && sysOn('muscular') && peelLevel < 2;
+      else if (sk === 'female_vessels') vis = anyVis && (sub === 'venous' ? sysOn('venous') : sysOn('arterial')) && peelLevel < 3;
+      else if (sk === 'special') {
+        if (sub === 'sensory') vis = anyVis && sysOn('sensory') && peelLevel < 4;
+        else if (sub === 'endocrine') vis = anyVis && sysOn('endocrine') && peelLevel < 5;
+        else if (sub === 'fascia') vis = (showLigaments || (anyVis && sysOn('connective'))) && peelLevel < 2;
+        else if (sub === 'salivary') vis = anyVis && sysOn('digestive') && peelLevel < 5;
+        else if (sub === 'lymph_organ') vis = anyVis && sysOn('lymphatic') && peelLevel < 3;
+        else if (sub === 'meninges') vis = anyVis && sysOn('nervous') && peelLevel < 4;
+        else if (sub === 'integument') vis = anyVis && sysOn('integumentary') && peelLevel < 1;
+        else if (sub === 'membrane') vis = anyVis && (en.includes('pleura') ? sysOn('respiratory') : sysOn('digestive')) && peelLevel < 5;
+        else vis = anyVis && sysOn('muscular') && peelLevel < 2;
+      }
+      if (vis) extraCount++;
+    }
+    return baseCount + extraCount;
+  }, [atlas, extraCatalog, state.isolate, isolatedExtraId, state.selected, state.visible, hiddenIds, hiddenExtraIds, linkedIds, peelLevel, showLigaments]);
 
   const results = useMemo(() => {
     if (!atlas) return [];
@@ -520,6 +580,15 @@ export default function Home() {
       .slice(0, 15);
   }, [query, extraCatalog]);
 
+  const modelQuizTimerRef = useRef<number | null>(null);
+  const clearModelQuizTimer = () => {
+    if (modelQuizTimerRef.current !== null) {
+      window.clearTimeout(modelQuizTimerRef.current);
+      modelQuizTimerRef.current = null;
+    }
+  };
+  useEffect(() => () => clearModelQuizTimer(), []);
+
   const applyRegionalPreset = (preset: RegionalPreset) => {
     pushHistory();
     setPeelLevel(0);
@@ -547,13 +616,14 @@ export default function Home() {
     setPanel(null);
   };
 
-  const advanceModelQuiz = (nextIndex: number) => {
+  const advanceModelQuiz = (nextIndex: number, currentScore: number) => {
+    clearModelQuizTimer();
     if (nextIndex >= MODEL_QUIZ_BANK.length) {
       setModelQuizFeedback({
         ok: true,
-        msg: `🎉 全身 3D 实操指认考核完成！共答对 ${modelQuizScore + 1}/${MODEL_QUIZ_BANK.length} 题。`,
+        msg: `🎉 全身 3D 实操指认考核完成！共答对 ${currentScore}/${MODEL_QUIZ_BANK.length} 题。`,
       });
-      setTimeout(() => {
+      modelQuizTimerRef.current = window.setTimeout(() => {
         setModelQuizIdx(null);
         setModelQuizFeedback(null);
       }, 2400);
@@ -566,6 +636,7 @@ export default function Home() {
   };
 
   const startModelQuiz = () => {
+    clearModelQuizTimer();
     const first = MODEL_QUIZ_BANK[0];
     setModelQuizIdx(0);
     setModelQuizScore(0);
@@ -584,10 +655,12 @@ export default function Home() {
     if (!item) return;
     const hit = matchesModelQuizTarget(item, enName, zhName);
     if (hit) {
-      setModelQuizScore((sc) => sc + 1);
+      const nextScore = modelQuizScore + 1;
+      setModelQuizScore(nextScore);
       setModelQuizFeedback({ ok: true, msg: `✓ 精准定位【${item.targetNameZh}】！${item.explanation}` });
       const nextIdx = modelQuizIdx + 1;
-      setTimeout(() => advanceModelQuiz(nextIdx), 1150);
+      clearModelQuizTimer();
+      modelQuizTimerRef.current = window.setTimeout(() => advanceModelQuiz(nextIdx, nextScore), 1150);
     } else {
       const picked = zhName || enName;
       setModelQuizFeedback({ ok: false, msg: `✕ 点中了「${picked}」· 提示：${item.hint}` });
@@ -1962,7 +2035,7 @@ export default function Home() {
                 <button
                   type="button"
                   className="tcm-theme-pill"
-                  onClick={() => advanceModelQuiz(modelQuizIdx + 1)}
+                  onClick={() => advanceModelQuiz(modelQuizIdx + 1, modelQuizScore)}
                 >
                   跳过
                 </button>
@@ -1971,6 +2044,7 @@ export default function Home() {
                   className="tcm-close"
                   style={{ width: 24, height: 24 }}
                   onClick={() => {
+                    clearModelQuizTimer();
                     setModelQuizIdx(null);
                     setModelQuizFeedback(null);
                   }}

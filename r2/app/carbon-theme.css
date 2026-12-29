@@ -1380,6 +1380,25 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
   gap: 6px;
   width: min(94vw, 680px);
   pointer-events: none !important;
+  transition: top 180ms ease;
+}
+.studio.ar-active .top-hud-stack {
+  top: max(130px, calc(env(safe-area-inset-top) + 124px));
+}
+.draw-toolbar {
+  position: fixed;
+  top: max(68px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 94vw;
 }
 .top-hud-stack > .linked-banner,
 .top-hud-stack > .bone-quiz-bar,
@@ -1488,6 +1507,16 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
     top: calc(max(10px, env(safe-area-inset-top)) + 170px) !important;
     width: calc(100vw - 20px) !important;
   }
+  .studio.ar-active .top-hud-stack {
+    top: calc(max(10px, env(safe-area-inset-top)) + 282px) !important;
+  }
+  .draw-toolbar {
+    top: calc(max(10px, env(safe-area-inset-top)) + 170px) !important;
+    width: calc(100vw - 20px) !important;
+    border-radius: 16px !important;
+    padding: 7px 10px !important;
+    gap: 6px !important;
+  }
   .ar-hud-bar {
     top: calc(max(10px, env(safe-area-inset-top)) + 170px) !important;
     width: calc(100vw - 20px) !important;
@@ -1541,7 +1570,7 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
 .layers-panel, .detail-sheet, .search-panel, .about-sheet, .clip-panel, .study-panel,
 .selection-action-bar, .needle-radar-card, .extra-landmark-card, .bone-quiz-bar,
 .linked-banner, .caliper-hud-bar, .books-lightbox,
-.ar-hud-bar, .pin-popover, .internal-meridian-banner, .flash-toast, .live-hud-bar {
+.ar-hud-bar, .pin-popover, .internal-meridian-banner, .flash-toast, .live-hud-bar, .draw-toolbar {
   pointer-events: auto !important;
 }
 

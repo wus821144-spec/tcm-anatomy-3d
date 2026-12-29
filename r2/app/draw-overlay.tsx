@@ -26,6 +26,7 @@ export function DrawAnnotationOverlay({
   const [color, setColor] = useState('#f59e0b');
   const [lineWidth, setLineWidth] = useState(3.5);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
+  const strokesRef = useRef<Stroke[]>([]);
   const drawingRef = useRef<Stroke | null>(null);
   const [snapTip, setSnapTip] = useState('');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -55,6 +56,11 @@ export function DrawAnnotationOverlay({
   };
 
   useEffect(() => {
+    strokesRef.current = strokes;
+    redraw(strokes);
+  }, [strokes]);
+
+  useEffect(() => {
     if (!active) {
       setPreviewUrl(null);
       return;
@@ -66,17 +72,13 @@ export function DrawAnnotationOverlay({
       cv.width = window.innerWidth * dpr;
       cv.height = window.innerHeight * dpr;
       const ctx = cv.getContext('2d');
-      ctx?.scale(dpr, dpr);
-      redraw(strokes);
+      ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+      redraw(strokesRef.current, drawingRef.current);
     };
     resize();
     window.addEventListener('resize', resize);
     return () => window.removeEventListener('resize', resize);
   }, [active]);
-
-  useEffect(() => {
-    redraw(strokes);
-  }, [strokes]);
 
   if (!active) return null;
 
@@ -97,10 +99,10 @@ export function DrawAnnotationOverlay({
       // Subtle academic watermark
       ctx.fillStyle = 'rgba(248, 250, 252, 0.78)';
       ctx.font = `bold ${Math.max(14, Math.round(w * 0.014))}px system-ui, sans-serif`;
-      ctx.fillText('岐黄3D解剖 Pro 2.5 · 教学标注图', 20, h - 20);
+      ctx.fillText('岐黄3D解剖 Pro 4.0 · 教学标注图', 20, h - 20);
 
       const url = out.toDataURL('image/png');
-      const filename = `anatomy-pro25-note-${Date.now()}.png`;
+      const filename = `anatomy-pro40-note-${Date.now()}.png`;
 
       // Try native Web Share API on Android / mobile WebView first
       let shared = false;
@@ -110,7 +112,7 @@ export function DrawAnnotationOverlay({
           if (blob) {
             const file = new File([blob], filename, { type: 'image/png' });
             if ((navigator as any).canShare?.({ files: [file] })) {
-              await (navigator as any).share({ files: [file], title: '岐黄3D解剖 Pro 2.5 标注图' });
+              await (navigator as any).share({ files: [file], title: '岐黄3D解剖 Pro 4.0 标注图' });
               shared = true;
             }
           }
@@ -156,7 +158,7 @@ export function DrawAnnotationOverlay({
         onPointerMove={(e) => {
           if (!drawingRef.current) return;
           drawingRef.current.points.push({ x: e.clientX, y: e.clientY });
-          redraw(strokes, drawingRef.current);
+          redraw(strokesRef.current, drawingRef.current);
         }}
         onPointerUp={() => {
           if (drawingRef.current && drawingRef.current.points.length > 1) {
@@ -165,26 +167,13 @@ export function DrawAnnotationOverlay({
           }
           drawingRef.current = null;
         }}
+        onPointerCancel={() => {
+          drawingRef.current = null;
+          redraw(strokesRef.current);
+        }}
       />
 
-      <div
-        className="glass"
-        style={{
-          position: 'fixed',
-          top: 'max(68px, env(safe-area-inset-top))',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          pointerEvents: 'auto',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '8px 12px',
-          borderRadius: 999,
-          flexWrap: 'wrap',
-          justifyContent: 'center',
-          maxWidth: '94vw',
-        }}
-      >
+      <div className="draw-toolbar glass">
         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent-hex)' }}>3D 画笔模式</span>
         {PEN_COLORS.map((c) => (
           <button
@@ -241,7 +230,7 @@ export function DrawAnnotationOverlay({
           <div className="books-lightbox-inner" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 720 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <div>
-                <div className="tcm-eyebrow">岐黄3D解剖 Pro 2.5 · 高清标注导出</div>
+                <div className="tcm-eyebrow">岐黄3D解剖 Pro 4.0 · 高清标注导出</div>
                 <strong style={{ fontSize: 14 }}>桌面端已自动下载；手机端可长按下方图片保存或截图分享</strong>
               </div>
               <button type="button" className="tcm-close" onClick={() => setPreviewUrl(null)}>

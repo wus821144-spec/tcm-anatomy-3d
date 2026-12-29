@@ -64,6 +64,15 @@ jobs:
         run: |
           cd /tmp/atlas-r2
           npm ci --legacy-peer-deps
+          mkdir -p public/draco
+          cp -f node_modules/three/examples/jsm/libs/draco/gltf/draco_decoder.js \
+                node_modules/three/examples/jsm/libs/draco/gltf/draco_decoder.wasm \
+                node_modules/three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js \
+                public/draco/
+          for f in public/models/z_*.glb; do
+            npx --yes -p @gltf-transform/cli -p draco3dgltf gltf-transform draco "$f" "$f" --method edgebreaker
+          done
+          ls -lh public/models/z_*.glb
           npx tsc --noEmit
           npm run build
           npm install @capacitor/core @capacitor/cli @capacitor/android --legacy-peer-deps
