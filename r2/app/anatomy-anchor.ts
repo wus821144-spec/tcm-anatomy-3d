@@ -7,6 +7,10 @@ export interface RegionalAnchors {
   pelvis: T.Box3;
   thorax: T.Box3;
   osteoCore: T.Box3;
+  leftArmBox: T.Box3;
+  rightArmBox: T.Box3;
+  leftLegBox: T.Box3;
+  rightLegBox: T.Box3;
   spineZ: number;
   sternumZ: number;
   shoulderL: T.Vector3;
@@ -213,6 +217,23 @@ export function buildRegionalAnchors(atlas: any, bounds: T.Box3[]): RegionalAnch
   const legL = makeLegChain(femurL, patellaL, shinL, footL, 1);
   const legR = makeLegChain(femurR, patellaR, shinR, footR, -1);
 
+  const leftArmBox = new T.Box3();
+  if (!humerusL.isEmpty()) leftArmBox.union(humerusL);
+  if (!forearmL.isEmpty()) leftArmBox.union(forearmL);
+  if (!handL.isEmpty()) leftArmBox.union(handL);
+  const rightArmBox = new T.Box3();
+  if (!humerusR.isEmpty()) rightArmBox.union(humerusR);
+  if (!forearmR.isEmpty()) rightArmBox.union(forearmR);
+  if (!handR.isEmpty()) rightArmBox.union(handR);
+  const leftLegBox = new T.Box3();
+  if (!femurL.isEmpty()) leftLegBox.union(femurL);
+  if (!shinL.isEmpty()) leftLegBox.union(shinL);
+  if (!footL.isEmpty()) leftLegBox.union(footL);
+  const rightLegBox = new T.Box3();
+  if (!femurR.isEmpty()) rightLegBox.union(femurR);
+  if (!shinR.isEmpty()) rightLegBox.union(shinR);
+  if (!footR.isEmpty()) rightLegBox.union(footR);
+
   return {
     body,
     torso,
@@ -220,6 +241,10 @@ export function buildRegionalAnchors(atlas: any, bounds: T.Box3[]): RegionalAnch
     pelvis,
     thorax,
     osteoCore,
+    leftArmBox,
+    rightArmBox,
+    leftLegBox,
+    rightLegBox,
     spineZ,
     sternumZ,
     shoulderL: armL.sh,
@@ -231,7 +256,7 @@ export function buildRegionalAnchors(atlas: any, bounds: T.Box3[]): RegionalAnch
     handTipL: armL.tip,
     handTipR: armR.tip,
     hipL: legL.hp,
-    hipR: legR.hp,
+    hipR: legL.hp.clone().setX(legR.hp.x).setY(legR.hp.y).setZ(legR.hp.z),
     kneeL: legL.kn,
     kneeR: legR.kn,
     ankleL: legL.an,

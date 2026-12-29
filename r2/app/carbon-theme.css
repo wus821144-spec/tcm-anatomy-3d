@@ -1,5 +1,5 @@
 /* ============================================================
-   岐黄3D解剖 Pro 2.5 · Dual-Mode Flagship Medical Design System
+   岐黄3D解剖 Pro 3.0 · Dual-Mode Flagship Medical Design System
    Supports: Carbon Dark (4 Accents) + Clinical Light (Ivory)
    ============================================================ */
 
@@ -203,7 +203,7 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  bottom: calc(96px + env(safe-area-inset-bottom));
+  bottom: calc(174px + env(safe-area-inset-bottom));
   z-index: 41;
   max-width: min(94vw, 720px);
   border-radius: 18px;
@@ -255,7 +255,7 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
 .needle-radar-card {
   position: fixed;
   left: 292px;
-  bottom: calc(104px + env(safe-area-inset-bottom));
+  bottom: calc(174px + env(safe-area-inset-bottom));
   z-index: 43;
   width: min(335px, calc(100vw - 380px));
   max-height: 50dvh;
@@ -298,7 +298,7 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
 
 .tcm-floating-point {
   right: 76px !important;
-  bottom: 104px !important;
+  bottom: 174px !important;
 }
 
 .linked-banner {
@@ -337,7 +337,7 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
   right: 82px;
   left: auto;
   transform: none;
-  bottom: calc(44px + env(safe-area-inset-bottom));
+  bottom: calc(174px + env(safe-area-inset-bottom));
   z-index: 45;
   width: min(365px, calc(100vw - 110px));
   max-height: 46dvh;
@@ -841,6 +841,532 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
   color: #0284c7;
 }
 
+/* ============================================================
+   Pro 3.0 Components: AR Pass-Through, Multi-Planar CT Hotspots,
+   Oblique Clipping & Cut-Organ Scanner, Internal Meridian Banner,
+   3D Spatial Pin Popover, SM-2 Flashcards & Wrong-Answer Notebook
+   ============================================================ */
+
+/* AR Pass-Through Stage & Floating HUD */
+.studio.ar-active .scene {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+}
+[data-surface-theme="light"] .studio.ar-active .identity h1,
+[data-surface-theme="light"] .studio.ar-active .identity .eyebrow {
+  color: #f8fafc !important;
+  text-shadow: 0 1px 8px rgba(2, 6, 23, 0.85);
+}
+[data-surface-theme="light"] .studio.ar-active .identity-meta {
+  color: #cbd5e1 !important;
+  text-shadow: 0 1px 6px rgba(2, 6, 23, 0.85);
+}
+[data-surface-theme="light"] .studio.ar-active .identity h1 .edition {
+  color: #34d399 !important;
+  border-color: rgba(52, 211, 153, 0.55) !important;
+  background: rgba(5, 10, 22, 0.55);
+}
+[data-surface-theme="light"] .studio.ar-active .studio-footer,
+[data-surface-theme="light"] .studio.ar-active .studio-footer button {
+  color: #e2e8f0 !important;
+  text-shadow: 0 1px 6px rgba(2, 6, 23, 0.85);
+}
+[data-surface-theme="light"] .studio.ar-active .anatomy-choice [data-slot="select-trigger"] {
+  background: rgba(8, 12, 20, 0.78) !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+.ar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: #030712;
+}
+.ar-video-feed {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ar-fallback-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 50% 42%, #0c192c 0%, #050a14 68%, #02040a 100%);
+  overflow: hidden;
+}
+.ar-grid-plane {
+  position: absolute;
+  inset: -40% -20% -20% -20%;
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.16) 1px, transparent 1px);
+  background-size: 46px 46px;
+  transform: perspective(640px) rotateX(62deg) translateY(22%);
+  opacity: 0.75;
+}
+.ar-reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 240px;
+  height: 240px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px dashed rgba(16, 185, 129, 0.45);
+  box-shadow: 0 0 60px rgba(16, 185, 129, 0.14) inset;
+}
+.ar-hud-bar {
+  position: fixed;
+  top: max(70px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 46;
+  max-width: min(94vw, 720px);
+  padding: 8px 14px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-color: rgba(16, 185, 129, 0.55) !important;
+}
+.ar-hud-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.ar-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
+}
+.ar-live-dot.sim {
+  background: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
+}
+.ar-xr-chip {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.22);
+  color: #34d399;
+}
+.ar-hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Multi-Planar CT Switcher & Interactive Organ Hotspots */
+.slice-plane-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.slice-plane-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel-item-bg);
+  color: var(--text-body);
+  cursor: pointer;
+}
+.slice-plane-tab.active {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
+  color: #38bdf8;
+}
+[data-surface-theme="light"] .slice-plane-tab.active {
+  background: rgba(14, 165, 233, 0.16);
+  color: #0369a1;
+}
+.slice-hotspot-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px 2px 4px;
+  border-radius: 999px;
+  background: rgba(5, 10, 22, 0.84);
+  border: 1px solid rgba(56, 189, 248, 0.78);
+  color: #f8fafc;
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+  z-index: 3;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+.slice-hotspot-pin:hover {
+  background: rgba(14, 165, 233, 0.92);
+  border-color: #ffffff;
+  z-index: 5;
+}
+.slice-hotspot-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 6px #38bdf8;
+}
+.slice-hotspot-lbl {
+  line-height: 1;
+}
+.slice-hotspot-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.slice-hotspot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.12);
+  color: #38bdf8;
+  cursor: pointer;
+}
+[data-surface-theme="light"] .slice-hotspot-chip {
+  color: #0369a1;
+  background: rgba(14, 165, 233, 0.12);
+}
+
+/* Oblique Clipping & Cut-Plane Organ Scanner */
+.clip-oblique-box {
+  padding-top: 6px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.24);
+}
+.oblique-subgrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+.oblique-lbl {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+.oblique-lbl b {
+  color: var(--accent-hex);
+  font-family: ui-monospace, monospace;
+}
+.cut-organs-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--panel-item-bg);
+  border: 1px solid var(--border);
+}
+.cut-organs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+  max-height: 92px;
+  overflow-y: auto;
+}
+.cut-organ-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--text-strong);
+  cursor: pointer;
+}
+.cut-organ-chip em {
+  font-style: normal;
+  font-size: 9.5px;
+  opacity: 0.72;
+}
+
+/* 3D Internal Meridian Organ Pathway Banner */
+.internal-meridian-banner {
+  position: fixed;
+  top: max(70px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 43;
+  width: min(92vw, 560px);
+  padding: 9px 14px;
+  border-radius: 16px;
+  border-color: rgba(250, 204, 21, 0.48) !important;
+}
+.imb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.imb-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.imb-badge.belong {
+  background: rgba(250, 204, 21, 0.22);
+  color: #facc15;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+}
+.imb-badge.connect {
+  background: rgba(56, 189, 248, 0.20);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+[data-surface-theme="light"] .imb-badge.belong {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.16);
+}
+[data-surface-theme="light"] .imb-badge.connect {
+  color: #0369a1;
+  background: rgba(14, 165, 233, 0.16);
+}
+.imb-select {
+  font-size: 11.5px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-item-bg);
+  color: var(--text-strong);
+  outline: none;
+}
+.imb-quote {
+  margin: 5px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-body);
+}
+
+/* Flashcard Saved Toast */
+.flash-toast {
+  position: fixed;
+  bottom: 106px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 62;
+  padding: 7px 14px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  border-color: var(--accent-border) !important;
+  color: var(--accent-text) !important;
+}
+
+/* 3D Custom Spatial Pin Editor/Viewer Popover */
+.pin-popover {
+  position: fixed;
+  right: 76px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 56;
+  width: min(92vw, 344px);
+  padding: 14px;
+  border-radius: 16px;
+  border-color: rgba(244, 63, 94, 0.45) !important;
+}
+.pin-popover button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.pin-input,
+.pin-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--panel-item-bg);
+  color: var(--text-strong);
+  font-size: 12.5px;
+  padding: 7px 10px;
+  outline: none;
+  margin-bottom: 7px;
+  font-family: inherit;
+}
+.pin-input:focus,
+.pin-textarea:focus {
+  border-color: var(--accent-hex);
+}
+.pin-color-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.pin-color-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.pin-color-dot.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px var(--accent-hex);
+}
+
+/* SM-2 Spaced-Repetition Flashcards & Wrong-Answer Notebook */
+.fc-panel-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--panel-item-bg);
+  border: 1px solid var(--border);
+}
+.fc-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.fc-subtabs {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.fc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fc-add-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px;
+  border-radius: 10px;
+  background: var(--glass-bg);
+  border: 1px solid var(--border);
+}
+.fc-add-box input,
+.fc-add-box textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-item-bg);
+  color: var(--text-strong);
+  font-size: 12px;
+  padding: 6px 9px;
+  font-family: inherit;
+}
+.fc-card {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--glass-bg);
+  border: 1px solid var(--accent-border);
+}
+.fc-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.fc-cat-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border: 1px solid var(--accent-border);
+}
+.fc-front {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--text-strong);
+}
+.fc-back {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--border);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-body);
+  white-space: pre-line;
+}
+.fc-grade-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.fc-grade {
+  flex: 1;
+  min-width: 72px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fc-grade.again {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #f87171;
+}
+.fc-grade.hard {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+}
+.fc-grade.good {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.48);
+  color: #34d399;
+}
+[data-surface-theme="light"] .fc-grade.again { color: #b91c1c; }
+[data-surface-theme="light"] .fc-grade.hard { color: #b45309; }
+[data-surface-theme="light"] .fc-grade.good { color: #047857; }
+.fc-wrong-item {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--glass-bg);
+  border: 1px solid rgba(239, 68, 68, 0.28);
+}
+.fc-wrong-item.mastered {
+  opacity: 0.68;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
 /* Transparent HUD wrappers must never block 3D OrbitControls gestures */
 .hud, .hud-top, .top-bar, .studio > header, .vignette {
   pointer-events: none !important;
@@ -849,8 +1375,10 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
 .top-actions, .top-actions button,
 .identity select, .identity button, .anatomy-choice,
 .bottom-dock, .bottom-dock *,
-.layers-panel, .detail-sheet, .search-panel, .about-sheet, .clip-panel,
-.selection-action-bar, .needle-radar-card, .extra-landmark-card, .bone-quiz-bar, .linked-banner, .caliper-hud-bar, .books-lightbox {
+.layers-panel, .detail-sheet, .search-panel, .about-sheet, .clip-panel, .study-panel,
+.selection-action-bar, .needle-radar-card, .extra-landmark-card, .bone-quiz-bar,
+.linked-banner, .caliper-hud-bar, .books-lightbox,
+.ar-hud-bar, .pin-popover, .internal-meridian-banner, .flash-toast {
   pointer-events: auto !important;
 }
 

@@ -477,6 +477,7 @@ export interface StudyBookmark {
     axial: { enabled: boolean; value: number; flip: boolean };
     sagittal: { enabled: boolean; value: number; flip: boolean };
     coronal: { enabled: boolean; value: number; flip: boolean };
+    oblique?: { enabled: boolean; pitch: number; yaw: number; value: number; flip: boolean };
   };
 }
 

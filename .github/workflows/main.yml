@@ -1,4 +1,4 @@
-name: Build Anatomy Pro 2.5 APK
+name: Build Anatomy Pro 3.0 APK
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - name: Checkout 岐黄3D解剖 Pro 2.5 Overlay, Offline Books & CT Slices
+      - name: Checkout 岐黄3D解剖 Pro 3.0 Overlay, Offline Books & Multi-Planar CT Slices
         uses: actions/checkout@v4
 
       - name: Setup Node.js 22
@@ -33,7 +33,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y blender unzip python3-numpy
 
-      - name: Clone Pinned Dual-Sex Open-Source Base & Run Pro 2.5 Assembler
+      - name: Clone Pinned Dual-Sex Open-Source Base & Run Pro 3.0 Assembler
         run: |
           rm -rf /tmp/atlas-r2 /tmp/zh-bp3d
           git clone https://github.com/slorksmo/Human-Atlas.git /tmp/atlas-r2
@@ -55,7 +55,7 @@ jobs:
             /tmp/atlas-r2/public/data
           ls -lh /tmp/atlas-r2/public/models/z_*.glb /tmp/atlas-r2/public/data/z_meta.json
 
-      - name: Typecheck, Bundle & Build Signed Anatomy Pro 2.5 APK
+      - name: Typecheck, Bundle & Build Signed Anatomy Pro 3.0 APK
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
@@ -92,14 +92,14 @@ jobs:
             KS_KPASS="$KS_PASS"
             keytool -genkeypair -v -keystore /tmp/tcm_release.jks -storepass "$KS_PASS" \
               -alias "$KS_ALIAS" -keypass "$KS_KPASS" -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=AnatomyPro25, OU=TCM, O=OfflineAtlas, L=CN, S=CN, C=CN"
+              -dname "CN=AnatomyPro30, OU=TCM, O=OfflineAtlas, L=CN, S=CN, C=CN"
           fi
           KS_PASS="$KS_PASS" KS_ALIAS="$KS_ALIAS" KS_KPASS="$KS_KPASS" python3 - << 'PY'
           import os, re
           p = "android/app/build.gradle"
           s = open(p).read()
-          s = re.sub(r"versionCode\s+\d+", "versionCode 250", s)
-          s = re.sub(r'versionName\s+"[^"]*"', 'versionName "2.5.0"', s)
+          s = re.sub(r"versionCode\s+\d+", "versionCode 300", s)
+          s = re.sub(r'versionName\s+"[^"]*"', 'versionName "3.0.0"', s)
           sc = (
               "    signingConfigs {\n"
               "        release {\n"
@@ -121,12 +121,25 @@ jobs:
           s = re.sub(r"([ \t]*)buildTypes\s*\{", lambda m: sc + m.group(0), s, count=1)
           s = re.sub(r"(buildTypes\s*\{\s*release\s*\{)", r"\1\n            signingConfig signingConfigs.release", s, count=1)
           open(p, "w").write(s)
+
+          mf = "android/app/src/main/AndroidManifest.xml"
+          if os.path.exists(mf):
+              ms = open(mf, encoding="utf-8").read()
+              if "android.permission.CAMERA" not in ms:
+                  ms = ms.replace(
+                      "<application",
+                      '    <uses-permission android:name="android.permission.CAMERA" />\n'
+                      '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n'
+                      "    <application",
+                      1,
+                  )
+                  open(mf, "w", encoding="utf-8").write(ms)
           PY
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease
           APK_RAW=app/build/outputs/apk/release/app-release.apk
-          APK_OUT=app/build/outputs/apk/release/Anatomy-Pro-2.5.0.apk
+          APK_OUT=app/build/outputs/apk/release/Anatomy-Pro-3.0.0.apk
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           cp "$APK_RAW" "$APK_OUT"
           "$BUILD_TOOLS"/zipalign -c -p 4 "$APK_OUT"
@@ -135,9 +148,9 @@ jobs:
           grep -q "v1 scheme.*: true" /tmp/verify.log && grep -q "v2 scheme.*: true" /tmp/verify.log && grep -q "v3 scheme.*: true" /tmp/verify.log && echo "v1=true, v2=true, v3=true verified"
           ls -lh "$APK_OUT"
 
-      - name: Upload Signed Anatomy Pro 2.5.0 APK
+      - name: Upload Signed Anatomy Pro 3.0.0 APK
         uses: actions/upload-artifact@v4
         with:
-          name: Anatomy-Pro-2.5.0-apk
-          path: /tmp/atlas-r2/android/app/build/outputs/apk/release/Anatomy-Pro-2.5.0.apk
+          name: Anatomy-Pro-3.0.0-apk
+          path: /tmp/atlas-r2/android/app/build/outputs/apk/release/Anatomy-Pro-3.0.0.apk
           compression-level: 0

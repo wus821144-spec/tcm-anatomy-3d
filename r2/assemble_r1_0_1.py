@@ -127,10 +127,10 @@ if os.path.isdir(slices_src):
     if os.path.exists(slices_dst):
         shutil.rmtree(slices_dst)
     shutil.copytree(slices_src, slices_dst)
-    slice_count = len(glob.glob(f"{slices_dst}/slice_*"))
-    print(f"[ok] Copied {slice_count} offline axial CT/anatomy slices -> {slices_dst}")
+    slice_count = len([f for f in os.listdir(slices_dst) if f.endswith((".png", ".jpg", ".jpeg"))])
+    print(f"[ok] Copied {slice_count} offline multi-planar CT/anatomy slices -> {slices_dst}")
 
-# 6. Copy complete modular R2 Pro 2.5 TypeScript/React/CSS overlay directly (no brittle regex patching!)
+# 6. Copy complete modular R2 Pro 3.0 TypeScript/React/CSS overlay directly (no brittle regex patching!)
 copied = []
 for src in sorted(glob.glob("r2/app/*")):
     if os.path.isfile(src):
@@ -194,11 +194,11 @@ if os.path.exists(an_p):
         at = re.sub(rf"(name|label)\s*:\s*(['\"]){re.escape(en)}\2", rf"\1:'{zh}'", at)
     open(an_p, "w", encoding="utf-8").write(at)
 
-# Update web/index.html title to Chinese Pro 2.5
+# Update web/index.html title to Chinese Pro 3.0
 idx_html = f"{ATLAS_DIR}/web/index.html"
 if os.path.exists(idx_html):
     hs = open(idx_html, "r", encoding="utf-8").read()
-    hs = re.sub(r"<title>.*?</title>", "<title>岐黄3D解剖 Pro 2.5 · 全离线中西医解剖典藏版</title>", hs, flags=re.S)
+    hs = re.sub(r"<title>.*?</title>", "<title>岐黄3D解剖 Pro 3.0 · 全离线中西医解剖旗舰版</title>", hs, flags=re.S)
     open(idx_html, "w", encoding="utf-8").write(hs)
 
-print(f"[ok] Assembled 岐黄3D解剖 Pro 2.5 cleanly ({len(copied)} modules, zh_dict={len(zh_map)} entries)")
+print(f"[ok] Assembled 岐黄3D解剖 Pro 3.0 cleanly ({len(copied)} modules, zh_dict={len(zh_map)} entries)")

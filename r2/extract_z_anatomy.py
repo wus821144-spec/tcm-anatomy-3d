@@ -462,9 +462,83 @@ def main():
                 "ta2": lookup.get("ta2") or "",
             }
 
+    def match_bones(pat):
+        return [
+            o for o in bpy.data.objects
+            if o.type == "MESH" and o.data and len(o.data.polygons) > 0
+            and not is_junk_obj(o, allow_curve=False)
+            and re.match(pat, o.name, re.I)
+        ]
+
+    def simple_bounds_yup(objs_list):
+        if not objs_list:
+            return None
+        mn = [1e9, 1e9, 1e9]
+        mx = [-1e9, -1e9, -1e9]
+        for o in objs_list:
+            mw = o.matrix_world
+            for corner in o.bound_box:
+                wp = mw @ Vector(corner)
+                yp = [wp.x, wp.z, -wp.y]
+                for idx in range(3):
+                    if yp[idx] < mn[idx]:
+                        mn[idx] = yp[idx]
+                    if yp[idx] > mx[idx]:
+                        mx[idx] = yp[idx]
+        return {
+            "min": [round(v, 5) for v in mn],
+            "max": [round(v, 5) for v in mx],
+            "center": [round((mn[i] + mx[i]) * 0.5, 5) for i in range(3)],
+            "size": [round(max(1e-4, mx[i] - mn[i]), 5) for i in range(3)],
+        }
+
+    reg_head = simple_bounds_yup(match_bones(r"^(frontal|parietal|occipital|temporal|mandible|maxilla)( bone)?(\.[lr])?$"))
+    reg_thorax = simple_bounds_yup(match_bones(r"^(body of sternum|manubrium of sternum|clavicle|scapula|.*rib)(\.[lr])?$"))
+    reg_pelvis = simple_bounds_yup(match_bones(r"^(hip bone|sacrum|coccyx)(\.[lr])?$"))
+    hum_l = simple_bounds_yup(match_bones(r"^humerus\.l$"))
+    hum_r = simple_bounds_yup(match_bones(r"^humerus\.r$"))
+    fore_l = simple_bounds_yup(match_bones(r"^(radius|ulna)\.l$"))
+    fore_r = simple_bounds_yup(match_bones(r"^(radius|ulna)\.r$"))
+    fem_l = simple_bounds_yup(match_bones(r"^femur\.l$"))
+    fem_r = simple_bounds_yup(match_bones(r"^femur\.r$"))
+    shin_l = simple_bounds_yup(match_bones(r"^(tibia|fibula)\.l$"))
+    shin_r = simple_bounds_yup(match_bones(r"^(tibia|fibula)\.r$"))
+    reg_left_arm = simple_bounds_yup(match_bones(r"^(humerus|radius|ulna)\.l$"))
+    reg_right_arm = simple_bounds_yup(match_bones(r"^(humerus|radius|ulna)\.r$"))
+    reg_left_leg = simple_bounds_yup(match_bones(r"^(femur|tibia|fibula)\.l$"))
+    reg_right_leg = simple_bounds_yup(match_bones(r"^(femur|tibia|fibula)\.r$"))
+
+    limb_anchors = {}
+    if hum_l and fore_l:
+        limb_anchors["shoulderL"] = [round(hum_l["min"][0] + hum_l["size"][0] * 0.3, 5), hum_l["max"][1], hum_l["center"][2]]
+        limb_anchors["wristL"] = [round(fore_l["max"][0] - fore_l["size"][0] * 0.22, 5), fore_l["min"][1], fore_l["center"][2]]
+    if hum_r and fore_r:
+        limb_anchors["shoulderR"] = [round(hum_r["max"][0] - hum_r["size"][0] * 0.3, 5), hum_r["max"][1], hum_r["center"][2]]
+        limb_anchors["wristR"] = [round(fore_r["min"][0] + fore_r["size"][0] * 0.22, 5), fore_r["min"][1], fore_r["center"][2]]
+    if fem_l and shin_l:
+        limb_anchors["hipL"] = [fem_l["center"][0], fem_l["max"][1], fem_l["center"][2]]
+        limb_anchors["ankleL"] = [shin_l["center"][0], shin_l["min"][1], shin_l["center"][2]]
+    if fem_r and shin_r:
+        limb_anchors["hipR"] = [fem_r["center"][0], fem_r["max"][1], fem_r["center"][2]]
+        limb_anchors["ankleR"] = [shin_r["center"][0], shin_r["min"][1], shin_r["center"][2]]
+
+    regional_bounds = {
+        k: v for k, v in {
+            "head": reg_head,
+            "thorax": reg_thorax,
+            "pelvis": reg_pelvis,
+            "leftArm": reg_left_arm,
+            "rightArm": reg_right_arm,
+            "leftLeg": reg_left_leg,
+            "rightLeg": reg_right_leg,
+        }.items() if v is not None
+    }
+
     meta_out = {
         "source": "Z-Anatomy (CC BY-SA 4.0)",
         "osteoBounds": osteo_bounds,
+        "regionalBounds": regional_bounds,
+        "limbAnchors": limb_anchors,
         "counts": {
             "ligaments": len(exp_lig),
             "lymphatic": len(exp_lymph),
@@ -477,7 +551,7 @@ def main():
     meta_path = os.path.join(OUT_DATA_DIR, "z_meta.json")
     with open(meta_path, "w", encoding="utf-8") as f:
         json.dump(meta_out, f, ensure_ascii=False)
-    print(f"[extract_z_anatomy] Wrote metadata -> {meta_path} ({meta_out['counts']})")
+    print(f"[extract_z_anatomy] Wrote metadata -> {meta_path} ({meta_out['counts']}, zones={len(regional_bounds)})")
 
 
 if __name__ == "__main__":

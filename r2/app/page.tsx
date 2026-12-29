@@ -5,6 +5,8 @@ import {
   Activity,
   ArrowUpRight,
   BookMarked,
+  BookmarkPlus,
+  Camera,
   CheckSquare,
   ChevronRight,
   Crosshair,
@@ -14,6 +16,7 @@ import {
   GraduationCap,
   Info,
   Layers3,
+  MapPin,
   Moon,
   Pause,
   Pencil,
@@ -21,10 +24,12 @@ import {
   RotateCcw,
   RotateCw,
   Ruler,
+  ScanSearch,
   Scissors,
   Search,
   Sparkles,
   Sun,
+  Trash2,
   Undo2,
   Volume2,
   X,
@@ -36,7 +41,7 @@ import { Switch } from '@/components/ui/switch';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 import AnatomyScene, { type ClippingConfig } from './scene';
-import type { CaliperMeasurement } from './r2-scene-core';
+import type { CaliperMeasurement, CutOrganHit } from './r2-scene-core';
 import {
   EDITIONS,
   SYSTEMS,
@@ -62,7 +67,19 @@ import { getChineseAnatomyExplanation } from './r2-bone-landmarks';
 import { RelatedPlatesStrip } from './books-library';
 import { DrawAnnotationOverlay } from './draw-overlay';
 import { lookupMuscleClinical } from './muscle-clinical-db';
-import { AxialSliceSyncCard } from './slice-sync-viewer';
+import { MultiPlanarSliceSyncCard, type SlicePlane } from './slice-sync-viewer';
+import { ArPassThroughLayer } from './ar-mode';
+import { FlashcardsReviewPanel } from './flashcards-panel';
+import { INTERNAL_MERIDIAN_DEFS } from './meridian-internal-paths';
+import {
+  addFlashcard,
+  addSpatialPin,
+  deleteSpatialPin,
+  loadSpatialPins,
+  recordWrongAnswer,
+  updateSpatialPin,
+  type SpatialPin3D,
+} from './study-flashcards';
 import {
   applySurfaceTheme,
   loadSavedSurfaceTheme,
@@ -80,8 +97,10 @@ const DEFAULT_CLIPPING: ClippingConfig = {
   axial: { enabled: false, value: 0.55, flip: false },
   sagittal: { enabled: false, value: 0.5, flip: false },
   coronal: { enabled: false, value: 0.5, flip: false },
+  oblique: { enabled: false, pitch: 30, yaw: 35, value: 0.5, flip: false },
 };
 
+const PIN_COLORS = ['#f43f5e', '#f59e0b', '#10b981', '#38bdf8', '#a855f7'];
 const PEEL_LABELS = ['完整视图', '剥离体表', '剥离肌层', '剥离血管淋巴', '剥离神经感官', '剥离脏腑韧带', '仅保留骨骼'];
 
 interface HistorySnapshot {
@@ -119,8 +138,10 @@ export default function Home() {
   const [query, setQuery] = useState('');
   const [chosen, setChosen] = useState<Concept | null>(null);
 
-  // Pro 2.5 Anatomical Dissection & Rendering State
+  // Pro 3.0 Anatomical Dissection, AR, Oblique Clipping, 3D Pins & Rendering State
   const [surfaceTheme, setSurfaceTheme] = useState<SurfaceTheme>(() => loadSavedSurfaceTheme());
+  const [arMode, setArMode] = useState(false);
+  const [arXray, setArXray] = useState(false);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [fadedIds, setFadedIds] = useState<string[]>([]);
   const [isolatedExtraId, setIsolatedExtraId] = useState<string>('');
@@ -131,6 +152,8 @@ export default function Home() {
   const [multiSelect, setMultiSelect] = useState(false);
   const [peelLevel, setPeelLevel] = useState(0);
   const [clipping, setClipping] = useState<ClippingConfig>(DEFAULT_CLIPPING);
+  const [scanCutSeq, setScanCutSeq] = useState(0);
+  const [cutOrgans, setCutOrgans] = useState<CutOrganHit[]>([]);
   const [drawActive, setDrawActive] = useState(false);
   const [caliperMode, setCaliperMode] = useState(false);
   const [caliperClearSeq, setCaliperClearSeq] = useState(0);
@@ -141,14 +164,31 @@ export default function Home() {
     fromLabel: '',
     toLabel: '',
   });
+
+  // 3D Custom Spatial Text Pins State
+  const [pinMode, setPinMode] = useState(false);
+  const [customPins, setCustomPins] = useState<SpatialPin3D[]>(() => loadSpatialPins('male'));
+  const [pendingPin, setPendingPin] = useState<{
+    pos: [number, number, number];
+    normal: [number, number, number];
+    suggestedTitle: string;
+  } | null>(null);
+  const [activePin, setActivePin] = useState<SpatialPin3D | null>(null);
+  const [pinDraftTitle, setPinDraftTitle] = useState('');
+  const [pinDraftNote, setPinDraftNote] = useState('');
+  const [pinDraftColor, setPinDraftColor] = useState('#f43f5e');
+  const [flashRefresh, setFlashRefresh] = useState(0);
+  const [flashToast, setFlashToast] = useState('');
+
   const pendingBookmarkRef = useRef<StudyBookmark | null>(null);
   const [undoStack, setUndoStack] = useState<HistorySnapshot[]>([]);
   const [redoStack, setRedoStack] = useState<HistorySnapshot[]>([]);
 
-  // TCM, Z-Anatomy, Bone Landmarks & Acupuncture Simulator State
+  // TCM, Z-Anatomy, Internal Meridians, Bone Landmarks & Acupuncture Simulator State
   const [zhDict, setZhDict] = useState<BilingualMap>({});
   const [points3D, setPoints3D] = useState<Point3D[]>([]);
   const [showPoints3D, setShowPoints3D] = useState(false);
+  const [showInternalMeridian, setShowInternalMeridian] = useState(false);
   const [showLigaments, setShowLigaments] = useState(false);
   const [showBCun, setShowBCun] = useState(false);
   const [activeMeridian, setActiveMeridian] = useState<string>('全部');
@@ -179,8 +219,8 @@ export default function Home() {
   const [boneQuiz, setBoneQuiz] = useState<string>('');
   const pinsRef = useRef<any[]>([]);
 
-  // Study Tours & Quiz State
-  const [studyView, setStudyView] = useState<'list' | 'tour' | 'quiz'>('list');
+  // Study Tours, Quizzes & Flashcards State
+  const [studyView, setStudyView] = useState<'list' | 'tour' | 'quiz' | 'flashcards'>('list');
   const [activeTour, setActiveTour] = useState<Tour | null>(null);
   const [tourStep, setTourStep] = useState(0);
   const [quizIndex, setQuizIndex] = useState(0);
@@ -190,6 +230,12 @@ export default function Home() {
 
   const source = edition_(sex, language);
   const tooth = chosen ? toothBySourceName(chosen.name) : undefined;
+
+  const notifyFlashSaved = (msg: string) => {
+    setFlashRefresh((n) => n + 1);
+    setFlashToast(msg);
+    setTimeout(() => setFlashToast(''), 1800);
+  };
 
   const applyBookmarkNow = (bm: StudyBookmark) => {
     setState((s) => ({
@@ -201,7 +247,16 @@ export default function Home() {
     setHiddenIds(bm.hiddenIds || []);
     setFadedIds(bm.fadedIds || []);
     setPeelLevel(bm.peelLevel ?? 0);
-    setClipping(bm.clipping ? { ...bm.clipping } : DEFAULT_CLIPPING);
+    setClipping(
+      bm.clipping
+        ? {
+            axial: { ...bm.clipping.axial },
+            sagittal: { ...bm.clipping.sagittal },
+            coronal: { ...bm.clipping.coronal },
+            oblique: bm.clipping.oblique ? { ...bm.clipping.oblique } : { ...DEFAULT_CLIPPING.oblique! },
+          }
+        : DEFAULT_CLIPPING
+    );
     if (typeof bm.showLigaments === 'boolean') setShowLigaments(bm.showLigaments);
     if (typeof bm.showPoints3D === 'boolean') setShowPoints3D(bm.showPoints3D);
     if (typeof bm.showBCun === 'boolean') setShowBCun(bm.showBCun);
@@ -243,6 +298,11 @@ export default function Home() {
     setLinkedBanner('');
     setPeelLevel(0);
     setCaliperMode(false);
+    setPinMode(false);
+    setPendingPin(null);
+    setActivePin(null);
+    setCustomPins(loadSpatialPins(sex));
+    setCutOrgans([]);
     setUndoStack([]);
     setRedoStack([]);
     setStudyView('list');
@@ -278,6 +338,9 @@ export default function Home() {
         setDetails(false);
       } else if (e.key === 'Escape') {
         setCaliperMode(false);
+        setPinMode(false);
+        setPendingPin(null);
+        setActivePin(null);
         setIsolatedExtraId('');
         setState((s) => (s.isolate ? { ...s, isolate: false } : s));
       }
@@ -473,7 +536,14 @@ export default function Home() {
     setPeelLevel(0);
     setCaliperMode(false);
     setCaliperInfo({ count: 0, distMm: 0, distCun: 0, fromLabel: '', toLabel: '' });
+    setPinMode(false);
+    setPendingPin(null);
+    setActivePin(null);
+    setCutOrgans([]);
     setClipping(DEFAULT_CLIPPING);
+    setShowInternalMeridian(false);
+    setArMode(false);
+    setArXray(false);
     setChosen(null);
     setDetails(false);
     setExtraInfo(null);
@@ -491,6 +561,79 @@ export default function Home() {
     if (next === 'study') {
       setStudyView('list');
       setActiveTour(null);
+    }
+  };
+
+  const handleJumpPlane = (plane: SlicePlane, normPos: number) => {
+    setClipping((prev) => ({
+      ...prev,
+      [plane]: { ...prev[plane], enabled: true, value: normPos },
+    }));
+  };
+
+  const handleFocusOrganQuery = (organQuery: string, label: string) => {
+    const q = organQuery.trim().toLowerCase();
+    if (!q) return;
+    // 1. Try Z-Anatomy extra structures first for nerves / thyroid / ligaments / inner ear
+    const extraHit = extraCatalog.find((it) =>
+      [it.en, it.name].some((v) => String(v || '').toLowerCase().includes(q))
+    );
+    if (extraHit && /nerve|thyroid|ligament|lymph|cochlea|malleus|incus|stapes/.test(q)) {
+      const needSys: SystemId[] = [];
+      if (extraHit.sysKey === 'nerves') needSys.push('nervous');
+      if (extraHit.sysKey === 'lymphatic') needSys.push('lymphatic');
+      if (extraHit.sub === 'endocrine') needSys.push('endocrine');
+      if (extraHit.sysKey === 'ligaments') setShowLigaments(true);
+      if (needSys.length) {
+        setState((s) => ({
+          ...s,
+          isolate: false,
+          visible: Array.from(new Set([...s.visible, ...needSys])) as SystemId[],
+        }));
+      }
+      setIsolatedExtraId('');
+      setExtraInfo({
+        id: extraHit.id,
+        name: extraHit.name,
+        en: extraHit.en,
+        system: extraHit.system,
+        sysKey: extraHit.sysKey,
+        sub: extraHit.sub,
+        desc: extraHit.desc || '',
+        canIsolate: true,
+      });
+      setFocusExtraId(extraHit.id);
+      setLinkedBanner(`CT 断层热点定位：${label} → ${extraHit.name}`);
+      return;
+    }
+    // 2. Match base atlas concepts
+    if (atlas) {
+      const matchedConcept =
+        atlas.concepts.find((c) => c.name.toLowerCase() === q) ||
+        atlas.concepts.find((c) => c.name.toLowerCase().includes(q)) ||
+        atlas.concepts.find((c) => matchesBilingualQuery(c.name, q, zhDict));
+      if (matchedConcept) {
+        const firstPart = parts.get(matchedConcept.elements[0]);
+        if (firstPart) {
+          setState((s) => ({
+            ...s,
+            isolate: false,
+            visible: Array.from(new Set([...s.visible, firstPart.system])) as SystemId[],
+            selected: matchedConcept.elements,
+          }));
+        }
+        setExtraInfo(null);
+        setIsolatedExtraId('');
+        setChosen(matchedConcept);
+        setLinkedBanner(`CT 断层热点定位：${label} → ${formatBilingualName(matchedConcept.name, zhDict)}`);
+        return;
+      }
+    }
+    // Fallback to extra catalog if base atlas didn't have it
+    if (extraHit) {
+      setFocusExtraId(extraHit.id);
+      setExtraInfo({ ...extraHit, canIsolate: true });
+      setLinkedBanner(`CT 断层热点定位：${label} → ${extraHit.name}`);
     }
   };
 
@@ -566,10 +709,36 @@ export default function Home() {
   const tourConcept = currentStep ? studyConcepts.get(currentStep.concept.toLowerCase()) : undefined;
 
   const clippingActiveCount =
-    (clipping.axial.enabled ? 1 : 0) + (clipping.sagittal.enabled ? 1 : 0) + (clipping.coronal.enabled ? 1 : 0);
+    (clipping.axial.enabled ? 1 : 0) +
+    (clipping.sagittal.enabled ? 1 : 0) +
+    (clipping.coronal.enabled ? 1 : 0) +
+    (clipping.oblique?.enabled ? 1 : 0);
+
+  const activeInternalMeridianName =
+    activeMeridian && activeMeridian !== '全部' && activeMeridian !== '经外奇穴' ? activeMeridian : '手太阴肺经';
+  const activeInternalDef = INTERNAL_MERIDIAN_DEFS[activeInternalMeridianName];
 
   return (
-    <main className="studio">
+    <main className={`studio ${arMode ? 'ar-active' : ''}`}>
+      <ArPassThroughLayer
+        active={arMode}
+        arXray={arXray}
+        showPoints3D={showPoints3D}
+        showInternalMeridian={showInternalMeridian}
+        onToggleArXray={setArXray}
+        onTogglePoints3D={setShowPoints3D}
+        onToggleInternalMeridian={(v) => {
+          setShowInternalMeridian(v);
+          if (v && (activeMeridian === '全部' || activeMeridian === '经外奇穴')) {
+            setActiveMeridian('手太阴肺经');
+          }
+        }}
+        onExit={() => {
+          setArMode(false);
+          setArXray(false);
+        }}
+      />
+
       {atlas && (
         <AnatomyScene
           atlas={atlas}
@@ -577,6 +746,8 @@ export default function Home() {
             ...state,
             inspectorOpen: (details && selectedParts.length > 0) || panel === 'study',
             surfaceTheme,
+            arMode,
+            arXray,
             hiddenIds,
             fadedIds,
             isolatedExtraId,
@@ -585,11 +756,15 @@ export default function Home() {
             linkedIds,
             peelLevel,
             clipping,
+            scanCutSeq,
             showPoints3D,
+            showInternalMeridian,
             showLigaments,
             showBCun,
             caliperMode,
             caliperClearSeq,
+            pinMode,
+            customPins,
             points3D,
             activeMeridian,
             specialPointFilter,
@@ -616,6 +791,16 @@ export default function Home() {
                 setChosen(null);
                 setState((s) => (s.selected.length ? { ...s, selected: [], isolate: false } : s));
               }
+              if (boneQuiz && info && info.isQuizHit === false && info.name) {
+                recordWrongAnswer({
+                  source: 'bone',
+                  question: `请在 3D 孤立骨骼上辨认骨性标志【${boneQuiz}】`,
+                  wrongChoice: info.name,
+                  correctAnswer: boneQuiz,
+                  explanation: info.desc || '结合体表触诊与肌腱附着关系辨认骨性标志。',
+                });
+                setFlashRefresh((n) => n + 1);
+              }
               if (info?.isQuizHit) {
                 setTimeout(() => {
                   const ps = pinsRef.current;
@@ -624,6 +809,20 @@ export default function Home() {
               }
             },
             onCaliperUpdate: (m: CaliperMeasurement) => setCaliperInfo(m),
+            onSurfacePinPicked: (hit) => {
+              setActivePin(null);
+              setPendingPin(hit);
+              setPinDraftTitle(hit.suggestedTitle || '解剖标注');
+              setPinDraftNote('');
+            },
+            onCustomPinTap: (pin) => {
+              setPendingPin(null);
+              setActivePin(pin);
+              setPinDraftTitle(pin.title);
+              setPinDraftNote(pin.note);
+              setPinDraftColor(pin.color);
+            },
+            onCutOrgansDetected: (hits) => setCutOrgans(hits),
             onBlankTapInIsolate: () => {
               setIsolatedExtraId((curIso) => {
                 if (curIso) return '';
@@ -650,7 +849,7 @@ export default function Home() {
         />
       )}
 
-      <div className="vignette" />
+      {!arMode && <div className="vignette" />}
 
       {/* Header Identity & Sex Switcher */}
       <header className="identity">
@@ -660,7 +859,7 @@ export default function Home() {
         <h1>
           {t('title')}
           <Badge variant="outline" className="edition">
-            PRO 2.5
+            PRO 3.0
           </Badge>
         </h1>
         <div className="identity-meta">
@@ -696,6 +895,18 @@ export default function Home() {
         >
           <BookMarked size={17} />
           <span>典籍图谱</span>
+        </Button>
+        <Button
+          variant="ghost"
+          className={arMode ? 'active' : ''}
+          onClick={() => {
+            setArMode((v) => !v);
+            if (arMode) setArXray(false);
+          }}
+          title="AR 实景摄像头解剖透视模式"
+        >
+          <Camera size={16} />
+          <span>AR</span>
         </Button>
         <Button variant="ghost" className={drawActive ? 'active' : ''} onClick={() => setDrawActive((v) => !v)} title="3D教学画笔与导出高清截图">
           <Pencil size={16} />
@@ -1026,11 +1237,11 @@ export default function Home() {
         </section>
       )}
 
-      {/* Real-Time 3-Axis WebGL Clipping Control Panel + Synced Offline CT Cross-Section */}
+      {/* Real-Time 4-Plane WebGL Clipping Control Panel (Axial/Sagittal/Coronal + Oblique) + Multi-Planar CT Sync */}
       {panel === 'clip' && (
         <section className="clip-panel glass" aria-label="三维实时剖切控制">
           <div className="panel-heading">
-            <span>真·3D 三轴实时剖切（含截面封口）</span>
+            <span>真·3D 四平面实时剖切（含任意角斜切与切面识别）</span>
             <Button variant="ghost" className="icon-button" onClick={() => setPanel(null)}>
               <X size={17} />
             </Button>
@@ -1078,16 +1289,172 @@ export default function Home() {
               </div>
             );
           })}
-          <AxialSliceSyncCard
+
+          {/* 4th Oblique Free-Angle Clipping Plane */}
+          {(() => {
+            const ob = clipping.oblique ?? { enabled: false, pitch: 30, yaw: 35, value: 0.5, flip: false };
+            return (
+              <div className="clip-row clip-oblique-box">
+                <div className="clip-row-head">
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 600 }}>
+                    <Switch
+                      checked={ob.enabled}
+                      onCheckedChange={(checked) =>
+                        setClipping((prev) => ({ ...prev, oblique: { ...ob, enabled: checked } }))
+                      }
+                    />
+                    斜切面 (Oblique · 任意角)
+                  </label>
+                  <button
+                    type="button"
+                    className={`tcm-theme-pill ${ob.flip ? 'active' : ''}`}
+                    onClick={() =>
+                      setClipping((prev) => ({ ...prev, oblique: { ...ob, enabled: true, flip: !ob.flip } }))
+                    }
+                  >
+                    翻转方向
+                  </button>
+                </div>
+                <div className="oblique-subgrid">
+                  <div>
+                    <div className="oblique-lbl">
+                      <span>切面偏移</span>
+                      <b>{Math.round(ob.value * 100)}%</b>
+                    </div>
+                    <Slider
+                      min={10}
+                      max={90}
+                      step={1}
+                      value={[Math.round(ob.value * 100)]}
+                      onValueChange={(v) => {
+                        const nv = (Array.isArray(v) ? v[0] : v) / 100;
+                        setClipping((prev) => ({ ...prev, oblique: { ...ob, enabled: true, value: nv } }));
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <div className="oblique-lbl">
+                      <span>俯仰角 Pitch</span>
+                      <b>{ob.pitch}°</b>
+                    </div>
+                    <Slider
+                      min={-85}
+                      max={85}
+                      step={1}
+                      value={[ob.pitch]}
+                      onValueChange={(v) => {
+                        const np = Array.isArray(v) ? v[0] : v;
+                        setClipping((prev) => ({ ...prev, oblique: { ...ob, enabled: true, pitch: np } }));
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <div className="oblique-lbl">
+                      <span>偏航角 Yaw</span>
+                      <b>{ob.yaw}°</b>
+                    </div>
+                    <Slider
+                      min={-180}
+                      max={180}
+                      step={1}
+                      value={[ob.yaw]}
+                      onValueChange={(v) => {
+                        const ny = Array.isArray(v) ? v[0] : v;
+                        setClipping((prev) => ({ ...prev, oblique: { ...ob, enabled: true, yaw: ny } }));
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Active Cut-Plane Organ Auto-Detector */}
+          <div className="cut-organs-box">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+              <button
+                type="button"
+                className="tcm-action-btn"
+                style={{ padding: '5px 11px', fontSize: 11.5 }}
+                disabled={clippingActiveCount === 0}
+                onClick={() => setScanCutSeq((n) => n + 1)}
+              >
+                <ScanSearch size={13} /> 识别当前切面器官
+              </button>
+              <span style={{ fontSize: 10.5, opacity: 0.72 }}>
+                {clippingActiveCount === 0
+                  ? '先开启任一剖切面'
+                  : cutOrgans.length > 0
+                    ? `检出 ${cutOrgans.length} 个被剖切结构`
+                    : '点击扫描切面'}
+              </span>
+            </div>
+            {cutOrgans.length > 0 && (
+              <div className="cut-organs-chips">
+                {cutOrgans.map((hit) => (
+                  <button
+                    key={`${hit.isExtra ? 'ex' : 'bp'}-${hit.id}`}
+                    type="button"
+                    className="cut-organ-chip"
+                    onClick={() => {
+                      if (hit.isExtra) {
+                        const found = extraCatalog.find((e) => e.id === hit.id);
+                        setIsolatedExtraId('');
+                        setExtraInfo(
+                          found
+                            ? {
+                                id: found.id,
+                                name: found.name,
+                                en: found.en,
+                                system: found.system,
+                                sysKey: found.sysKey,
+                                sub: found.sub,
+                                desc: found.desc || '',
+                                canIsolate: true,
+                              }
+                            : { id: hit.id, name: hit.name, system: hit.system, desc: 'Z-Anatomy 精细结构', canIsolate: true }
+                        );
+                        setFocusExtraId(hit.id);
+                      } else {
+                        setIsolatedExtraId('');
+                        setExtraInfo(null);
+                        choosePart(hit.id);
+                      }
+                      setPanel(null);
+                    }}
+                    title={`点击定位被剖切结构：${hit.name} (${hit.system})`}
+                  >
+                    <span>{hit.name}</span>
+                    <em>{hit.system}</em>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <MultiPlanarSliceSyncCard
             axialValue={clipping.axial.value}
             axialEnabled={clipping.axial.enabled}
+            sagittalValue={clipping.sagittal.value}
+            sagittalEnabled={clipping.sagittal.enabled}
+            coronalValue={clipping.coronal.value}
+            coronalEnabled={clipping.coronal.enabled}
             compact
-            onJumpAxial={(normY) =>
-              setClipping((prev) => ({ ...prev, axial: { ...prev.axial, enabled: true, value: normY } }))
-            }
+            onJumpPlane={handleJumpPlane}
+            onFocusOrganQuery={(q, lbl) => {
+              handleFocusOrganQuery(q, lbl);
+              setPanel(null);
+            }}
           />
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, gap: 8 }}>
-            <button type="button" className="tcm-theme-pill" onClick={() => setClipping(DEFAULT_CLIPPING)}>
+            <button
+              type="button"
+              className="tcm-theme-pill"
+              onClick={() => {
+                setClipping(DEFAULT_CLIPPING);
+                setCutOrgans([]);
+              }}
+            >
               关闭全部剖切
             </button>
             <button
@@ -1104,7 +1471,7 @@ export default function Home() {
         </section>
       )}
 
-      {/* Study Tours & Quizzes Panel */}
+      {/* Study Tours, Quizzes, Spaced-Repetition Flashcards & Wrong-Answer Panel */}
       {panel === 'study' && (
         <section className="study-panel glass" aria-label={t('study')}>
           <div className="panel-heading">
@@ -1117,6 +1484,14 @@ export default function Home() {
             <>
               <p className="search-note">{t('studyIntro')}</p>
               <div className="tour-list">
+                <Button
+                  variant="ghost"
+                  className="tour-card"
+                  onClick={() => setStudyView('flashcards')}
+                >
+                  <strong>间隔记忆闪卡与错题本 (SM-2)</strong>
+                  <span>艾宾浩斯遗忘曲线复习 · 自动收录 OSCE/解剖/骨标错题</span>
+                </Button>
                 {(['general', 'dental'] as const).map((cat) => (
                   <div className="tour-group" key={cat}>
                     <h3 className="tour-group-label">{t(cat === 'dental' ? 'dentalTours' : 'generalTours')}</h3>
@@ -1157,6 +1532,16 @@ export default function Home() {
                 </Button>
               </div>
             </>
+          )}
+          {studyView === 'flashcards' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <FlashcardsReviewPanel refreshSignal={flashRefresh} />
+              <div className="tour-controls">
+                <Button variant="ghost" onClick={() => setStudyView('list')}>
+                  {t('backToTours')}
+                </Button>
+              </div>
+            </div>
           )}
           {studyView === 'tour' && activeTour && (
             <div className="tour-player">
@@ -1215,7 +1600,18 @@ export default function Home() {
                         disabled={quizSelected != null}
                         onClick={() => {
                           setQuizSelected(i);
-                          if (i === QUIZ[quizIndex].correct) setQuizScore((s) => s + 1);
+                          if (i === QUIZ[quizIndex].correct) {
+                            setQuizScore((s) => s + 1);
+                          } else {
+                            recordWrongAnswer({
+                              source: 'anatomy',
+                              question: QUIZ[quizIndex].question,
+                              wrongChoice: opt,
+                              correctAnswer: QUIZ[quizIndex].options[QUIZ[quizIndex].correct] || '',
+                              explanation: QUIZ[quizIndex].explanation || '',
+                            });
+                            setFlashRefresh((n) => n + 1);
+                          }
                         }}
                       >
                         {opt}
@@ -1280,6 +1676,51 @@ export default function Home() {
           >
             <X size={13} />
           </button>
+        </div>
+      )}
+
+      {/* 3D Internal Meridian Organ Pathway Banner (属脏络腑 · 灵枢经脉内景循行) */}
+      {showInternalMeridian && activeInternalDef && (
+        <div className="internal-meridian-banner glass" role="region" aria-label="3D脏腑内景循行">
+          <div className="imb-head">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <Sparkles size={13} style={{ color: '#facc15' }} />
+              <strong>内景循行 · {activeInternalDef.meridian}</strong>
+              <span className="imb-badge belong">{activeInternalDef.primaryOrgan}</span>
+              <span className="imb-badge connect">{activeInternalDef.pairedOrgan}</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <select
+                className="imb-select"
+                aria-label="切换内景经脉"
+                value={activeInternalMeridianName}
+                onChange={(e) => setActiveMeridian(e.target.value)}
+              >
+                {Object.keys(INTERNAL_MERIDIAN_DEFS).map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="tcm-close"
+                style={{ width: 24, height: 24 }}
+                onClick={() => setShowInternalMeridian(false)}
+                aria-label="关闭内景循行"
+              >
+                <X size={13} />
+              </button>
+            </div>
+          </div>
+          <p className="imb-quote">《灵枢·经脉》：{activeInternalDef.classicQuote}</p>
+        </div>
+      )}
+
+      {/* Flashcard Saved Toast */}
+      {flashToast && (
+        <div className="flash-toast glass" role="status">
+          <BookmarkPlus size={13} /> {flashToast}
         </div>
       )}
 
@@ -1424,7 +1865,140 @@ export default function Home() {
         </div>
       )}
 
-      {/* Right Floating Pro Camera + Clipping + B-Cun + 3D Caliper + Undo Controls */}
+      {/* 3D Custom Spatial Text Pin Mode HUD Bar */}
+      {pinMode && (
+        <div className="caliper-hud-bar glass" role="status" aria-label="3D空间文本标注">
+          <MapPin size={14} style={{ color: '#f43f5e' }} />
+          <span>
+            3D 空间图钉模式 · 点击人体表面任意位置放置随模型旋转的离线标注（当前 {customPins.length} 枚）
+          </span>
+          <button
+            type="button"
+            className="tcm-close"
+            style={{ width: 24, height: 24 }}
+            onClick={() => {
+              setPinMode(false);
+              setPendingPin(null);
+            }}
+            aria-label="退出3D图钉模式"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
+
+      {/* 3D Custom Spatial Pin Editor / Viewer Popover */}
+      {(pendingPin || activePin) && (
+        <aside className="pin-popover glass" role="dialog" aria-label="3D空间图钉标注编辑">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <MapPin size={14} style={{ color: pinDraftColor }} />
+              <strong style={{ fontSize: 13 }}>{pendingPin ? '新增 3D 空间标注图钉' : '编辑 3D 空间标注'}</strong>
+            </div>
+            <button
+              type="button"
+              className="tcm-close"
+              style={{ width: 24, height: 24 }}
+              onClick={() => {
+                setPendingPin(null);
+                setActivePin(null);
+              }}
+              aria-label="关闭标注框"
+            >
+              <X size={13} />
+            </button>
+          </div>
+          <input
+            className="pin-input"
+            value={pinDraftTitle}
+            onChange={(e) => setPinDraftTitle(e.target.value)}
+            placeholder="标注标题（如：梨状肌压痛点 / 颈动脉窦）..."
+          />
+          <textarea
+            className="pin-textarea"
+            rows={2}
+            value={pinDraftNote}
+            onChange={(e) => setPinDraftNote(e.target.value)}
+            placeholder="临床笔记、进针警示或解剖关系备注（100%本地保存）..."
+          />
+          <div className="pin-color-row">
+            <span style={{ fontSize: 11, opacity: 0.78 }}>图钉色标：</span>
+            {PIN_COLORS.map((col) => (
+              <button
+                key={col}
+                type="button"
+                className={`pin-color-dot ${pinDraftColor === col ? 'active' : ''}`}
+                style={{ background: col }}
+                onClick={() => setPinDraftColor(col)}
+                aria-label={`选择颜色 ${col}`}
+              />
+            ))}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginTop: 10 }}>
+            {activePin ? (
+              <button
+                type="button"
+                className="tcm-theme-pill"
+                style={{ color: '#f43f5e' }}
+                onClick={() => {
+                  setCustomPins(deleteSpatialPin(activePin.id, sex));
+                  setActivePin(null);
+                }}
+              >
+                <Trash2 size={12} /> 删除
+              </button>
+            ) : (
+              <span style={{ fontSize: 10.5, opacity: 0.65, whiteSpace: 'nowrap' }}>本地离线锚定</span>
+            )}
+            <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+              <button
+                type="button"
+                className="tcm-theme-pill"
+                onClick={() => {
+                  setPendingPin(null);
+                  setActivePin(null);
+                }}
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                className="tcm-action-btn"
+                style={{ padding: '5px 12px', fontSize: 12 }}
+                onClick={() => {
+                  const title = pinDraftTitle.trim() || '解剖标注';
+                  if (pendingPin) {
+                    setCustomPins(
+                      addSpatialPin({
+                        sex,
+                        pos: pendingPin.pos,
+                        normal: pendingPin.normal,
+                        title,
+                        note: pinDraftNote.trim(),
+                        color: pinDraftColor,
+                      })
+                    );
+                    setPendingPin(null);
+                  } else if (activePin) {
+                    setCustomPins(
+                      updateSpatialPin(
+                        activePin.id,
+                        { title, note: pinDraftNote.trim(), color: pinDraftColor },
+                        sex
+                      )
+                    );
+                    setActivePin(null);
+                  }
+                }}
+              >
+                {pendingPin ? '固定到 3D 模型' : '保存修改'}
+              </button>
+            </div>
+          </div>
+        </aside>
+      )}
+
+      {/* Right Floating Pro Camera + Clipping + B-Cun + 3D Caliper + 3D Spatial Pin + Undo Controls */}
       <nav className="view-controls glass" aria-label={t('cameraControls')}>
         {(['three-quarter', 'front', 'side', 'back'] as View[]).map((v, i) => (
           <Button
@@ -1444,7 +2018,7 @@ export default function Home() {
           variant="ghost"
           className={panel === 'clip' || clippingActiveCount > 0 ? 'active' : ''}
           onClick={() => openPanel('clip')}
-          title="真·3D三轴实时剖切"
+          title="真·3D四平面实时剖切与斜切"
         >
           <Scissors size={16} />
         </Button>
@@ -1460,14 +2034,33 @@ export default function Home() {
           variant="ghost"
           className={caliperMode ? 'active' : ''}
           onClick={() => {
-            setCaliperMode((v) => !v);
-            if (!caliperMode) {
+            const next = !caliperMode;
+            setCaliperMode(next);
+            if (next) {
+              setPinMode(false);
+              setPendingPin(null);
               setCaliperInfo({ count: 0, distMm: 0, distCun: 0, fromLabel: '', toLabel: '' });
             }
           }}
           title="3D两点自由测距尺 (mm / 同身寸)"
         >
           <Crosshair size={16} />
+        </Button>
+        <Button
+          variant="ghost"
+          className={pinMode ? 'active' : ''}
+          onClick={() => {
+            const next = !pinMode;
+            setPinMode(next);
+            if (next) {
+              setCaliperMode(false);
+            } else {
+              setPendingPin(null);
+            }
+          }}
+          title="3D空间文本图钉标注（随模型旋转）"
+        >
+          <MapPin size={16} />
         </Button>
         <Button
           variant="ghost"
@@ -1569,6 +2162,21 @@ export default function Home() {
                 onClick={() => speakTerm(extraInfo.name.split(' · ')[0], 'zh-CN')}
               >
                 <Volume2 size={13} /> 朗读
+              </button>
+              <button
+                type="button"
+                className="sel-btn accent"
+                onClick={() => {
+                  addFlashcard({
+                    category: 'anatomy',
+                    front: `${extraInfo.name}${extraInfo.en ? ` (${extraInfo.en})` : ''} 的解剖定位与临床要点？`,
+                    back: [extraInfo.desc, extraInfo.clinical].filter(Boolean).join('\n'),
+                    hint: extraInfo.system,
+                  });
+                  notifyFlashSaved(`已加入闪卡：${extraInfo.name}`);
+                }}
+              >
+                <BookmarkPlus size={13} /> +闪卡
               </button>
             </div>
           )}
@@ -1760,7 +2368,7 @@ export default function Home() {
             <SheetTitle ref={detailTitle} tabIndex={-1} className="structure-title">
               {chosen ? formatBilingualName(chosen.name, zhDict) : ''}
             </SheetTitle>
-            <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+            <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="tcm-theme-pill"
@@ -1774,6 +2382,28 @@ export default function Home() {
                 onClick={() => chosen && speakTerm(chosen.name, 'en-US')}
               >
                 <Volume2 size={12} /> English
+              </button>
+              <button
+                type="button"
+                className="tcm-theme-pill active"
+                onClick={() => {
+                  if (!chosen || !selected) return;
+                  const titleZh = formatBilingualName(chosen.name, zhDict);
+                  const backBody = muscleClinical
+                    ? `起点：${muscleClinical.origin}\n止点：${muscleClinical.insertion}\n神经：${muscleClinical.innervation}\n功能：${muscleClinical.action}\n要点：${muscleClinical.clinicalPearl}`
+                    : zangFuLink
+                      ? `藏象：${zangFuLink.organZh}（${zangFuLink.element}）· 表里经：${zangFuLink.pairedMeridian}\n背俞：${zangFuLink.backShu} ｜ 腹募：${zangFuLink.frontMu} ｜ 原穴：${zangFuLink.yuanPoint}\n节段：${zangFuLink.spinalSegment}`
+                      : getChineseAnatomyExplanation(chosen.name, selected.system);
+                  addFlashcard({
+                    category: muscleClinical ? 'muscle' : 'anatomy',
+                    front: `${titleZh} 的核心解剖要点与临床意义？`,
+                    back: backBody,
+                    hint: system ? systemName(system.id, language) : '解剖结构',
+                  });
+                  notifyFlashSaved(`已加入闪卡：${titleZh.split(' · ')[0]}`);
+                }}
+              >
+                <BookmarkPlus size={12} /> +闪卡
               </button>
             </div>
           </div>
@@ -1879,9 +2509,24 @@ export default function Home() {
                 </p>
                 <p style={{ margin: '4px 0', fontSize: 11.5, opacity: 0.85 }}>脊神经节段：{zangFuLink.spinalSegment}</p>
                 <p style={{ margin: '4px 0 8px', fontSize: 12, lineHeight: 1.48 }}>{zangFuLink.tcmTheory}</p>
-                <button type="button" className="tcm-action-btn" onClick={triggerZangFuFusion}>
-                  <Sparkles size={13} /> 在 3D 人体联动高亮本经与俞募原合穴
-                </button>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  <button type="button" className="tcm-action-btn" onClick={triggerZangFuFusion}>
+                    <Sparkles size={13} /> 3D 联动高亮本经与俞募原合穴
+                  </button>
+                  {INTERNAL_MERIDIAN_DEFS[zangFuLink.meridian] && (
+                    <button
+                      type="button"
+                      className="tcm-theme-pill active"
+                      onClick={() => {
+                        setActiveMeridian(zangFuLink.meridian);
+                        setShowInternalMeridian(true);
+                        setDetails(false);
+                      }}
+                    >
+                      ✨ 3D 内景属脏络腑
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -1947,11 +2592,11 @@ export default function Home() {
             <h3>{t('sourceHeading')}</h3>
             <p>
               • BodyParts3D 4.0 (CC BY 4.0) & NIH HuBMAP Human Reference Atlas (CC BY 4.0)
-              <br />• Z-Anatomy 真实周围神经/12对脑神经/关节韧带/淋巴/内耳/甲状腺/表情肌/深筋膜 (CC BY-SA 4.0)
-              <br />• 正常人体头颈胸腹盆高分辨 CT 横断面图谱 — Mikael Häggström MD (CC0 Public Domain)
+              <br />• Z-Anatomy 真实周围神经/12对脑神经/关节韧带/淋巴/内耳/甲状腺/表情肌/深筋膜与 7 区女性 A-pose 配准 (CC BY-SA 4.0)
+              <br />• 24 张横/矢/冠三平面正常人体高分辨真实 CT 热点图谱 — Mikael Häggström MD (CC0 Public Domain)
               <br />• 《格氏解剖学》Gray&apos;s Anatomy 20th Ed. (1918, Public Domain)
               <br />• 清代《古今图书集成·博物汇编·艺术典·医部汇考》(1726, Public Domain)
-              <br />• 《黄帝内经·灵枢》《针灸大成》及国家标准 GB/T 12346-2021 / GB/T 40997-2021
+              <br />• 《黄帝内经·灵枢》（含十二正经脏腑内景属脏络腑循行）《针灸大成》及国家标准 GB/T 12346-2021 / GB/T 40997-2021
             </p>
           </div>
         </SheetContent>
@@ -1964,6 +2609,13 @@ export default function Home() {
       <TcmOverlay
         showPoints3D={showPoints3D}
         onTogglePoints3D={setShowPoints3D}
+        showInternalMeridian={showInternalMeridian}
+        onToggleInternalMeridian={(v) => {
+          setShowInternalMeridian(v);
+          if (v && (activeMeridian === '全部' || activeMeridian === '经外奇穴')) {
+            setActiveMeridian('手太阴肺经');
+          }
+        }}
         onPointsLoaded={setPoints3D}
         activeMeridian3D={activeMeridian}
         onSelectMeridian3D={(m) => {
@@ -2003,9 +2655,17 @@ export default function Home() {
         sex={sex}
         axialValue={clipping.axial.value}
         axialEnabled={clipping.axial.enabled}
+        sagittalValue={clipping.sagittal.value}
+        sagittalEnabled={clipping.sagittal.enabled}
+        coronalValue={clipping.coronal.value}
+        coronalEnabled={clipping.coronal.enabled}
         onJumpAxial={(normY) =>
           setClipping((prev) => ({ ...prev, axial: { ...prev.axial, enabled: true, value: normY } }))
         }
+        onJumpPlane={handleJumpPlane}
+        onFocusOrganQuery={handleFocusOrganQuery}
+        flashRefresh={flashRefresh}
+        onFlashUpdated={() => setFlashRefresh((n) => n + 1)}
         onSaveCurrentBookmark={(title, note) => {
           saveBookmark({
             id: `bm_${Date.now()}`,
@@ -2029,6 +2689,7 @@ export default function Home() {
               axial: { ...clipping.axial },
               sagittal: { ...clipping.sagittal },
               coronal: { ...clipping.coronal },
+              oblique: clipping.oblique ? { ...clipping.oblique } : undefined,
             },
           });
         }}

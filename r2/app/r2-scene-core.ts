@@ -6,6 +6,8 @@ import { buildFullLymphaticSystem, type ExtraAnatMeta } from './r2-lymphatic-bui
 import { buildFullLigamentSystem } from './r2-ligament-builder';
 import { loadZAnatomyMeshes } from './r2-z-anatomy-loader';
 import { analyzeNeedleTrajectory, type NeedleSimulationReport } from './tcm-engine';
+import { buildInternalMeridianPathway } from './meridian-internal-paths';
+import type { SpatialPin3D } from './study-flashcards';
 
 function makePinLabel(text: string, hexColor: number): T.Sprite {
   const cv = document.createElement('canvas');
@@ -91,21 +93,29 @@ export function createProceduralBump(fibrous: boolean): T.CanvasTexture {
   cv.height = 512;
   const cx = cv.getContext('2d')!;
   const im = cx.createImageData(512, 512);
+  const TWO_PI = Math.PI * 2;
   for (let y = 0; y < 512; y++) {
+    const ny = (y / 512) * TWO_PI;
     for (let x = 0; x < 512; x++) {
+      const nx = (x / 512) * TWO_PI;
       const i = (y * 512 + x) * 4;
-      const v = Math.max(
-        0,
-        Math.min(
-          255,
-          Math.floor(
-            128 +
-              (fibrous
-                ? Math.sin(x * 0.35 + Math.sin(y * 0.08) * 3.0) * 38 + Math.cos(y * 0.05) * 10
-                : Math.sin(x * 0.38) * Math.cos(y * 0.38) * 20 + Math.sin((x + y) * 0.14) * 10)
-          )
-        )
-      );
+      let delta: number;
+      if (fibrous) {
+        // Tileable multi-harmonic striated pennate muscle fascicle & endomysium texture
+        const wave = Math.sin(ny * 3) * 0.45 + Math.sin(ny * 7 + 1.1) * 0.18;
+        const primaryBundle = Math.sin(nx * 24 + wave * 3.8) * 34;
+        const fineFibril = Math.sin(nx * 72 + wave * 6.0) * 16;
+        const perimysium = Math.pow(0.5 + 0.5 * Math.cos(nx * 8 + wave * 1.4), 6) * -28;
+        const sarcomere = Math.sin(ny * 48) * 6;
+        delta = primaryBundle + fineFibril + perimysium + sarcomere;
+      } else {
+        // Tileable Haversian cortical bone grain & periosteal micro-porosity texture
+        const grain = Math.sin(nx * 14 + Math.sin(ny * 6) * 0.8) * 16 + Math.cos(ny * 22 + nx * 8) * 11;
+        const lamella = Math.sin((nx * 5 - ny * 9)) * 10 + Math.cos((nx * 19 + ny * 17)) * 7;
+        const pore = Math.sin(nx * 37) * Math.sin(ny * 41) * 8;
+        delta = grain + lamella + pore;
+      }
+      const v = Math.max(0, Math.min(255, Math.floor(128 + delta)));
       im.data[i] = v;
       im.data[i + 1] = v;
       im.data[i + 2] = v;
@@ -115,7 +125,7 @@ export function createProceduralBump(fibrous: boolean): T.CanvasTexture {
   cx.putImageData(im, 0, 0);
   const tx = new T.CanvasTexture(cv);
   tx.wrapS = tx.wrapT = T.RepeatWrapping;
-  tx.repeat.set(8, 8);
+  tx.repeat.set(fibrous ? 10 : 8, fibrous ? 10 : 8);
   return tx;
 }
 
@@ -138,10 +148,12 @@ export class LayerBlendingManager {
     lymphGroup: T.Group,
     showLymph: boolean,
     showMuscle: boolean,
-    needleXray: boolean
+    needleXray: boolean,
+    internalMeridian = false,
+    arXray = false
   ): boolean {
-    const xrayMuscle = (showLymph && showMuscle) || needleXray;
-    const nextKey = `${xrayMuscle ? 1 : 0}|${needleXray ? 1 : 0}|${showLymph ? 1 : 0}`;
+    const xrayMuscle = (showLymph && showMuscle) || needleXray || internalMeridian || arXray;
+    const nextKey = `${xrayMuscle ? 1 : 0}|${needleXray ? 1 : 0}|${showLymph ? 1 : 0}|${internalMeridian ? 1 : 0}|${arXray ? 1 : 0}`;
     if (nextKey === this.lastKey) return false;
     this.lastKey = nextKey;
 
@@ -160,8 +172,9 @@ export class LayerBlendingManager {
       }
     };
 
-    if (sysMats['muscular']) applyMatState(sysMats['muscular'], xrayMuscle, needleXray ? 0.26 : 0.22);
-    if (sysMats['donor-muscle']) applyMatState(sysMats['donor-muscle'], xrayMuscle, 0.24);
+    const mAlpha = arXray ? 0.28 : internalMeridian ? 0.20 : needleXray ? 0.26 : 0.22;
+    if (sysMats['muscular']) applyMatState(sysMats['muscular'], xrayMuscle, mAlpha);
+    if (sysMats['donor-muscle']) applyMatState(sysMats['donor-muscle'], xrayMuscle, mAlpha);
     if (sysMats['integumentary']) {
       const mat = sysMats['integumentary'];
       mat.transparent = true;
@@ -194,6 +207,14 @@ export interface CaliperMeasurement {
   distCun: number;
   fromLabel: string;
   toLabel: string;
+}
+
+export interface CutOrganHit {
+  id: string;
+  name: string;
+  system: string;
+  isExtra: boolean;
+  distFromPlane: number;
 }
 
 function makeCaliperLabel(text: string): T.Sprite {
@@ -241,6 +262,7 @@ function disposeObjectTree(root: T.Object3D): void {
 
 export class R2OverlayEngine {
   acuGroup = new T.Group();
+  internalMeridianGroup = new T.Group();
   bcunGroup = new T.Group();
   extraGroup = new T.Group();
   lymphGroup = new T.Group();
@@ -249,6 +271,7 @@ export class R2OverlayEngine {
   nerveGroup = new T.Group();
   specialGroup = new T.Group();
   bonePinGroup = new T.Group();
+  customPinGroup = new T.Group();
   needleGroup = new T.Group();
   caliperGroup = new T.Group();
 
@@ -259,10 +282,13 @@ export class R2OverlayEngine {
   extraCatalog: ExtraAnatMeta[] = [];
   tubeMats: T.MeshStandardMaterial[] = [];
   qiFlows: Array<{ curve: T.CatmullRomCurve3; bead: T.Mesh; offset: number }> = [];
+  internalQiFlows: Array<{ curve: T.CatmullRomCurve3; bead: T.Mesh; offset: number }> = [];
 
   private anchors: RegionalAnchors | null = null;
   private lastAnchorKey = '';
   private lastAcuKey = '';
+  private lastInternalKey = '';
+  private lastCustomPinsKey = '';
   private lastPinKey = '';
   private lastNeedleKey = '';
   private lastFocusKey = '';
@@ -281,12 +307,23 @@ export class R2OverlayEngine {
   private flyCamTarget: T.Vector3 | null = null;
   private highlightMesh: T.Mesh | null = null;
   private lastPulse = 0;
+  private avgRafMs = 16;
+  private lastRafMs = 16;
+  private isSoftwareGl = false;
+
+  reportFramePacing(rafDeltaMs: number, softwareGl: boolean) {
+    this.isSoftwareGl = softwareGl;
+    const clamped = Math.min(2000, Math.max(4, rafDeltaMs));
+    this.lastRafMs = clamped;
+    this.avgRafMs = this.avgRafMs * 0.7 + clamped * 0.3;
+  }
 
   private caliperPts: Array<{ pos: T.Vector3; label: string }> = [];
   private lastCaliperClear = 0;
 
   private tapCb: ((pt: any) => void) | null = null;
   private extraCb: ((info: any) => void) | null = null;
+  private customPinCb: ((pin: SpatialPin3D) => void) | null = null;
   private latestState: any = null;
   private latestPickers: any[] = [];
   private layerBlender = new LayerBlendingManager();
@@ -296,6 +333,7 @@ export class R2OverlayEngine {
   constructor(handles: R2SceneHandles) {
     this.handles = handles;
     this.acuGroup.name = 'r2_acupoint_group';
+    this.internalMeridianGroup.name = 'r2_internal_meridian_group';
     this.bcunGroup.name = 'r2_bcun_group';
     this.needleGroup.name = 'r2_needle_group';
     this.extraGroup.name = 'r2_extra_anatomy_group';
@@ -305,15 +343,18 @@ export class R2OverlayEngine {
     this.nerveGroup.name = 'r2_nerve_group';
     this.specialGroup.name = 'r2_special_group';
     this.bonePinGroup.name = 'r2_bone_pin_group';
+    this.customPinGroup.name = 'r2_custom_pin_group';
     this.caliperGroup.name = 'r2_caliper_group';
 
     this.extraGroup.add(this.lymphGroup, this.endoGroup, this.connGroup, this.nerveGroup, this.specialGroup);
     handles.scene.add(
       this.acuGroup,
+      this.internalMeridianGroup,
       this.bcunGroup,
       this.needleGroup,
       this.extraGroup,
       this.bonePinGroup,
+      this.customPinGroup,
       this.caliperGroup
     );
     handles.renderer.domElement.style.touchAction = 'none';
@@ -335,7 +376,7 @@ export class R2OverlayEngine {
     return false;
   }
 
-  public pickExtraSurfacePoint(tr: T.Raycaster): { point: T.Vector3; distance: number; label: string } | null {
+  public pickExtraSurfacePoint(tr: T.Raycaster): { point: T.Vector3; normal: T.Vector3; distance: number; label: string } | null {
     if (!this.extraGroup.visible || !this.extraGroup.children.length) return null;
     const hs = tr.intersectObjects(this.extraGroup.children, true);
     for (const h of hs) {
@@ -349,9 +390,48 @@ export class R2OverlayEngine {
         }
         cur = cur.parent;
       }
-      return { point: h.point.clone(), distance: h.distance, label };
+      const nrm = h.face?.normal
+        ? h.face.normal.clone().transformDirection(h.object.matrixWorld).normalize()
+        : new T.Vector3(0, 0, 1);
+      return { point: h.point.clone(), normal: nrm, distance: h.distance, label };
     }
     return null;
+  }
+
+  public scanCutExtraOrgans(activePlanes: T.Plane[]): CutOrganHit[] {
+    if (!activePlanes.length || !this.extraGroup.visible) return [];
+    const hits: CutOrganHit[] = [];
+    const seen = new Set<string>();
+    const tmpBox = new T.Box3();
+    const tmpCenter = new T.Vector3();
+    this.extraMeshById.forEach((mesh, id) => {
+      if (!this.isTrulyVisible(mesh)) return;
+      const info = mesh.userData?.extraInfo;
+      if (!info?.name) return;
+      tmpBox.setFromObject(mesh);
+      if (tmpBox.isEmpty()) return;
+      let bestDist = Infinity;
+      for (const pl of activePlanes) {
+        if (pl.intersectsBox(tmpBox)) {
+          tmpBox.getCenter(tmpCenter);
+          bestDist = Math.min(bestDist, Math.abs(pl.distanceToPoint(tmpCenter)));
+        }
+      }
+      if (bestDist < Infinity) {
+        const cleanName = String(info.name).split(' · ')[0];
+        if (!seen.has(cleanName)) {
+          seen.add(cleanName);
+          hits.push({
+            id,
+            name: String(info.name),
+            system: String(info.system || '精细解剖'),
+            isExtra: true,
+            distFromPlane: bestDist,
+          });
+        }
+      }
+    });
+    return hits.sort((a, b) => a.distFromPlane - b.distFromPlane);
   }
 
   public clearCaliper(onUpdate?: (m: CaliperMeasurement) => void): void {
@@ -444,6 +524,16 @@ export class R2OverlayEngine {
     try {
       const r = dom.getBoundingClientRect();
 
+      // 0. Custom 3D Spatial Text Pins
+      if (this.customPinGroup.visible && this.customPinGroup.children.length) {
+        const hs = tr.intersectObjects(this.customPinGroup.children, true);
+        const hPin = hs.find((h) => h.object?.userData?.customPin);
+        if (hPin) {
+          this.customPinCb?.(hPin.object.userData.customPin);
+          return true;
+        }
+      }
+
       // 1. Isolated Bone 3D Pins (highest priority when active)
       if (this.bonePinGroup.visible && this.bonePinGroup.children.length) {
         const wp = new T.Vector3();
@@ -524,10 +614,12 @@ export class R2OverlayEngine {
   public dispose(): void {
     const groups: T.Object3D[] = [
       this.acuGroup,
+      this.internalMeridianGroup,
       this.bcunGroup,
       this.needleGroup,
       this.extraGroup,
       this.bonePinGroup,
+      this.customPinGroup,
       this.caliperGroup,
     ];
     for (const g of groups) {
@@ -547,6 +639,7 @@ export class R2OverlayEngine {
     this.extraCatalog = [];
     this.tubeMats = [];
     this.qiFlows = [];
+    this.internalQiFlows = [];
     this.caliperPts = [];
   }
 
@@ -718,7 +811,24 @@ export class R2OverlayEngine {
         formatBilingualName,
         (obj, sysKey, center, meta) => this.registerAnatomicalMesh(obj, sysKey, center, meta),
         sex,
-        { pelvis: anchors.pelvis, thorax: anchors.thorax, torso: anchors.torso },
+        {
+          head: anchors.head,
+          pelvis: anchors.pelvis,
+          thorax: anchors.thorax,
+          torso: anchors.torso,
+          leftArmBox: anchors.leftArmBox,
+          rightArmBox: anchors.rightArmBox,
+          leftLegBox: anchors.leftLegBox,
+          rightLegBox: anchors.rightLegBox,
+          shoulderL: anchors.shoulderL,
+          wristL: anchors.wristL,
+          shoulderR: anchors.shoulderR,
+          wristR: anchors.wristR,
+          hipL: anchors.hipL,
+          ankleL: anchors.ankleL,
+          hipR: anchors.hipR,
+          ankleR: anchors.ankleR,
+        },
         this.handles.clippingPlanes
       );
 
@@ -936,6 +1046,7 @@ export class R2OverlayEngine {
     this.latestPickers = pickers;
     this.tapCb = s.onAcupointTap || null;
     this.extraCb = s.onExtraTap || null;
+    this.customPinCb = s.onCustomPinTap || null;
     this.boneQuizMode = !!s.boneQuizMode;
     this.quizTargetName = String(s.boneQuizTarget || '');
 
@@ -1165,9 +1276,90 @@ export class R2OverlayEngine {
     }
 
     const nx = !!s.needleXray;
-    if (this.layerBlender.syncLayerBlending(sysMats, this.lymphGroup, nextLymphVis, sysOn('muscular'), nx)) {
+    const showIntMer = !!s.showInternalMeridian && ready && amount < 0.08 && !s.isolate && !isoExtraId;
+    const arXray = !!s.arXray;
+    if (this.layerBlender.syncLayerBlending(sysMats, this.lymphGroup, nextLymphVis, sysOn('muscular'), nx, showIntMer, arXray)) {
       dirty = true;
     }
+
+    // 4b. 3D Internal Meridian Organ Pathways (属脏络腑深层脏腑循行)
+    const intMerName =
+      s.activeMeridian && s.activeMeridian !== '全部' && s.activeMeridian !== '经外奇穴'
+        ? String(s.activeMeridian)
+        : '手太阴肺经';
+    const intKey = showIntMer ? `${sex}|${intMerName}` : '';
+    if (intKey !== this.lastInternalKey && this.anchors) {
+      this.lastInternalKey = intKey;
+      disposeObjectTree(this.internalMeridianGroup);
+      this.internalMeridianGroup.clear();
+      this.internalQiFlows = [];
+      if (intKey) {
+        const built = buildInternalMeridianPathway(intMerName, this.anchors, this.handles.clippingPlanes);
+        if (built) {
+          this.internalMeridianGroup.add(built.group);
+          this.internalQiFlows = built.flows;
+        }
+      }
+      dirty = true;
+    }
+    this.internalMeridianGroup.visible = showIntMer && this.internalMeridianGroup.children.length > 0;
+
+    // 4c. 3D Custom Spatial Text Pins (user-placed annotations)
+    const customPins: SpatialPin3D[] = Array.isArray(s.customPins) ? s.customPins : [];
+    const customPinsVis = ready && amount < 0.08 && !s.isolate && !isoExtraId;
+    const cpKey = customPinsVis
+      ? customPins.map((p) => `${p.id}:${p.title}:${p.color}:${p.pos.join(',')}`).join('|')
+      : '';
+    if (cpKey !== this.lastCustomPinsKey) {
+      this.lastCustomPinsKey = cpKey;
+      disposeObjectTree(this.customPinGroup);
+      this.customPinGroup.clear();
+      if (customPinsVis && customPins.length > 0) {
+        for (const pin of customPins) {
+          const hexNum = parseInt(String(pin.color || '#f43f5e').replace('#', ''), 16) || 0xf43f5e;
+          const pos = new T.Vector3(pin.pos[0], pin.pos[1], pin.pos[2]);
+          const nrm = new T.Vector3(pin.normal[0], pin.normal[1], pin.normal[2]);
+          if (nrm.lengthSq() < 1e-4) nrm.set(0, 0, 1);
+          nrm.normalize();
+          const tipPos = pos.clone().addScaledVector(nrm, 0.022);
+
+          const stemDir = tipPos.clone().sub(pos);
+          const stemLen = Math.max(0.005, stemDir.length());
+          const stem = new T.Mesh(
+            new T.CylinderGeometry(0.0012, 0.0012, stemLen, 8),
+            new T.MeshBasicMaterial({ color: hexNum, depthTest: false })
+          );
+          stem.position.copy(pos).lerp(tipPos, 0.5);
+          stem.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), stemDir.normalize());
+          stem.renderOrder = 54;
+          stem.userData = { customPin: pin };
+
+          const head = new T.Mesh(
+            new T.SphereGeometry(0.0068, 14, 14),
+            new T.MeshStandardMaterial({
+              color: hexNum,
+              emissive: hexNum,
+              emissiveIntensity: 0.72,
+              roughness: 0.25,
+              depthTest: false,
+            })
+          );
+          head.position.copy(tipPos);
+          head.renderOrder = 56;
+          head.userData = { customPin: pin };
+
+          const lbl = makePinLabel(pin.title || '空间标注', hexNum);
+          lbl.scale.set(0.115, 0.029, 1);
+          lbl.position.copy(tipPos).addScaledVector(nrm, 0.018).add(new T.Vector3(0, 0.016, 0));
+          lbl.renderOrder = 58;
+          lbl.userData = { customPin: pin };
+
+          this.customPinGroup.add(stem, head, lbl);
+        }
+      }
+      dirty = true;
+    }
+    this.customPinGroup.visible = customPinsVis && this.customPinGroup.children.length > 0;
 
     // 5. Isolated Bone 3D Pins
     const sel = Array.isArray(s.selected) ? s.selected : [];
@@ -1341,13 +1533,15 @@ export class R2OverlayEngine {
               this.tubeMats.push(tm);
               this.acuGroup.add(new T.Mesh(new T.TubeGeometry(curve, Math.max(16, arr.length * 4), 0.0024, 8, false), tm));
               for (let k = 0; k < 3; k++) {
+                const offset = k / 3;
                 const bead = new T.Mesh(
                   beadGeo,
                   new T.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 })
                 );
+                curve.getPointAt(offset, bead.position);
                 bead.renderOrder = 25;
                 this.acuGroup.add(bead);
-                this.qiFlows.push({ curve, bead, offset: k / 3 });
+                this.qiFlows.push({ curve, bead, offset });
               }
             }
           });
@@ -1396,17 +1590,36 @@ export class R2OverlayEngine {
       dirty = true;
     }
 
-    // 8. Animate Qi flow beads ONLY when a meridian pathway is actively displayed
-    if (this.acuGroup.visible && (this.tubeMats.length > 0 || this.qiFlows.length > 0)) {
+    // 8. Animate surface AND deep internal Qi-flow energy beads ONLY on responsive hardware WebGL.
+    // On software WebGL (SwiftShader/llvmpipe) or overloaded GPUs (rAF > 55ms), skip continuous ambient
+    // redraws to prevent GPU command-queue flooding; beads remain cleanly placed along all 3D pathways.
+    const animateSurface = this.acuGroup.visible && (this.tubeMats.length > 0 || this.qiFlows.length > 0);
+    const animateInternal = this.internalMeridianGroup.visible && this.internalQiFlows.length > 0;
+    const canAmbientAnimate =
+      !this.isSoftwareGl &&
+      this.lastRafMs <= 55 &&
+      this.avgRafMs <= 50 &&
+      (typeof document === 'undefined' || !document.hidden);
+    if ((animateSurface || animateInternal) && !dirty && canAmbientAnimate) {
       const now = performance.now();
-      if (now - this.lastPulse > 32) {
+      const restMs = this.avgRafMs <= 24 ? 50 : 120;
+      if (now - this.lastPulse >= restMs) {
         this.lastPulse = now;
         const pulse = 0.62 + 0.4 * Math.sin(now * 0.0042);
-        for (const tm of this.tubeMats) tm.emissiveIntensity = pulse;
-        const baseT = (now * 0.00018) % 1;
-        for (const qf of this.qiFlows) {
-          const u = (baseT + qf.offset) % 1;
-          qf.curve.getPointAt(u, qf.bead.position);
+        if (animateSurface) {
+          for (const tm of this.tubeMats) tm.emissiveIntensity = pulse;
+          const baseT = (now * 0.00018) % 1;
+          for (const qf of this.qiFlows) {
+            const u = (baseT + qf.offset) % 1;
+            qf.curve.getPointAt(u, qf.bead.position);
+          }
+        }
+        if (animateInternal) {
+          const intT = (now * 0.00024) % 1;
+          for (const qf of this.internalQiFlows) {
+            const u = (intT + qf.offset) % 1;
+            qf.curve.getPointAt(u, qf.bead.position);
+          }
         }
         dirty = true;
       }

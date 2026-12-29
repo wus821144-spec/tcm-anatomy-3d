@@ -7,17 +7,29 @@ import { createExplosionLayout } from './explosion-layout';
 import { decodeModelResponse } from './model-download';
 import { PointerTap } from './pointer-tap';
 import { SYSTEMS, type Atlas, type SceneState } from './anatomy';
-import { createProceduralBump, R2OverlayEngine, type CaliperMeasurement } from './r2-scene-core';
+import { createProceduralBump, R2OverlayEngine, type CaliperMeasurement, type CutOrganHit } from './r2-scene-core';
 import { formatBilingualName } from './bilingual-dict';
+import type { SpatialPin3D } from './study-flashcards';
+
+export interface ObliqueClipConfig {
+  enabled: boolean;
+  pitch: number; // -85..85 degrees
+  yaw: number; // -180..180 degrees
+  value: number; // 0..1 offset along normal
+  flip: boolean;
+}
 
 export interface ClippingConfig {
   axial: { enabled: boolean; value: number; flip: boolean };
   sagittal: { enabled: boolean; value: number; flip: boolean };
   coronal: { enabled: boolean; value: number; flip: boolean };
+  oblique?: ObliqueClipConfig;
 }
 
 export interface ExtendedSceneState extends SceneState {
   surfaceTheme?: 'dark' | 'light';
+  arMode?: boolean;
+  arXray?: boolean;
   hiddenIds?: string[];
   fadedIds?: string[];
   linkedIds?: string[];
@@ -26,11 +38,15 @@ export interface ExtendedSceneState extends SceneState {
   fadedExtraIds?: string[];
   peelLevel?: number; // 0 (none) -> 6 (skeleton only)
   clipping?: ClippingConfig;
+  scanCutSeq?: number;
   showPoints3D?: boolean;
+  showInternalMeridian?: boolean;
   showLigaments?: boolean;
   showBCun?: boolean;
   caliperMode?: boolean;
   caliperClearSeq?: number;
+  pinMode?: boolean;
+  customPins?: SpatialPin3D[];
   points3D?: any[];
   activeMeridian?: string;
   specialPointFilter?: string;
@@ -50,6 +66,9 @@ export interface ExtendedSceneState extends SceneState {
   onBlankTapInIsolate?: () => void;
   onNeedleReport?: (rep: any) => void;
   onCaliperUpdate?: (m: CaliperMeasurement) => void;
+  onSurfacePinPicked?: (hit: { pos: [number, number, number]; normal: [number, number, number]; suggestedTitle: string }) => void;
+  onCustomPinTap?: (pin: SpatialPin3D) => void;
+  onCutOrgansDetected?: (hits: CutOrganHit[]) => void;
 }
 
 // Anatomical depth order for Complete-Anatomy-style Peel Slider (0=outermost -> 6=skeleton)
@@ -111,7 +130,7 @@ export default function AnatomyScene({ atlas, state, onSelect, onProgress, onErr
     try {
       renderer = new T.WebGLRenderer({
         antialias: true,
-        alpha: false,
+        alpha: true,
         preserveDrawingBuffer: true,
         powerPreference: 'high-performance',
       });
@@ -143,11 +162,12 @@ export default function AnatomyScene({ atlas, state, onSelect, onProgress, onErr
       dirty = true;
     });
 
-    // Three real-time WebGL clipping planes (Axial Y, Sagittal X, Coronal Z)
+    // Four real-time WebGL clipping planes (Axial Y, Sagittal X, Coronal Z, Oblique Arbitrary Angle)
     const clipAxial = new T.Plane(new T.Vector3(0, -1, 0), 10);
     const clipSagittal = new T.Plane(new T.Vector3(-1, 0, 0), 10);
     const clipCoronal = new T.Plane(new T.Vector3(0, 0, -1), 10);
-    const clippingPlanes = [clipAxial, clipSagittal, clipCoronal];
+    const clipOblique = new T.Plane(new T.Vector3(0, -1, 0), 10);
+    const clippingPlanes = [clipAxial, clipSagittal, clipCoronal, clipOblique];
 
     // Studio IBL + 3-point medical lighting
     const pmrem = new T.PMREMGenerator(renderer);
@@ -193,9 +213,14 @@ export default function AnatomyScene({ atlas, state, onSelect, onProgress, onErr
     innerRing.position.y = 0.001;
     scene.add(innerRing);
 
-    const applySceneTheme = (theme: 'dark' | 'light') => {
-      if (theme === 'light') {
-        renderer.setClearColor('#eef2f6');
+    const applySceneTheme = (theme: 'dark' | 'light', arActive: boolean) => {
+      if (arActive) {
+        renderer.setClearColor(0x000000, 0);
+        renderer.toneMappingExposure = 1.2;
+        hemi.color.set(0xffffff);
+        hemi.groundColor.set(0x475569);
+      } else if (theme === 'light') {
+        renderer.setClearColor('#eef2f6', 1);
         renderer.toneMappingExposure = 1.08;
         groundMat.color.set('#dce4ee');
         platMat.color.set('#f8fafc');
@@ -205,7 +230,7 @@ export default function AnatomyScene({ atlas, state, onSelect, onProgress, onErr
         hemi.color.set(0xffffff);
         hemi.groundColor.set(0x94a3b8);
       } else {
-        renderer.setClearColor('#05080f');
+        renderer.setClearColor('#05080f', 1);
         renderer.toneMappingExposure = 1.18;
         groundMat.color.set('#05080f');
         platMat.color.set('#0b111e');
@@ -564,6 +589,7 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
       let nearest = Infinity;
       let nearestRawDist = Infinity;
       let nearestPoint: T.Vector3 | null = null;
+      let nearestNormal = new T.Vector3(0, 0, 1);
       let found = -1;
       const hasSolid = atlas.parts.some((p, i) => p.system !== 'integumentary' && data[i * 4 + 3] > 0.5);
       const s = latest.current;
@@ -575,9 +601,9 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
         if (!raycaster.ray.intersectBox(worldBox, hitPoint)) return;
         const hits = raycaster.intersectObject(mesh, false);
         if (!hits.length) return;
-        // Skip hits clipped out by active clipping planes
+        // Skip hits clipped out by any active clipping plane (Axial, Sagittal, Coronal, Oblique)
         for (const h of hits) {
-          if (clipAxial.distanceToPoint(h.point) < 0 || clipSagittal.distanceToPoint(h.point) < 0 || clipCoronal.distanceToPoint(h.point) < 0) {
+          if (clippingPlanes.some((pl) => pl.distanceToPoint(h.point) < 0)) {
             continue;
           }
           // Slightly deprioritize faded structures so users can tap organs behind faded muscles!
@@ -586,6 +612,11 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
             nearest = effDist;
             nearestRawDist = h.distance;
             nearestPoint = h.point.clone();
+            if (h.face?.normal) {
+              nearestNormal.copy(h.face.normal).transformDirection(mesh.matrixWorld).normalize();
+            } else {
+              nearestNormal.set(0, 0, 1);
+            }
             found = i;
           }
           break;
@@ -611,7 +642,41 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
         return;
       }
 
-      // Unified depth-sorted overlay picking (Bone Pins -> Acupoints -> Foreground Z-Anatomy -> Blank Isolate Tap)
+      // 3D Custom Spatial Text Pin Placement Mode
+      if (s.pinMode) {
+        const extraSurf = r2Engine.pickExtraSurfacePoint(raycaster);
+        let chosenPt: T.Vector3 | null = null;
+        let chosenNrm = new T.Vector3(0, 0, 1);
+        let suggestedTitle = '解剖标注';
+        if (extraSurf && (!nearestPoint || extraSurf.distance <= nearestRawDist + 0.006)) {
+          chosenPt = extraSurf.point;
+          chosenNrm = extraSurf.normal;
+          suggestedTitle = extraSurf.label;
+        } else if (nearestPoint && found >= 0) {
+          chosenPt = nearestPoint;
+          chosenNrm = nearestNormal.clone();
+          suggestedTitle = formatBilingualName(atlas.parts[found].name, s.zhDict || {}).split(' · ')[0];
+        }
+        if (chosenPt) {
+          s.onSurfacePinPicked?.({
+            pos: [
+              Number(chosenPt.x.toFixed(4)),
+              Number(chosenPt.y.toFixed(4)),
+              Number(chosenPt.z.toFixed(4)),
+            ],
+            normal: [
+              Number(chosenNrm.x.toFixed(4)),
+              Number(chosenNrm.y.toFixed(4)),
+              Number(chosenNrm.z.toFixed(4)),
+            ],
+            suggestedTitle,
+          });
+          dirty = true;
+        }
+        return;
+      }
+
+      // Unified depth-sorted overlay picking (Custom Pins -> Bone Pins -> Acupoints -> Foreground Z-Anatomy -> Blank Isolate Tap)
       const overlayHandled = r2Engine.handleUnifiedTap(e, raycaster, nearestRawDist, found >= 0);
       if (overlayHandled) {
         hover.hidden = true;
@@ -634,26 +699,40 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
     renderer.domElement.addEventListener('pointercancel', cancel);
 
     const clock = new T.Clock();
+    const glCtx = renderer.getContext();
+    const glDbg = glCtx.getExtension('WEBGL_debug_renderer_info');
+    const glRendererStr = String(
+      (glDbg ? glCtx.getParameter(glDbg.UNMASKED_RENDERER_WEBGL) : '') || glCtx.getParameter(glCtx.RENDERER) || ''
+    );
+    const isSoftwareGl = /swiftshader|llvmpipe|softpipe|software|mesa offscreen|microsoft basic/i.test(glRendererStr);
+    let prevRafNow = performance.now();
     let lastExtent = -1;
     let lastClipKey = '';
+    let lastScanCutSeq = 0;
 
     const animate = () => {
       if (disposed) return;
       frame = requestAnimationFrame(animate);
+      const rafNow = performance.now();
+      r2Engine.reportFramePacing(rafNow - prevRafNow, isSoftwareGl);
+      prevRafNow = rafNow;
       const dt = Math.min(clock.getDelta(), 0.05);
       const s = latest.current;
 
-      // Sync theme (Dark Carbon vs Light Clinical)
+      // Sync theme (Dark Carbon vs Light Clinical vs Live AR Pass-Through)
       const theme = s.surfaceTheme === 'light' ? 'light' : 'dark';
-      if (theme !== lastTheme) {
-        lastTheme = theme;
-        applySceneTheme(theme);
+      const arActive = !!s.arMode;
+      const themeKey = `${theme}|${arActive ? 'AR' : 'STD'}`;
+      if (themeKey !== lastTheme) {
+        lastTheme = themeKey;
+        applySceneTheme(theme, arActive);
       }
 
-      // Sync Real-Time 3-Axis Clipping Planes
+      // Sync Real-Time 4-Plane Clipping (Axial Y, Sagittal X, Coronal Z, Oblique Pitch/Yaw)
       const clip = s.clipping;
+      const ob = clip?.oblique;
       const clipKey = clip
-        ? `${clip.axial.enabled}:${clip.axial.value}:${clip.axial.flip}|${clip.sagittal.enabled}:${clip.sagittal.value}:${clip.sagittal.flip}|${clip.coronal.enabled}:${clip.coronal.value}:${clip.coronal.flip}`
+        ? `${clip.axial.enabled}:${clip.axial.value}:${clip.axial.flip}|${clip.sagittal.enabled}:${clip.sagittal.value}:${clip.sagittal.flip}|${clip.coronal.enabled}:${clip.coronal.value}:${clip.coronal.flip}|${ob?.enabled ? 1 : 0}:${ob?.pitch ?? 30}:${ob?.yaw ?? 35}:${ob?.value ?? 0.5}:${ob?.flip ? 1 : 0}`
         : 'none';
       if (clipKey !== lastClipKey) {
         lastClipKey = clipKey;
@@ -681,7 +760,79 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
           clipCoronal.normal.set(0, 0, -1);
           clipCoronal.constant = 10;
         }
+        if (ob?.enabled) {
+          const pRad = T.MathUtils.degToRad(ob.pitch);
+          const yRad = T.MathUtils.degToRad(ob.yaw);
+          const sgn = ob.flip ? -1 : 1;
+          clipOblique.normal
+            .set(Math.cos(pRad) * Math.sin(yRad) * sgn, Math.sin(pRad) * sgn, Math.cos(pRad) * Math.cos(yRad) * sgn)
+            .normalize();
+          const distOffset = T.MathUtils.lerp(-0.78, 0.78, ob.value);
+          const coplanarPt = new T.Vector3(0, 0.92, 0).addScaledVector(clipOblique.normal, -distOffset);
+          clipOblique.setFromNormalAndCoplanarPoint(clipOblique.normal, coplanarPt);
+        } else {
+          clipOblique.normal.set(0, -1, 0);
+          clipOblique.constant = 10;
+        }
         dirty = true;
+      }
+
+      // Sliced-Organ Auto-Detector: intersect active clipping planes against all visible 3D organs & Z-Anatomy structures
+      const scanSeq = Number(s.scanCutSeq || 0);
+      if (ready && scanSeq !== lastScanCutSeq) {
+        lastScanCutSeq = scanSeq;
+        const activePlanes: T.Plane[] = [];
+        if (clip?.axial.enabled) activePlanes.push(clipAxial);
+        if (clip?.sagittal.enabled) activePlanes.push(clipSagittal);
+        if (clip?.coronal.enabled) activePlanes.push(clipCoronal);
+        if (ob?.enabled) activePlanes.push(clipOblique);
+
+        if (!activePlanes.length) {
+          s.onCutOrgansDetected?.([]);
+        } else {
+          const tmpBox = new T.Box3();
+          const tmpC = new T.Vector3();
+          const seen = new Set<string>();
+          const hits: CutOrganHit[] = [];
+          const dict = s.zhDict || {};
+          atlas.parts.forEach((p, i) => {
+            const mesh = pickers[i];
+            if (!mesh || data[i * 4 + 3] < 0.5 || p.system === 'integumentary') return;
+            tmpBox.copy(bounds[i]).translate(mesh.position);
+            let bestDist = Infinity;
+            for (const pl of activePlanes) {
+              if (pl.intersectsBox(tmpBox)) {
+                tmpBox.getCenter(tmpC);
+                bestDist = Math.min(bestDist, Math.abs(pl.distanceToPoint(tmpC)));
+              }
+            }
+            if (bestDist < Infinity) {
+              const zh = formatBilingualName(p.name, dict);
+              const shortKey = zh.split(' · ')[0];
+              if (!seen.has(shortKey)) {
+                seen.add(shortKey);
+                const sysObj = SYSTEMS.find((sys) => sys.id === p.system);
+                hits.push({
+                  id: p.id,
+                  name: zh,
+                  system: sysObj?.name || p.system,
+                  isExtra: false,
+                  distFromPlane: bestDist,
+                });
+              }
+            }
+          });
+          const extraHits = r2Engine.scanCutExtraOrgans(activePlanes);
+          for (const eh of extraHits) {
+            const shortKey = eh.name.split(' · ')[0];
+            if (!seen.has(shortKey)) {
+              seen.add(shortKey);
+              hits.push(eh);
+            }
+          }
+          hits.sort((a, b) => a.distFromPlane - b.distFromPlane);
+          s.onCutOrgansDetected?.(hits.slice(0, 24));
+        }
       }
 
       const changed =
@@ -863,7 +1014,7 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
       controls.enableRotate = amount < 0.8;
       controls.mouseButtons.LEFT = amount < 0.8 ? T.MOUSE.ROTATE : T.MOUSE.PAN;
       controls.touches.ONE = amount < 0.8 ? T.TOUCH.ROTATE : T.TOUCH.PAN;
-      ground.visible = platform.visible = ring.visible = innerRing.visible = amount < 0.5 && !anyIso;
+      ground.visible = platform.visible = ring.visible = innerRing.visible = amount < 0.5 && !anyIso && !arActive;
       markers.visible = amount > 0.75;
       controls.autoRotate = s.rotate && !anyIso && amount < 0.4;
       controls.autoRotateSpeed = 0.65;

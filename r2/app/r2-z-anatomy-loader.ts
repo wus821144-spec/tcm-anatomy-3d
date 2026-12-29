@@ -12,13 +12,34 @@ export interface ZMetaEntry {
   ta2: string;
 }
 
+export interface ZBoxData {
+  min: [number, number, number];
+  max: [number, number, number];
+  center: [number, number, number];
+  size: [number, number, number];
+}
+
 export interface ZMetaFile {
   source: string;
-  osteoBounds: {
-    min: [number, number, number];
-    max: [number, number, number];
-    center: [number, number, number];
-    size: [number, number, number];
+  osteoBounds: ZBoxData;
+  regionalBounds?: {
+    head?: ZBoxData;
+    thorax?: ZBoxData;
+    pelvis?: ZBoxData;
+    leftArm?: ZBoxData;
+    rightArm?: ZBoxData;
+    leftLeg?: ZBoxData;
+    rightLeg?: ZBoxData;
+  };
+  limbAnchors?: {
+    shoulderL?: [number, number, number];
+    wristL?: [number, number, number];
+    shoulderR?: [number, number, number];
+    wristR?: [number, number, number];
+    hipL?: [number, number, number];
+    ankleL?: [number, number, number];
+    hipR?: [number, number, number];
+    ankleR?: [number, number, number];
   };
   counts: {
     ligaments: number;
@@ -31,9 +52,22 @@ export interface ZMetaFile {
 }
 
 export interface RegionalBoneBoxes {
+  head?: THREE.Box3;
   pelvis?: THREE.Box3;
   thorax?: THREE.Box3;
   torso?: THREE.Box3;
+  leftArmBox?: THREE.Box3;
+  rightArmBox?: THREE.Box3;
+  leftLegBox?: THREE.Box3;
+  rightLegBox?: THREE.Box3;
+  shoulderL?: THREE.Vector3;
+  wristL?: THREE.Vector3;
+  shoulderR?: THREE.Vector3;
+  wristR?: THREE.Vector3;
+  hipL?: THREE.Vector3;
+  ankleL?: THREE.Vector3;
+  hipR?: THREE.Vector3;
+  ankleR?: THREE.Vector3;
 }
 
 export interface ZCatalogItem {
@@ -275,10 +309,70 @@ export async function loadZAnatomyMeshes(
       return root;
     };
 
+    const mapZPoint = (pt: [number, number, number]) =>
+      new THREE.Vector3(
+        tCenter.x + (pt[0] - zCenter.x) * alignScale.x,
+        tCenter.y + (pt[1] - zCenter.y) * alignScale.y,
+        tCenter.z + (pt[2] - zCenter.z) * alignScale.z
+      );
+
+    const headBox = regionalBoxes?.head && !regionalBoxes.head.isEmpty() ? regionalBoxes.head : null;
     const pelvisBox = regionalBoxes?.pelvis && !regionalBoxes.pelvis.isEmpty() ? regionalBoxes.pelvis : null;
     const thoraxBox = regionalBoxes?.thorax && !regionalBoxes.thorax.isEmpty() ? regionalBoxes.thorax : null;
+    const headCenter = headBox ? headBox.getCenter(new THREE.Vector3()) : null;
     const pelvisCenter = pelvisBox ? pelvisBox.getCenter(new THREE.Vector3()) : null;
     const thoraxCenter = thoraxBox ? thoraxBox.getCenter(new THREE.Vector3()) : null;
+    const thoraxHalfX = thoraxBox ? Math.max(0.14, thoraxBox.getSize(new THREE.Vector3()).x * 0.49) : 0.165;
+
+    const zReg = meta.regionalBounds || {};
+    const zLimb = meta.limbAnchors || {};
+    const zHeadMapped = zReg.head ? mapZPoint(zReg.head.center) : null;
+    const zThoraxMapped = zReg.thorax ? mapZPoint(zReg.thorax.center) : null;
+    const zPelvisMapped = zReg.pelvis ? mapZPoint(zReg.pelvis.center) : null;
+
+    const buildArmPivotMatrix = (
+      zShRaw?: [number, number, number],
+      zWrRaw?: [number, number, number],
+      tSh?: THREE.Vector3,
+      tWr?: THREE.Vector3
+    ): THREE.Matrix4 | null => {
+      if (!zShRaw || !zWrRaw || !tSh || !tWr) return null;
+      const zSh = mapZPoint(zShRaw);
+      const zWr = mapZPoint(zWrRaw);
+      const zVec = zWr.clone().sub(zSh);
+      const tVec = tWr.clone().sub(tSh);
+      const zLen = zVec.length();
+      const tLen = tVec.length();
+      if (zLen < 0.15 || tLen < 0.15) return null;
+      const zDir = zVec.clone().normalize();
+      const tDir = tVec.clone().normalize();
+      const angle = zDir.angleTo(tDir);
+      if (angle > Math.PI * 0.4) return null;
+      const rotQ = new THREE.Quaternion().setFromUnitVectors(zDir, tDir);
+      const sRatio = THREE.MathUtils.clamp(tLen / zLen, 0.84, 1.16);
+      const t1 = new THREE.Matrix4().makeTranslation(-zSh.x, -zSh.y, -zSh.z);
+      const rot = new THREE.Matrix4().makeRotationFromQuaternion(rotQ);
+      const scl = new THREE.Matrix4().makeScale(sRatio, sRatio, sRatio);
+      const t2 = new THREE.Matrix4().makeTranslation(tSh.x, tSh.y, tSh.z);
+      return new THREE.Matrix4().multiplyMatrices(t2, rot).multiply(scl).multiply(t1);
+    };
+
+    const leftArmMat =
+      sex === 'female' ? buildArmPivotMatrix(zLimb.shoulderL, zLimb.wristL, regionalBoxes?.shoulderL, regionalBoxes?.wristL) : null;
+    const rightArmMat =
+      sex === 'female' ? buildArmPivotMatrix(zLimb.shoulderR, zLimb.wristR, regionalBoxes?.shoulderR, regionalBoxes?.wristR) : null;
+
+    const zHipL = zLimb.hipL ? mapZPoint(zLimb.hipL) : null;
+    const zAnkleL = zLimb.ankleL ? mapZPoint(zLimb.ankleL) : null;
+    const zHipR = zLimb.hipR ? mapZPoint(zLimb.hipR) : null;
+    const zAnkleR = zLimb.ankleR ? mapZPoint(zLimb.ankleR) : null;
+
+    const clampDelta = (v: THREE.Vector3, maxAbs = 0.085) => {
+      v.x = THREE.MathUtils.clamp(v.x, -maxAbs, maxAbs);
+      v.y = THREE.MathUtils.clamp(v.y, -maxAbs, maxAbs);
+      v.z = THREE.MathUtils.clamp(v.z, -maxAbs, maxAbs);
+      return v;
+    };
 
     const ligamentGroup = new THREE.Group();
     ligamentGroup.name = 'z_ligaments_group';
@@ -305,18 +399,57 @@ export async function loadZAnatomyMeshes(
       for (const child of meshes) {
         targetGroup.attach(child);
 
+        // 7-Zone Regional Skeletal Registration (Head, Thorax, Pelvis, Left/Right Arm A-Pose, Left/Right Leg)
+        const preBox = new THREE.Box3().setFromObject(child);
+        const preC = preBox.getCenter(new THREE.Vector3());
+        const relY = (preC.y - targetOsteoCoreBox.min.y) / Math.max(1e-4, tSize.y);
+        const dxFromMid = preC.x - tCenter.x;
+
         if (sex === 'female') {
-          const preBox = new THREE.Box3().setFromObject(child);
-          const preC = preBox.getCenter(new THREE.Vector3());
-          const relY = (preC.y - targetOsteoCoreBox.min.y) / Math.max(1e-4, tSize.y);
-          if (pelvisCenter && relY >= 0.42 && relY <= 0.57) {
-            child.position.x += (pelvisCenter.x - tCenter.x) * 0.48;
-            child.position.z += (pelvisCenter.z - tCenter.z) * 0.65;
-          } else if (thoraxCenter && relY >= 0.60 && relY <= 0.85) {
-            child.position.x += (thoraxCenter.x - tCenter.x) * 0.42;
-            child.position.z += (thoraxCenter.z - tCenter.z) * 0.65;
+          if (relY >= 0.36 && relY <= 0.87 && Math.abs(dxFromMid) > thoraxHalfX) {
+            const armMat = dxFromMid > 0 ? leftArmMat : rightArmMat;
+            if (armMat) {
+              child.applyMatrix4(armMat);
+            }
+          } else if (relY >= 0.84 && headCenter) {
+            const ref = zHeadMapped || new THREE.Vector3(tCenter.x, preC.y, tCenter.z);
+            const delta = clampDelta(headCenter.clone().sub(ref).multiplyScalar(0.75), 0.065);
+            child.position.add(delta);
+          } else if (relY >= 0.60 && relY < 0.84 && thoraxCenter) {
+            const ref = zThoraxMapped || new THREE.Vector3(tCenter.x, thoraxCenter.y, tCenter.z);
+            const delta = clampDelta(thoraxCenter.clone().sub(ref).multiplyScalar(0.78), 0.075);
+            child.position.add(delta);
+          } else if (relY >= 0.45 && relY < 0.60 && pelvisCenter) {
+            const ref = zPelvisMapped || new THREE.Vector3(tCenter.x, pelvisCenter.y, tCenter.z);
+            const delta = clampDelta(pelvisCenter.clone().sub(ref).multiplyScalar(0.82), 0.075);
+            child.position.add(delta);
+          } else if (relY < 0.45 && Math.abs(dxFromMid) > 0.015) {
+            const isLeft = dxFromMid > 0;
+            const zH = isLeft ? zHipL : zHipR;
+            const zA = isLeft ? zAnkleL : zAnkleR;
+            const tH = isLeft ? regionalBoxes?.hipL : regionalBoxes?.hipR;
+            const tA = isLeft ? regionalBoxes?.ankleL : regionalBoxes?.ankleR;
+            if (zH && zA && tH && tA && zH.y - zA.y > 0.2) {
+              const u = THREE.MathUtils.clamp((zH.y - preC.y) / (zH.y - zA.y), 0, 1);
+              const zOnAxis = zH.clone().lerp(zA, u);
+              const tOnAxis = tH.clone().lerp(tA, u);
+              const delta = clampDelta(tOnAxis.sub(zOnAxis).multiplyScalar(0.85), 0.085);
+              child.position.add(delta);
+            }
           }
           child.updateMatrixWorld(true);
+        } else if (zHeadMapped && zThoraxMapped && zPelvisMapped) {
+          // Subtle micro-refinement for Male Z-depth accuracy across head/thorax/pelvis
+          if (relY >= 0.85 && headCenter) {
+            child.position.add(clampDelta(headCenter.clone().sub(zHeadMapped).multiplyScalar(0.45), 0.035));
+            child.updateMatrixWorld(true);
+          } else if (relY >= 0.61 && relY < 0.85 && Math.abs(dxFromMid) <= thoraxHalfX && thoraxCenter) {
+            child.position.add(clampDelta(thoraxCenter.clone().sub(zThoraxMapped).multiplyScalar(0.45), 0.035));
+            child.updateMatrixWorld(true);
+          } else if (relY >= 0.45 && relY < 0.61 && Math.abs(dxFromMid) <= thoraxHalfX && pelvisCenter) {
+            child.position.add(clampDelta(pelvisCenter.clone().sub(zPelvisMapped).multiplyScalar(0.45), 0.035));
+            child.updateMatrixWorld(true);
+          }
         }
 
         const direct = meta.items[child.name];

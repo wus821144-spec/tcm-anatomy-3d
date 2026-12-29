@@ -27,7 +27,9 @@ import {
 } from './plugin-registry';
 import { CtAndNotesPanel, MicroEarViewer } from './micro-ear-plugin';
 import { BooksLibraryPanel, type ClassicBook } from './books-library';
-import { AxialSliceSyncCard } from './slice-sync-viewer';
+import { MultiPlanarSliceSyncCard, type SlicePlane } from './slice-sync-viewer';
+import { FlashcardsReviewPanel } from './flashcards-panel';
+import { addFlashcard, recordWrongAnswer } from './study-flashcards';
 import {
   computeLingguiBafa,
   deleteBookmark,
@@ -38,17 +40,19 @@ import {
   type StudyBookmark,
 } from './tcm-engine';
 
-r2Plugins.register({ id: 'tcm-ziwu-linggui', name: '子午流注与灵龟八法实时开穴', version: '2.5.0', category: 'tcm' });
-r2Plugins.register({ id: 'tcm-409-acupoints', name: '国标361经穴+48经外奇穴体系', version: '2.5.0', category: 'tcm' });
-r2Plugins.register({ id: 'tcm-needle-radar', name: '3D进针解剖层次与周围神经高危雷达', version: '2.5.0', category: 'tcm' });
-r2Plugins.register({ id: 'tcm-bcun-ruler', name: '3D骨度分寸同身寸标尺', version: '2.5.0', category: 'tcm' });
-r2Plugins.register({ id: 'tcm-sinews-zangfu', name: '十二经筋筋膜链与临床肌学起止点库', version: '2.5.0', category: 'tcm' });
-r2Plugins.register({ id: 'z-anatomy-pns-ear', name: 'Z-Anatomy 235周围/脑神经与内耳/甲状腺', version: '2.5.0', category: 'anatomy' });
-r2Plugins.register({ id: 'offline-books-plates', name: '格氏解剖与古今图书集成离线书库', version: '2.5.0', category: 'anatomy' });
-r2Plugins.register({ id: 'realtime-clipping', name: 'WebGL真·三轴剖切与11层真实CT断层联动', version: '2.5.0', category: 'anatomy' });
-r2Plugins.register({ id: 'micro-ear-3d', name: '3D动态显微解剖与25穴耳穴图谱', version: '2.5.0', category: 'anatomy' });
-r2Plugins.register({ id: 'ct-notes-bookmarks', name: '真实CT断层图谱与离线场景书签', version: '2.5.0', category: 'tool' });
-r2Plugins.register({ id: 'dual-theme-carbon', name: '碳墨黑/医疗白双模旗舰视觉', version: '2.5.0', category: 'theme' });
+r2Plugins.register({ id: 'tcm-ziwu-linggui', name: '子午流注与灵龟八法实时开穴', version: '3.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-409-acupoints', name: '国标361经穴+48经外奇穴体系', version: '3.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-internal-meridians', name: '十二正经3D脏腑内景循行（属脏络腑）', version: '3.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-needle-radar', name: '3D进针解剖层次与周围神经高危雷达', version: '3.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-bcun-ruler', name: '3D骨度分寸同身寸标尺', version: '3.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'tcm-sinews-zangfu', name: '十二经筋筋膜链与83项临床肌学库', version: '3.0.0', category: 'tcm' });
+r2Plugins.register({ id: 'z-anatomy-pns-ear', name: 'Z-Anatomy 1,019精细网格与7区女性A-pose配准', version: '3.0.0', category: 'anatomy' });
+r2Plugins.register({ id: 'offline-books-plates', name: '格氏解剖与古今图书集成离线书库', version: '3.0.0', category: 'anatomy' });
+r2Plugins.register({ id: 'realtime-clipping', name: '4平面任意角斜切、切面器官识别与24层三平面CT联动', version: '3.0.0', category: 'anatomy' });
+r2Plugins.register({ id: 'ar-passthrough', name: 'AR实景摄像头解剖透视与肌层X-Ray叠加', version: '3.0.0', category: 'anatomy' });
+r2Plugins.register({ id: 'micro-ear-3d', name: '3D动态显微解剖与25穴耳穴图谱', version: '3.0.0', category: 'anatomy' });
+r2Plugins.register({ id: 'flashcards-pins', name: '间隔记忆闪卡、自动错题本与3D空间自定义标注', version: '3.0.0', category: 'tool' });
+r2Plugins.register({ id: 'dual-theme-carbon', name: '碳墨黑/医疗白双模旗舰视觉', version: '3.0.0', category: 'theme' });
 
 export interface Point3D {
   name: string;
@@ -141,6 +145,8 @@ export type TcmTabId = 'ziwu' | 'points' | 'sinews' | 'books' | 'cases' | 'micro
 interface TcmOverlayProps {
   showPoints3D?: boolean;
   onTogglePoints3D?: (next: boolean) => void;
+  showInternalMeridian?: boolean;
+  onToggleInternalMeridian?: (next: boolean) => void;
   onPointsLoaded?: (pts: Point3D[]) => void;
   activeMeridian3D?: string;
   onSelectMeridian3D?: (meridian: string) => void;
@@ -162,7 +168,15 @@ interface TcmOverlayProps {
   sex?: 'male' | 'female';
   axialValue?: number;
   axialEnabled?: boolean;
+  sagittalValue?: number;
+  sagittalEnabled?: boolean;
+  coronalValue?: number;
+  coronalEnabled?: boolean;
   onJumpAxial?: (normY: number) => void;
+  onJumpPlane?: (plane: SlicePlane, normPos: number) => void;
+  onFocusOrganQuery?: (query: string, label: string) => void;
+  flashRefresh?: number;
+  onFlashUpdated?: () => void;
   onSaveCurrentBookmark?: (title: string, note: string) => void;
   onApplyBookmark?: (bm: StudyBookmark) => void;
 }
@@ -170,6 +184,8 @@ interface TcmOverlayProps {
 export function TcmOverlay({
   showPoints3D = true,
   onTogglePoints3D,
+  showInternalMeridian = false,
+  onToggleInternalMeridian,
   onPointsLoaded,
   onSelectMeridian3D,
   specialPointFilter = '',
@@ -190,7 +206,15 @@ export function TcmOverlay({
   sex = 'male',
   axialValue = 0.55,
   axialEnabled = false,
+  sagittalValue = 0.5,
+  sagittalEnabled = false,
+  coronalValue = 0.5,
+  coronalEnabled = false,
   onJumpAxial,
+  onJumpPlane,
+  onFocusOrganQuery,
+  flashRefresh = 0,
+  onFlashUpdated,
   onSaveCurrentBookmark,
   onApplyBookmark,
 }: TcmOverlayProps) {
@@ -205,6 +229,8 @@ export function TcmOverlay({
   const [quizPt, setQuizPt] = useState<Point3D | null>(null);
   const [quizReveal, setQuizReveal] = useState(false);
   const [caseQuizChoice, setCaseQuizChoice] = useState<Record<number, number>>({});
+  const [localFlashTick, setLocalFlashTick] = useState(0);
+  const [flashSavedKey, setFlashSavedKey] = useState('');
   const [bookmarks, setBookmarks] = useState<StudyBookmark[]>(() => loadBookmarks());
   const [bmTitle, setBmTitle] = useState('');
 
@@ -364,6 +390,28 @@ export function TcmOverlay({
               className="tcm-theme-pill"
               style={{ justifyContent: 'center', padding: '8px 10px', borderRadius: 10 }}
               onClick={() => {
+                const det = bundle?.acupoint_details?.[tappedPoint3D.name];
+                addFlashcard({
+                  category: 'acupoint',
+                  front: `${tappedPoint3D.name}（${tappedPoint3D.code || tappedPoint3D.meridian}）精准定位与临床主治？`,
+                  back: det?.detailed || det?.simple || `${tappedPoint3D.meridian}要穴`,
+                  hint: tappedPoint3D.meridian,
+                });
+                setFlashSavedKey(tappedPoint3D.name);
+                setLocalFlashTick((n) => n + 1);
+                onFlashUpdated?.();
+                setTimeout(() => setFlashSavedKey(''), 1600);
+              }}
+            >
+              {flashSavedKey === tappedPoint3D.name ? '✓ 已入闪卡' : '+ 加入闪卡'}
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            <button
+              type="button"
+              className="tcm-theme-pill"
+              style={{ flex: 1, justifyContent: 'center', padding: '6px 10px', borderRadius: 10 }}
+              onClick={() => {
                 selectMeridian(tappedPoint3D.meridian || '全部');
                 setExpandedPoint(tappedPoint3D.name);
                 setTab('points');
@@ -372,6 +420,21 @@ export function TcmOverlay({
             >
               所属经脉全表
             </button>
+            {onToggleInternalMeridian && (
+              <button
+                type="button"
+                className={`tcm-theme-pill ${showInternalMeridian ? 'active' : ''}`}
+                style={{ flex: 1, justifyContent: 'center', padding: '6px 10px', borderRadius: 10 }}
+                onClick={() => {
+                  if (tappedPoint3D.meridian && tappedPoint3D.meridian !== '经外奇穴') {
+                    onSelectMeridian3D?.(tappedPoint3D.meridian);
+                  }
+                  onToggleInternalMeridian(!showInternalMeridian);
+                }}
+              >
+                {showInternalMeridian ? '关闭内景循行' : '✨ 内景属脏络腑'}
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -382,7 +445,7 @@ export function TcmOverlay({
           <aside className="tcm-sheet glass" onClick={(e) => e.stopPropagation()}>
             <div className="tcm-sheet-head">
               <div>
-                <div className="tcm-eyebrow">岐黄3D解剖 Pro 2.5 · 纯离线 {r2Plugins.list().length} 引擎</div>
+                <div className="tcm-eyebrow">岐黄3D解剖 Pro 3.0 · 纯离线 {r2Plugins.list().length} 引擎</div>
                 <h2>中医经络 · 409穴 · 典籍与临床工作台</h2>
               </div>
               <button type="button" className="tcm-close" onClick={() => setOpen(false)} aria-label="关闭">
@@ -422,6 +485,15 @@ export function TcmOverlay({
                   <Eye size={12} /> 3D穴位{showPoints3D ? '开' : '关'}
                 </button>
               )}
+              {onToggleInternalMeridian && (
+                <button
+                  type="button"
+                  className={`tcm-theme-pill ${showInternalMeridian ? 'active' : ''}`}
+                  onClick={() => onToggleInternalMeridian(!showInternalMeridian)}
+                >
+                  <Sparkles size={12} /> 内景脏腑{showInternalMeridian ? '开' : '关'}
+                </button>
+              )}
               {onToggleBCun && (
                 <button
                   type="button"
@@ -456,7 +528,7 @@ export function TcmOverlay({
                 <BookMarked size={13} /> 典籍图谱
               </button>
               <button type="button" className={tab === 'cases' ? 'active' : ''} onClick={() => setTab('cases')}>
-                <BookOpen size={13} /> 病案方剂
+                <BookOpen size={13} /> 病案闪卡
               </button>
               <button type="button" className={tab === 'micro' ? 'active' : ''} onClick={() => setTab('micro')}>
                 <Activity size={13} /> 显微耳穴
@@ -489,6 +561,19 @@ export function TcmOverlay({
                       >
                         <Sparkles size={13} /> 3D 开启本经动态气血流注
                       </button>
+                      {onToggleInternalMeridian && (
+                        <button
+                          type="button"
+                          className="tcm-theme-pill active"
+                          onClick={() => {
+                            selectMeridian(linggui.shichen.meridian);
+                            onToggleInternalMeridian(true);
+                            setOpen(false);
+                          }}
+                        >
+                          内景属脏络腑
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="tcm-theme-pill active"
@@ -697,6 +782,24 @@ export function TcmOverlay({
                                 >
                                   <Volume2 size={12} /> 朗读
                                 </button>
+                                <button
+                                  type="button"
+                                  className="tcm-theme-pill"
+                                  onClick={() => {
+                                    addFlashcard({
+                                      category: 'acupoint',
+                                      front: `${pt.name}（${pt.code || pt.meridian}）精准定位与临床主治？`,
+                                      back: detail?.detailed || detail?.simple || `${pt.meridian || '经外奇穴'}要穴`,
+                                      hint: pt.meridian || '经外奇穴',
+                                    });
+                                    setFlashSavedKey(pt.name);
+                                    setLocalFlashTick((n) => n + 1);
+                                    onFlashUpdated?.();
+                                    setTimeout(() => setFlashSavedKey(''), 1600);
+                                  }}
+                                >
+                                  {flashSavedKey === pt.name ? '✓ 已入闪卡' : '+ 闪卡'}
+                                </button>
                               </div>
                             </div>
                           )}
@@ -741,19 +844,35 @@ export function TcmOverlay({
                   <h4 className="tcm-sec-title">藏象脏腑 ↔ 表里经络 ↔ 俞募特定穴 ↔ 脊神经节段</h4>
                   {ZANGFU_MAPPINGS.map((zf, i) => (
                     <div key={i} className="tcm-item-card static">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <strong>{zf.organZh} · <span style={{ color: 'var(--accent-hex)' }}>{zf.element}</span></strong>
-                        <button
-                          type="button"
-                          className="tcm-theme-pill active"
-                          onClick={() => {
-                            onHighlightPointNames?.([zf.backShu, zf.frontMu, zf.yuanPoint, zf.hePoint]);
-                            onSelectMeridian3D?.(zf.meridian);
-                            setOpen(false);
-                          }}
-                        >
-                          3D 点亮俞募原合
-                        </button>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button
+                            type="button"
+                            className="tcm-theme-pill active"
+                            onClick={() => {
+                              onHighlightPointNames?.([zf.backShu, zf.frontMu, zf.yuanPoint, zf.hePoint]);
+                              onSelectMeridian3D?.(zf.meridian);
+                              setOpen(false);
+                            }}
+                          >
+                            3D 点亮俞募原合
+                          </button>
+                          {onToggleInternalMeridian && (
+                            <button
+                              type="button"
+                              className="tcm-action-btn"
+                              style={{ padding: '4px 10px', fontSize: 11.5 }}
+                              onClick={() => {
+                                onSelectMeridian3D?.(zf.meridian);
+                                onToggleInternalMeridian(true);
+                                setOpen(false);
+                              }}
+                            >
+                              内景属脏络腑
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <p><b>表里经：</b>{zf.pairedMeridian} ｜ <b>背俞：</b>{zf.backShu} · <b>腹募：</b>{zf.frontMu} · <b>原穴：</b>{zf.yuanPoint} · <b>合穴：</b>{zf.hePoint}</p>
                       <p><b>脊神经节段对照：</b>{zf.spinalSegment}</p>
@@ -784,9 +903,11 @@ export function TcmOverlay({
                 />
               )}
 
-              {/* TAB 5: 12 Interactive Clinical OSCE Cases + 24 Prescriptions + 13 Nursing Protocols */}
+              {/* TAB 5: Flashcards & Wrong-Answer Notebook + 12 Interactive Clinical OSCE Cases + Prescriptions */}
               {tab === 'cases' && (
                 <div className="tcm-stack">
+                  <FlashcardsReviewPanel refreshSignal={flashRefresh + localFlashTick} />
+
                   <h4 className="tcm-sec-title">临床辨证实战病案与随堂考核 ({bundle?.built_in_cases?.length ?? 0})</h4>
                   {(bundle?.built_in_cases ?? []).map((cs, idx) => {
                     const chosen = caseQuizChoice[idx];
@@ -823,7 +944,20 @@ export function TcmOverlay({
                                   <button
                                     key={oi}
                                     type="button"
-                                    onClick={() => setCaseQuizChoice((prev) => ({ ...prev, [idx]: oi }))}
+                                    onClick={() => {
+                                      setCaseQuizChoice((prev) => ({ ...prev, [idx]: oi }));
+                                      if (oi !== cs.quiz!.answer) {
+                                        recordWrongAnswer({
+                                          source: 'osce',
+                                          question: `[${cs.title}] ${cs.quiz!.question}`,
+                                          wrongChoice: opt,
+                                          correctAnswer: cs.quiz!.options[cs.quiz!.answer] || '',
+                                          explanation: cs.quiz!.explain,
+                                        });
+                                        setLocalFlashTick((n) => n + 1);
+                                        onFlashUpdated?.();
+                                      }
+                                    }}
                                     style={{
                                       textAlign: 'left',
                                       padding: '6px 8px',
@@ -850,7 +984,7 @@ export function TcmOverlay({
                             </div>
                             {chosen !== undefined && (
                               <p style={{ marginTop: 6, fontSize: 11.5, color: chosen === cs.quiz.answer ? 'var(--accent-hex)' : '#d97706', fontWeight: 600 }}>
-                                {chosen === cs.quiz.answer ? '✓ 回答正确！' : '✕ 建议复盘：'}{cs.quiz.explain}
+                                {chosen === cs.quiz.answer ? '✓ 回答正确！' : '✕ 已自动收入错题本 · '}{cs.quiz.explain}
                               </p>
                             )}
                           </div>
@@ -924,7 +1058,8 @@ export function TcmOverlay({
                           const clipCount =
                             (bm.clipping?.axial.enabled ? 1 : 0) +
                             (bm.clipping?.sagittal.enabled ? 1 : 0) +
-                            (bm.clipping?.coronal.enabled ? 1 : 0);
+                            (bm.clipping?.coronal.enabled ? 1 : 0) +
+                            (bm.clipping?.oblique?.enabled ? 1 : 0);
                           return (
                             <div
                               key={bm.id}
@@ -950,7 +1085,7 @@ export function TcmOverlay({
                                 <strong>{bm.title}</strong>
                                 <span style={{ display: 'block', fontSize: 10.5, color: 'var(--text-muted)' }}>
                                   {bm.sex === 'female' ? '女性' : '男性'} · {bm.visible.length}系统 · 隐藏{bm.hiddenIds.length + (bm.hiddenExtraIds?.length || 0)} · 淡化{bm.fadedIds.length + (bm.fadedExtraIds?.length || 0)}
-                                  {clipCount > 0 ? ` · ${clipCount}轴剖切` : ''}
+                                  {clipCount > 0 ? ` · ${clipCount}平面剖切` : ''}
                                   {bm.peelLevel ? ` · 剥离L${bm.peelLevel}` : ''}
                                   {bm.isolatedExtraId ? ' · Z孤立' : ''}
                                 </span>
@@ -968,11 +1103,18 @@ export function TcmOverlay({
                       </div>
                     )}
                   </div>
-                  <AxialSliceSyncCard
+                  <MultiPlanarSliceSyncCard
                     axialValue={axialValue}
                     axialEnabled={axialEnabled}
-                    onJumpAxial={(normY) => {
-                      onJumpAxial?.(normY);
+                    sagittalValue={sagittalValue}
+                    sagittalEnabled={sagittalEnabled}
+                    coronalValue={coronalValue}
+                    coronalEnabled={coronalEnabled}
+                    onJumpAxial={onJumpAxial}
+                    onJumpPlane={onJumpPlane}
+                    onFocusOrganQuery={(q, lbl) => {
+                      onFocusOrganQuery?.(q, lbl);
+                      setOpen(false);
                     }}
                   />
                   <CtAndNotesPanel />
