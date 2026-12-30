@@ -7,7 +7,7 @@ export const fold = (s: string) => s.toLowerCase().normalize('NFKD');
 
 const ZH = {
   title: '岐黄3D解剖',
-  eyebrow: 'Anatomy Pro 4.3 · 精标男性版',
+  eyebrow: 'Anatomy Pro 4.4 · 精标男性版',
   pieces: '个解剖结构',
   referenceBody: '标准人体',
   referenceBodyLabel: '选择人体模型',
@@ -67,9 +67,9 @@ const ZH = {
   showSurrounding: '退出孤立',
   clearSelection: '取消选中',
   viewSource: '解剖数据来源',
-  aboutThisAtlas: '关于 岐黄3D解剖 Pro 4.3',
+  aboutThisAtlas: '关于 岐黄3D解剖 Pro 4.4',
   sourceScope: '全离线数据来源与学术致谢',
-  aboutTitle: '岐黄3D解剖 Pro 4.3 · 精标男性活体经络版',
+  aboutTitle: '岐黄3D解剖 Pro 4.4 · 精标男性活体经络版',
   aboutIntro: '当前正在探索',
   aboutIntroFrom: '高精度 3D 标准解剖模型，核心几何源自',
   shared: '专注高精度成年男性 BodyParts3D 4.0 全套解剖模型，融合 Z-Anatomy 真实三维网格（511韧带、235周围神经与12对脑神经、152淋巴结与胸导管、以及内耳/甲状腺/扁桃体/胸膜/大网膜/脑脊膜/甲板/深筋膜等精细结构）；全新重置并逐点核准国标409经穴（361正经穴+48经外奇穴）及十二正经多支循行；孤立骨骼与脏腑全面升级为3D多色局部着色分区与表面贴合肌起止面，支持直接点选色块交互高亮与测验；内置活体3D心动/肺呼吸/血流粒子、10关节运动学与6项临床病理对照、8大局部解剖专场、24张真实三平面CT联动与AR实景透视，全程纯离线可用。',

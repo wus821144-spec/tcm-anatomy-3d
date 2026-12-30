@@ -1108,7 +1108,7 @@ export default function Home() {
         <h1>
           {t('title')}
           <Badge variant="outline" className="edition">
-            PRO 4.3
+            PRO 4.4
           </Badge>
         </h1>
         <div className="identity-meta">

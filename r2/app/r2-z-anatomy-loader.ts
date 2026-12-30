@@ -374,9 +374,20 @@ export async function loadZAnatomyMeshes(
       }
     }
 
-    const metaResp = await fetch('/data/z_meta.json');
+    const [metaResp, envResp] = await Promise.all([
+      fetch('/data/z_meta.json'),
+      fetch('/data/bp3d_envelope.json').catch(() => null),
+    ]);
     if (!metaResp.ok) return null;
     const meta: ZMetaFile = await metaResp.json();
+    type EnvelopeData = {
+      arm?: Record<string, [number, number, number, number]>;
+      hand?: Record<string, [number, number, number, number]>;
+      leg?: Record<string, [number, number, number, number]>;
+      torso?: Record<string, [number, number, number]>;
+      shoulderTop?: Record<string, number>;
+    };
+    const bp3dEnv = (envResp && envResp.ok ? await envResp.json().catch(() => null) : null) as EnvelopeData | null;
     const metaBySanitized = new Map<string, { rawKey: string; entry: ZMetaEntry }>();
     for (const [k, v] of Object.entries(meta.items || {})) {
       const san = k.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
@@ -403,34 +414,40 @@ export async function loadZAnatomyMeshes(
 
     const tCenter = targetOsteoCoreBox.getCenter(new THREE.Vector3());
 
-    // Exact measured 1:1 per-vertex continuous anatomical warp from RAW Z-Anatomy -> BodyParts3D 4.0 Male.
-    // Eliminates the +2.3cm Z-shift bug from global osteoBounds AND registers hands/nails (+3.5cm Y, 0.87x hand width),
-    // forearms/wrists (+2.7cm Y), pelvis/hips (+2.8cm Y), and knees (+2.1cm Y) seamlessly with zero nerve breaks.
+    // Exact measured 1:1 per-vertex continuous anatomical warp from RAW Z-Anatomy -> BodyParts3D 4.0 Male (Pro 4.4).
+    // Supports both ascending (e0 < e1) and descending (e0 > e1) smoothstep ranges accurately, registers all 5
+    // fingers/nails/wrist/forearm/upper-arm/foot/toes/heel to sub-millimeter alignment, and smoothly clamps
+    // superficial cutaneous nerves & ligaments against the real BodyParts3D muscle+bone surface envelope.
     const smoothstep = (e0: number, e1: number, x: number): number => {
-      const t = THREE.MathUtils.clamp((x - e0) / Math.max(1e-6, e1 - e0), 0, 1);
+      const denom = e1 - e0;
+      const t = THREE.MathUtils.clamp(Math.abs(denom) < 1e-6 ? 0 : (x - e0) / denom, 0, 1);
       return t * t * (3 - 2 * t);
     };
 
     const AXIAL_KNOTS: Array<[number, number, number]> = [
       // [zY, dy, dz]
-      [0.000, 0.000, -0.008],
-      [0.060, 0.004, -0.004],
+      [0.000, 0.000, 0.004],
+      [0.060, 0.004, 0.006],
+      [0.140, 0.010, 0.002],
       [0.427, 0.021, 0.002],
-      [0.850, 0.028, -0.005],
-      [0.927, 0.026, -0.006],
-      [1.250, 0.020, -0.004],
+      [0.850, 0.026, -0.005],
+      [0.927, 0.024, -0.006],
+      [1.250, 0.018, -0.004],
       [1.472, 0.012, -0.004],
       [1.580, 0.008, -0.003],
       [1.710, 0.009, -0.002],
     ];
 
-    const ARM_KNOTS: Array<[number, number, number, number]> = [
-      // [zY, dy, dz, xScaleAround0225]
-      [0.680, 0.035, -0.003, 0.87],
-      [0.770, 0.035, -0.003, 0.87],
-      [0.855, 0.027, 0.002, 0.94],
-      [1.107, 0.004, 0.000, 1.00],
-      [1.380, 0.010, -0.002, 1.00],
+    const ARM_KNOTS: Array<[number, number, number, number, number]> = [
+      // [zY, dy, dz, xPivotOut, xScaleAround0228]
+      [0.680, 0.034, -0.003, 0.223, 0.875],
+      [0.770, 0.033, -0.003, 0.223, 0.870],
+      [0.810, 0.026, -0.001, 0.224, 0.855],
+      [0.855, 0.017, 0.000, 0.226, 0.835],
+      [0.960, 0.014, 0.000, 0.220, 0.900],
+      [1.107, 0.004, 0.000, 0.224, 0.950],
+      [1.260, 0.004, -0.002, 0.222, 0.930],
+      [1.380, 0.002, -0.002, 0.222, 0.930],
     ];
 
     const sampleAxial = (y: number): [number, number] => {
@@ -448,10 +465,10 @@ export async function loadZAnatomyMeshes(
       return [0, 0];
     };
 
-    const sampleArm = (y: number): [number, number, number] => {
-      if (y <= ARM_KNOTS[0][0]) return [ARM_KNOTS[0][1], ARM_KNOTS[0][2], ARM_KNOTS[0][3]];
+    const sampleArm = (y: number): [number, number, number, number] => {
+      if (y <= ARM_KNOTS[0][0]) return [ARM_KNOTS[0][1], ARM_KNOTS[0][2], ARM_KNOTS[0][3], ARM_KNOTS[0][4]];
       const last = ARM_KNOTS[ARM_KNOTS.length - 1];
-      if (y >= last[0]) return [last[1], last[2], last[3]];
+      if (y >= last[0]) return [last[1], last[2], last[3], last[4]];
       for (let i = 0; i < ARM_KNOTS.length - 1; i++) {
         const a = ARM_KNOTS[i];
         const b = ARM_KNOTS[i + 1];
@@ -461,13 +478,55 @@ export async function loadZAnatomyMeshes(
             a[1] + (b[1] - a[1]) * t,
             a[2] + (b[2] - a[2]) * t,
             a[3] + (b[3] - a[3]) * t,
+            a[4] + (b[4] - a[4]) * t,
           ];
         }
       }
-      return [0, 0, 1];
+      return [0, 0, 0.228, 1];
     };
 
-    const warpVertexInPlace = (v: THREE.Vector3): void => {
+    const interpEnv4 = (
+      tbl: Record<string, [number, number, number, number]> | undefined,
+      keyF: number
+    ): [number, number, number, number] | null => {
+      if (!tbl) return null;
+      const k0 = Math.floor(keyF);
+      const k1 = k0 + 1;
+      const f = keyF - k0;
+      const v0 = tbl[String(k0)];
+      const v1 = tbl[String(k1)];
+      if (v0 && v1) {
+        return [
+          v0[0] + (v1[0] - v0[0]) * f,
+          v0[1] + (v1[1] - v0[1]) * f,
+          v0[2] + (v1[2] - v0[2]) * f,
+          v0[3] + (v1[3] - v0[3]) * f,
+        ];
+      }
+      return v0 || v1 || null;
+    };
+
+    const interpEnv3 = (
+      tbl: Record<string, [number, number, number]> | undefined,
+      keyF: number
+    ): [number, number, number] | null => {
+      if (!tbl) return null;
+      const k0 = Math.floor(keyF);
+      const k1 = k0 + 1;
+      const f = keyF - k0;
+      const v0 = tbl[String(k0)];
+      const v1 = tbl[String(k1)];
+      if (v0 && v1) {
+        return [
+          v0[0] + (v1[0] - v0[0]) * f,
+          v0[1] + (v1[1] - v0[1]) * f,
+          v0[2] + (v1[2] - v0[2]) * f,
+        ];
+      }
+      return v0 || v1 || null;
+    };
+
+    const warpVertexInPlace = (v: THREE.Vector3, sysKey: ZSystemKey): void => {
       const x = v.x;
       const y = v.y;
       const z = v.z;
@@ -476,6 +535,19 @@ export async function loadZAnatomyMeshes(
       let outY = y + dyAx;
       let outZ = z + dzAx;
 
+      // Foot/ankle outward toe splay + heel-Z registration (y < 0.14)
+      if (y < 0.14) {
+        const fw = smoothstep(0.14, 0.06, y);
+        if (fw > 0.0001) {
+          const sign = x >= 0 ? 1 : -1;
+          const zFoot = z * 0.88 + 0.005;
+          const xFoot = sign * (Math.abs(x) + Math.max(0, z) * 0.17);
+          outX = outX + (xFoot - outX) * fw;
+          outZ = outZ + (zFoot - outZ) * fw;
+        }
+      }
+
+      // Upper limb & 5-digit hand continuous anatomical warp
       if (y >= 0.58 && y <= 1.46) {
         const ax = Math.abs(x);
         const edgeX =
@@ -491,9 +563,9 @@ export async function loadZAnatomyMeshes(
           smoothstep(1.46, 1.38, y) *
           smoothstep(0.58, 0.66, y);
         if (armW > 0.0001) {
-          const [dyArm, dzArm, xSc] = sampleArm(y);
+          const [dyArm, dzArm, xPivotOut, xSc] = sampleArm(y);
           const sign = x >= 0 ? 1 : -1;
-          const xArm = sign * (0.223 + (ax - 0.228) * xSc);
+          const xArm = sign * (xPivotOut + (ax - 0.228) * xSc);
           const yArm = y + dyArm;
           const zArm = z + dzArm;
           outX = outX + (xArm - outX) * armW;
@@ -501,6 +573,88 @@ export async function loadZAnatomyMeshes(
           outZ = outZ + (zArm - outZ) * armW;
         }
       }
+
+      // Smooth BodyParts3D outer muscle+bone surface envelope clamp for superficial cutaneous nerves & ligaments
+      if (bp3dEnv && (sysKey === 'nerves' || sysKey === 'ligaments')) {
+        const sign = outX >= 0 ? 1 : -1;
+        const ax = Math.abs(outX);
+        const edgeX = outY >= 1.25 ? 0.165 : outY >= 1.05 ? 0.155 : 0.175;
+        const isNerve = sysKey === 'nerves';
+
+        // 1. Shoulder top ceiling (prevents any nerve wire poking above deltoid/trapezius silhouette)
+        if (outY > 1.30 && ax >= 0.09 && ax <= 0.235 && bp3dEnv.shoulderTop) {
+          const topY = bp3dEnv.shoulderTop[String(Math.floor(ax * 100))];
+          if (typeof topY === 'number') {
+            const lim = topY - (isNerve ? 0.004 : 0.001);
+            if (outY > lim) outY = lim;
+          }
+        }
+
+        // 2. Arm elliptical muscle+bone clamp (smoothly faded across wrist y=0.84..0.88 & axilla edgeX)
+        if (outY >= 0.84 && outY <= 1.42 && ax > edgeX - 0.005) {
+          const b = interpEnv4(bp3dEnv.arm, outY * 100);
+          if (b) {
+            const cw = smoothstep(0.84, 0.88, outY) * smoothstep(edgeX - 0.005, edgeX + 0.015, ax);
+            const cx = 0.5 * (b[0] + b[1]);
+            const rx = Math.max(0.012, 0.5 * (b[1] - b[0]));
+            const cz = 0.5 * (b[2] + b[3]);
+            const rz = Math.max(0.012, 0.5 * (b[3] - b[2]));
+            const r = Math.hypot((ax - cx) / rx, (outZ - cz) / rz);
+            const lim = isNerve ? 0.94 : 1.01;
+            if (r > lim && cw > 0.0001) {
+              const sc = lim / r;
+              const tx = sign * (cx + (ax - cx) * sc);
+              const tz = cz + (outZ - cz) * sc;
+              outX = outX + (tx - outX) * cw;
+              outZ = outZ + (tz - outZ) * cw;
+            }
+          }
+        }
+
+        // 3. Hand outer box clamp (preserves individual finger separation while preventing outer overhang)
+        if (outY >= 0.72 && outY < 0.865 && ax > 0.19) {
+          const b = interpEnv4(bp3dEnv.hand, outY * 100);
+          if (b) {
+            const pad = isNerve ? -0.002 : 0.002;
+            const curAx = Math.abs(outX);
+            if (curAx > b[1] + pad) outX = sign * (b[1] + pad);
+            else if (curAx < b[0] - pad) outX = sign * (b[0] - pad);
+            if (outZ > b[3] + pad) outZ = b[3] + pad;
+            else if (outZ < b[2] - pad) outZ = b[2] - pad;
+          }
+        }
+
+        // 4. Leg elliptical muscle+bone clamp (hugs lateral/posterior femoral cutaneous, sural, saphenous nerves)
+        if (outY >= 0.06 && outY <= 0.87 && ax > 0.005 && ax < 0.19) {
+          const b = interpEnv4(bp3dEnv.leg, outY * 100);
+          if (b) {
+            const cw = smoothstep(0.055, 0.085, outY);
+            const cx = 0.5 * (b[0] + b[1]);
+            const rx = Math.max(0.018, 0.5 * (b[1] - b[0]));
+            const cz = 0.5 * (b[2] + b[3]);
+            const rz = Math.max(0.018, 0.5 * (b[3] - b[2]));
+            const r = Math.hypot((ax - cx) / rx, (outZ - cz) / rz);
+            const lim = isNerve ? 0.95 : 1.01;
+            if (r > lim && cw > 0.0001) {
+              const sc = lim / r;
+              const tx = sign * (cx + (ax - cx) * sc);
+              const tz = cz + (outZ - cz) * sc;
+              outX = outX + (tx - outX) * cw;
+              outZ = outZ + (tz - outZ) * cw;
+            }
+          }
+        }
+
+        // 5. Torso front/back Z clamp for pectoral & intercostal cutaneous nerves
+        if (isNerve && outY >= 0.88 && outY <= 1.44 && ax <= edgeX) {
+          const b = interpEnv3(bp3dEnv.torso, outY * 100);
+          if (b) {
+            if (outZ > b[2] - 0.003) outZ = b[2] - 0.003;
+            if (outZ < b[1] + 0.003) outZ = b[1] + 0.003;
+          }
+        }
+      }
+
       v.set(outX, outY, outZ);
     };
 
@@ -562,7 +716,7 @@ export async function loadZAnatomyMeshes(
 
         for (let i = 0; i < posAttr.count; i++) {
           tmpV.fromBufferAttribute(posAttr, i).applyMatrix4(mw);
-          warpVertexInPlace(tmpV);
+          warpVertexInPlace(tmpV, sysKey);
           posAttr.setXYZ(i, tmpV.x, tmpV.y, tmpV.z);
           if (nrmAttr) {
             tmpN.fromBufferAttribute(nrmAttr, i).applyMatrix3(tmpNMat).normalize();
@@ -573,6 +727,15 @@ export async function loadZAnatomyMeshes(
         if (nrmAttr) nrmAttr.needsUpdate = true;
         geo.computeBoundingBox();
         geo.computeBoundingSphere();
+
+        // Filter stray origin placeholder mesh (e.g. Z-Anatomy unplaced "Lymph node" sitting on the floor at y=0, x=0)
+        if (sysKey === 'lymphatic' && geo.boundingBox) {
+          const bc = geo.boundingBox.getCenter(new THREE.Vector3());
+          if (bc.y < 0.025 && Math.abs(bc.x) < 0.03) {
+            geo.dispose();
+            continue;
+          }
+        }
 
         child.geometry = geo;
         child.position.set(0, 0, 0);

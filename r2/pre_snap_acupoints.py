@@ -288,6 +288,76 @@ def pre_snap_bundle(atlas_dir: str, bundle_path: str) -> None:
         json.dump(bundle, f, ensure_ascii=False, separators=(",", ":"))
     print(f"[ok] Pre-snapped {snapped_count} 3D acupoints (L+R) against BodyParts3D solid+Skin meshes -> 0ms runtime toggle")
 
+    # Export exact 1cm-Y BodyParts3D outer muscle+bone envelope for Z-Anatomy surface clamping (~5 KB)
+    arm_env, hand_env, leg_env, torso_env, sh_top = {}, {}, {}, {}, {}
+    for p in atlas["parts"]:
+        if p.get("system") not in OUTER_SOLID_SYS:
+            continue
+        raw = chunks_raw[p["chunk"]]
+        if not raw:
+            continue
+        vc = p["vertexCount"]
+        poff = p["positions"]
+        pa = array.array("f")
+        pa.frombytes(raw[poff : poff + vc * 12])
+        for i in range(0, vc * 3, 3):
+            vx, vy, vz = pa[i], pa[i + 1], pa[i + 2]
+            ax = abs(vx)
+            yb = int(math.floor(vy * 100.0))
+            edge = 0.165 if vy >= 1.25 else (0.155 if vy >= 1.05 else 0.175)
+            if vy > 1.25 and 0.09 <= ax <= 0.24:
+                xb = int(math.floor(ax * 100.0))
+                if vy > sh_top.get(xb, 0.0):
+                    sh_top[xb] = vy
+            if 0.85 <= vy <= 1.43 and vx > edge:
+                b = arm_env.get(yb)
+                if b is None:
+                    arm_env[yb] = [vx, vx, vz, vz]
+                else:
+                    if vx < b[0]: b[0] = vx
+                    if vx > b[1]: b[1] = vx
+                    if vz < b[2]: b[2] = vz
+                    if vz > b[3]: b[3] = vz
+            elif 0.72 <= vy < 0.86 and vx > 0.19:
+                b = hand_env.get(yb)
+                if b is None:
+                    hand_env[yb] = [vx, vx, vz, vz]
+                else:
+                    if vx < b[0]: b[0] = vx
+                    if vx > b[1]: b[1] = vx
+                    if vz < b[2]: b[2] = vz
+                    if vz > b[3]: b[3] = vz
+            elif 0.06 <= vy <= 0.88 and 0.005 < vx < 0.20:
+                b = leg_env.get(yb)
+                if b is None:
+                    leg_env[yb] = [vx, vx, vz, vz]
+                else:
+                    if vx < b[0]: b[0] = vx
+                    if vx > b[1]: b[1] = vx
+                    if vz < b[2]: b[2] = vz
+                    if vz > b[3]: b[3] = vz
+            elif 0.86 <= vy <= 1.46 and ax <= edge:
+                b = torso_env.get(yb)
+                if b is None:
+                    torso_env[yb] = [ax, vz, vz]
+                else:
+                    if ax > b[0]: b[0] = ax
+                    if vz < b[1]: b[1] = vz
+                    if vz > b[2]: b[2] = vz
+
+    env_out = {
+        "arm": {str(k): [round(x, 4) for x in v] for k, v in sorted(arm_env.items())},
+        "hand": {str(k): [round(x, 4) for x in v] for k, v in sorted(hand_env.items())},
+        "leg": {str(k): [round(x, 4) for x in v] for k, v in sorted(leg_env.items())},
+        "torso": {str(k): [round(x, 4) for x in v] for k, v in sorted(torso_env.items())},
+        "shoulderTop": {str(k): round(v, 4) for k, v in sorted(sh_top.items())},
+    }
+    env_path = os.path.join(atlas_dir, "public", "data", "bp3d_envelope.json")
+    os.makedirs(os.path.dirname(env_path), exist_ok=True)
+    with open(env_path, "w", encoding="utf-8") as ef:
+        json.dump(env_out, ef, separators=(",", ":"))
+    print(f"[ok] Exported BP3D outer muscle+bone envelope -> {env_path} ({len(arm_env)} arm / {len(hand_env)} hand / {len(leg_env)} leg slices)")
+
 
 if __name__ == "__main__":
     import sys
