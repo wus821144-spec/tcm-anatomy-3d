@@ -143,70 +143,6 @@ jobs:
                       1,
                   )
                   open(mf, "w", encoding="utf-8").write(ms)
-
-          # Inject runtime CAMERA permission & WebChromeClient grant for real-device AR Pass-Through in WebView
-          ma = "android/app/src/main/java/com/tcm/anatomy3d/MainActivity.java"
-          if os.path.exists(ma):
-              java_src = """package com.tcm.anatomy3d;
-
-          import android.Manifest;
-          import android.content.pm.PackageManager;
-          import android.os.Bundle;
-          import android.webkit.PermissionRequest;
-          import androidx.annotation.NonNull;
-          import androidx.core.app.ActivityCompat;
-          import androidx.core.content.ContextCompat;
-          import com.getcapacitor.BridgeActivity;
-          import com.getcapacitor.BridgeWebChromeClient;
-
-          public class MainActivity extends BridgeActivity {
-              private static final int REQ_CAMERA = 4001;
-              private PermissionRequest pendingWebPermission;
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  if (getBridge() != null && getBridge().getWebView() != null) {
-                      getBridge().getWebView().setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
-                          @Override
-                          public void onPermissionRequest(final PermissionRequest request) {
-                              runOnUiThread(() -> {
-                                  boolean wantsVideo = false;
-                                  for (String r : request.getResources()) {
-                                      if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) {
-                                          wantsVideo = true;
-                                          break;
-                                      }
-                                  }
-                                  if (wantsVideo && ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                                      pendingWebPermission = request;
-                                      ActivityCompat.requestPermissions(MainActivity.this, new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
-                                  } else {
-                                      request.grant(request.getResources());
-                                  }
-                              });
-                          }
-                      });
-                  }
-              }
-
-              @Override
-              public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-                  super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-                  if (requestCode == REQ_CAMERA && pendingWebPermission != null) {
-                      if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                          pendingWebPermission.grant(pendingWebPermission.getResources());
-                      } else {
-                          pendingWebPermission.deny();
-                      }
-                      pendingWebPermission = null;
-                  }
-              }
-          }
-          """
-              # Dedent clean Java source
-              lines = [ln[10:] if ln.startswith("          ") else ln for ln in java_src.splitlines()]
-              open(ma, "w", encoding="utf-8").write("\n".join(lines).strip() + "\n")
           PY
           cd android
           chmod +x gradlew
@@ -216,7 +152,7 @@ jobs:
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           cp "$APK_RAW" "$APK_OUT"
           "$BUILD_TOOLS"/zipalign -c -p 4 "$APK_OUT"
-          "$BUILD_TOOLS"/apksigner verify --min-sdk-version 21 --verbose "$APK_OUT" | tee /tmp/verify.log
+          "$BUILD_TOOLS"/apksigner verify --min-sdk-version 24 --verbose "$APK_OUT" | tee /tmp/verify.log
           grep -E "Verified using v[123] scheme" /tmp/verify.log
           grep -q "v1 scheme.*: true" /tmp/verify.log && grep -q "v2 scheme.*: true" /tmp/verify.log && grep -q "v3 scheme.*: true" /tmp/verify.log && echo "v1=true, v2=true, v3=true verified"
           ls -lh "$APK_OUT"

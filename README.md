@@ -16,8 +16,8 @@
   - 头颈脑神经、胸廓纵隔、腹腔门脉、骨盆会阴、肩袖臂丛、腕管手部、膝关节腘窝、脊柱椎管 8 大局部专场一键聚焦相机+图层+关联穴位。
   - 10 类主干长骨孤立表面支持 **🔴 肌肉起点 / 🔵 肌肉止点** 3D 贴标点击精查；全身 16 题 3D 模型实操指认考核，答错自动收入错题本。
 - **WebGL 真·四平面实时剖切（含任意角斜切、组织着色切面盖帽与切面器官识别）× 24 张三平面真实离线 CT 热点图谱**。
-- **AR 实景摄像头解剖透视（Android APK 真机 `BridgeWebChromeClient.onPermissionRequest` + 运行时摄像头授权）**。
-- **83 项临床肌学库、肌腹-肌腱 PBR 渐变材质、升级版 7 大动态显微生理（肺泡氧合红细胞/肌小节横桥/心脏瓣膜腱索/肝小叶门管三联体）+ 25 穴国标 3D 耳穴、SM-2 闪卡/错题本、3D 空间图钉与 React.lazy 按需分包**。
+- **AR 实景摄像头解剖透视（Android APK 声明 `CAMERA` 权限 + Capacitor 9 原生 WebView 授权）**。
+- **81.2% 离线 Draco 网格压缩（6 套 GLB 由 43 MB 压缩至 8.1 MB，内置本地 `/draco/` WASM 解码器，0 外链）**、83 项临床肌学库、肌腹-肌腱 PBR 渐变材质、升级版 7 大动态显微生理（肺泡氧合红细胞/肌小节横桥/心脏瓣膜腱索/肝小叶门管三联体）+ 25 穴国标 3D 耳穴、SM-2 闪卡/错题本、3D 空间图钉与 React.lazy 按需分包。
 
 ### 2. 中医三维融合核心壁垒（100% 断网可用）
 - **十二正经 + 任督二脉 3D 脏腑内景循行（属脏络腑）**：严格依据《灵枢·经脉》在体腔内部 3D 绘制**属脏（金玉光管）与络腑（青蓝分支）**及气血流动光珠。
@@ -28,7 +28,7 @@
 
 ## 构建与正式签名密钥配置
 
-推送至 `main` 分支后，GitHub Actions（[.github/workflows/main.yml](.github/workflows/main.yml)）会自动组装、Blender 抽模并输出 `Anatomy-Pro-4.0.0-apk`（内置 Android WebView 运行时 `CAMERA` 授权与权限回调以支持真机 AR 实景模式）。
+推送至 `main` 分支后，GitHub Actions（[.github/workflows/main.yml](.github/workflows/main.yml)）会自动组装、Blender 抽模、Draco 压缩并输出 `Anatomy-Pro-4.0.0-apk`（基于 Capacitor 9 原生 WebView `CAMERA` 权限回调以支持真机 AR 实景模式）。
 
 为保障正式发布包可长期覆盖升级，请在仓库 **Settings → Secrets and variables → Actions** 中配置以下 4 项密钥（未配置时 CI 会自动生成临时密钥以保持构建通过）：
 - `ANDROID_KEYSTORE_B64`：你的 `.jks` 签名文件 Base64 字符串

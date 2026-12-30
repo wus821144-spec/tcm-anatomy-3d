@@ -247,7 +247,7 @@ export function DrawAnnotationOverlay({
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 }}>
               <a
                 href={previewUrl}
-                download={`anatomy-pro25-note-${Date.now()}.png`}
+                download={`anatomy-pro40-note-${Date.now()}.png`}
                 className="tcm-action-btn"
                 style={{ textDecoration: 'none' }}
               >
