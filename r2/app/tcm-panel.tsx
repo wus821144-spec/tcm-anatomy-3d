@@ -52,7 +52,7 @@ r2Plugins.register({ id: 'tcm-internal-meridians', name: '十二正经3D脏腑�
 r2Plugins.register({ id: 'tcm-needle-radar', name: '3D进针解剖层次与周围神经高危雷达', version: '4.0.0', category: 'tcm' });
 r2Plugins.register({ id: 'tcm-bcun-ruler', name: '3D骨度分寸同身寸标尺', version: '4.0.0', category: 'tcm' });
 r2Plugins.register({ id: 'tcm-sinews-zangfu', name: '十二经筋筋膜链与83项临床肌学库', version: '4.0.0', category: 'tcm' });
-r2Plugins.register({ id: 'precision-male-anatomy', name: '高精全身三维解剖（BodyParts3D 2,238网格 + Z-Anatomy 1,050+精细网格）', version: '4.2.0', category: 'anatomy' });
+r2Plugins.register({ id: 'precision-male-anatomy', name: '高精全身三维解剖（BodyParts3D 2,238网格 + Z-Anatomy 1,050+精细网格）', version: '4.3.0', category: 'anatomy' });
 r2Plugins.register({ id: 'live-physiology', name: '活体3D心动搏动、双肺呼吸、肋廓扩张与血流粒子', version: '4.0.0', category: 'anatomy' });
 r2Plugins.register({ id: 'kinesiology-pathology', name: '10关节3D运动学主/拮抗肌动态与6项临床病理对照', version: '4.0.0', category: 'anatomy' });
 r2Plugins.register({ id: 'regional-oi-exam', name: '8大局部解剖专场、骨起止点红蓝贴标与16题全身3D指认考', version: '4.0.0', category: 'tool' });
@@ -455,7 +455,7 @@ export function TcmOverlay({
           <aside className="tcm-sheet glass" onClick={(e) => e.stopPropagation()}>
             <div className="tcm-sheet-head">
               <div>
-                <div className="tcm-eyebrow">岐黄3D解剖 Pro 4.2 · 纯离线 {r2Plugins.list().length} 引擎</div>
+                <div className="tcm-eyebrow">岐黄3D解剖 Pro 4.3 · 纯离线 {r2Plugins.list().length} 引擎</div>
                 <h2>中医经络 · 409穴 · 典籍与临床工作台</h2>
               </div>
               <button type="button" className="tcm-close" onClick={() => setOpen(false)} aria-label="关闭">

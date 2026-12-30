@@ -99,7 +99,7 @@ export function DrawAnnotationOverlay({
       // Subtle academic watermark
       ctx.fillStyle = 'rgba(248, 250, 252, 0.78)';
       ctx.font = `bold ${Math.max(14, Math.round(w * 0.014))}px system-ui, sans-serif`;
-      ctx.fillText('岐黄3D解剖 Pro 4.2 · 教学标注图', 20, h - 20);
+      ctx.fillText('岐黄3D解剖 Pro 4.3 · 教学标注图', 20, h - 20);
 
       const url = out.toDataURL('image/png');
       const filename = `anatomy-pro42-note-${Date.now()}.png`;
@@ -112,7 +112,7 @@ export function DrawAnnotationOverlay({
           if (blob) {
             const file = new File([blob], filename, { type: 'image/png' });
             if ((navigator as any).canShare?.({ files: [file] })) {
-              await (navigator as any).share({ files: [file], title: '岐黄3D解剖 Pro 4.2 标注图' });
+              await (navigator as any).share({ files: [file], title: '岐黄3D解剖 Pro 4.3 标注图' });
               shared = true;
             }
           }
@@ -230,7 +230,7 @@ export function DrawAnnotationOverlay({
           <div className="books-lightbox-inner" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 720 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <div>
-                <div className="tcm-eyebrow">岐黄3D解剖 Pro 4.2 · 高清标注导出</div>
+                <div className="tcm-eyebrow">岐黄3D解剖 Pro 4.3 · 高清标注导出</div>
                 <strong style={{ fontSize: 14 }}>桌面端已自动下载；手机端可长按下方图片保存或截图分享</strong>
               </div>
               <button type="button" className="tcm-close" onClick={() => setPreviewUrl(null)}>

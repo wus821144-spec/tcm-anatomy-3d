@@ -617,7 +617,7 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
     const resize = () => {
       layoutKey = '';
       lastState = null;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, el.clientWidth < 768 || el.clientHeight < 600 ? 1.8 : 2.5));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, el.clientWidth < 768 || el.clientHeight < 600 ? 1.5 : 2.2));
       camera.aspect = el.clientWidth / Math.max(1, el.clientHeight);
       camera.updateProjectionMatrix();
       renderer.setSize(el.clientWidth, el.clientHeight);
@@ -674,11 +674,9 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
       const s = latest.current;
       const fadedSet = new Set(s.fadedIds || []);
       const visArrTap = Array.isArray(s.visible) ? s.visible : [];
-      const peelTap = Number(s.peelLevel || 0);
       const isMuscleXray =
         visArrTap.includes('muscular') &&
-        ((visArrTap.includes('lymphatic') && peelTap < 3) ||
-          !!s.needleXray ||
+        (!!s.needleXray ||
           !!s.showInternalMeridian ||
           !!s.arXray ||
           (!!s.livePhysio && !!s.liveBloodFlow));

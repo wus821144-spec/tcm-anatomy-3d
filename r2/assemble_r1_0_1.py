@@ -51,6 +51,9 @@ for jp in glob.glob(f"{ATLAS_DIR}/public/models/*.json"):
             part["system"] = "nervous"
         elif sys_id == "digestive" and re.search(r"\bpalatine tonsil\b", nm, re.I):
             part["system"] = "lymphatic"
+        elif sys_id == "connective" and re.search(r"tensor fasciae latae", nm, re.I):
+            part["system"] = "muscular"
+            sys_id = "muscular"
         if TRUE_LIG_RE.search(nm):
             part["isLigament"] = True
         if not part.get("system"):
@@ -86,7 +89,9 @@ with open(bundle_out, "w", encoding="utf-8") as f:
 
 sys.path.insert(0, "r2")
 import upgrade_bundle
+import pre_snap_acupoints
 upgrade_bundle.run(bundle_out)
+pre_snap_acupoints.pre_snap_bundle(ATLAS_DIR, bundle_out)
 
 # 4. Build BodyParts3D Chinese-English bilingual dictionary
 zh_map = {}
@@ -206,11 +211,11 @@ if os.path.exists(an_p):
         at = re.sub(rf"(name|label)\s*:\s*(['\"]){re.escape(en)}\2", rf"\1:'{zh}'", at)
     open(an_p, "w", encoding="utf-8").write(at)
 
-# Update web/index.html title to Chinese Pro 4.2
+# Update web/index.html title to Chinese Pro 4.3
 idx_html = f"{ATLAS_DIR}/web/index.html"
 if os.path.exists(idx_html):
     hs = open(idx_html, "r", encoding="utf-8").read()
-    hs = re.sub(r"<title>.*?</title>", "<title>岐黄3D解剖 Pro 4.2 · 高精全离线三维人体与中医经穴旗舰版</title>", hs, flags=re.S)
+    hs = re.sub(r"<title>.*?</title>", "<title>岐黄3D解剖 Pro 4.3 · 高精全离线三维人体与中医经穴旗舰版</title>", hs, flags=re.S)
     open(idx_html, "w", encoding="utf-8").write(hs)
 
-print(f"[ok] Assembled 岐黄3D解剖 Pro 4.2 cleanly ({len(copied)} modules, zh_dict={len(zh_map)} entries)")
+print(f"[ok] Assembled 岐黄3D解剖 Pro 4.3 cleanly ({len(copied)} modules, zh_dict={len(zh_map)} entries)")

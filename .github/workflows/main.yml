@@ -1,4 +1,4 @@
-name: Build Anatomy Pro 4.2 APK
+name: Build Anatomy Pro 4.3 APK
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - name: Checkout 岐黄3D解剖 Pro 4.2 Overlay, Offline Books & Multi-Planar CT Slices
+      - name: Checkout 岐黄3D解剖 Pro 4.3 Overlay, Offline Books & Multi-Planar CT Slices
         uses: actions/checkout@v4
 
       - name: Setup Node.js 22
@@ -33,7 +33,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y blender unzip python3-numpy
 
-      - name: Clone Pinned Male Open-Source Base & Run Pro 4.2 Assembler
+      - name: Clone Pinned Male Open-Source Base & Run Pro 4.3 Assembler
         run: |
           rm -rf /tmp/atlas-r2 /tmp/zh-bp3d
           git clone https://github.com/slorksmo/Human-Atlas.git /tmp/atlas-r2
@@ -55,7 +55,7 @@ jobs:
             /tmp/atlas-r2/public/data
           ls -lh /tmp/atlas-r2/public/models/z_*.glb /tmp/atlas-r2/public/data/z_meta.json
 
-      - name: Typecheck, Bundle & Build Signed Anatomy Pro 4.2 APK
+      - name: Typecheck, Bundle & Build Signed Anatomy Pro 4.3 APK
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
@@ -107,8 +107,8 @@ jobs:
           import os, re
           p = "android/app/build.gradle"
           s = open(p).read()
-          s = re.sub(r"versionCode\s+\d+", "versionCode 420", s)
-          s = re.sub(r'versionName\s+"[^"]*"', 'versionName "4.2.0"', s)
+          s = re.sub(r"versionCode\s+\d+", "versionCode 430", s)
+          s = re.sub(r'versionName\s+"[^"]*"', 'versionName "4.3.0"', s)
           sc = (
               "    signingConfigs {\n"
               "        release {\n"
@@ -148,7 +148,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease
           APK_RAW=app/build/outputs/apk/release/app-release.apk
-          APK_OUT=app/build/outputs/apk/release/Anatomy-Pro-4.2.0.apk
+          APK_OUT=app/build/outputs/apk/release/Anatomy-Pro-4.3.0.apk
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           cp "$APK_RAW" "$APK_OUT"
           "$BUILD_TOOLS"/zipalign -c -p 4 "$APK_OUT"
@@ -157,9 +157,9 @@ jobs:
           grep -q "v1 scheme.*: true" /tmp/verify.log && grep -q "v2 scheme.*: true" /tmp/verify.log && grep -q "v3 scheme.*: true" /tmp/verify.log && echo "v1=true, v2=true, v3=true verified"
           ls -lh "$APK_OUT"
 
-      - name: Upload Signed Anatomy Pro 4.2.0 APK
+      - name: Upload Signed Anatomy Pro 4.3.0 APK
         uses: actions/upload-artifact@v4
         with:
-          name: Anatomy-Pro-4.2.0-apk
-          path: /tmp/atlas-r2/android/app/build/outputs/apk/release/Anatomy-Pro-4.2.0.apk
+          name: Anatomy-Pro-4.3.0-apk
+          path: /tmp/atlas-r2/android/app/build/outputs/apk/release/Anatomy-Pro-4.3.0.apk
           compression-level: 0

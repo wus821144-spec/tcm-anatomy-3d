@@ -214,7 +214,7 @@ export class LayerBlendingManager {
     arXray = false,
     liveBloodFlow = false
   ): boolean {
-    const xrayMuscle = (showLymph && showMuscle) || needleXray || internalMeridian || arXray || (liveBloodFlow && showMuscle);
+    const xrayMuscle = needleXray || internalMeridian || arXray || (liveBloodFlow && showMuscle);
     const nextKey = `${xrayMuscle ? 1 : 0}|${needleXray ? 1 : 0}|${showLymph ? 1 : 0}|${internalMeridian ? 1 : 0}|${arXray ? 1 : 0}|${liveBloodFlow ? 1 : 0}`;
     if (nextKey === this.lastKey) return false;
     this.lastKey = nextKey;
@@ -383,6 +383,12 @@ export class R2OverlayEngine {
   private avgRafMs = 16;
   private lastRafMs = 16;
   private isSoftwareGl = false;
+  private isUserOrbiting = false;
+  private solvedAcuCache = new Map<string, { position: T.Vector3; normal: T.Vector3 }>();
+  private acuInstMesh: T.InstancedMesh | null = null;
+  private acuTubeGroup = new T.Group();
+  private lastAcuTubeKey = '';
+  private acuInstanceMeta: Array<{ acupoint: any; pos: T.Vector3; normal: T.Vector3; side: 1 | -1 }> = [];
 
   reportFramePacing(rafDeltaMs: number, softwareGl: boolean) {
     this.isSoftwareGl = softwareGl;
@@ -406,6 +412,8 @@ export class R2OverlayEngine {
   constructor(handles: R2SceneHandles) {
     this.handles = handles;
     this.acuGroup.name = 'r2_acupoint_group';
+    this.acuTubeGroup.name = 'r2_acupoint_tube_group';
+    this.acuGroup.add(this.acuTubeGroup);
     this.internalMeridianGroup.name = 'r2_internal_meridian_group';
     this.bcunGroup.name = 'r2_bcun_group';
     this.needleGroup.name = 'r2_needle_group';
@@ -441,6 +449,14 @@ export class R2OverlayEngine {
       this.caliperGroup
     );
     handles.renderer.domElement.style.touchAction = 'none';
+    if (handles.controls?.addEventListener) {
+      handles.controls.addEventListener('start', () => {
+        this.isUserOrbiting = true;
+      });
+      handles.controls.addEventListener('end', () => {
+        this.isUserOrbiting = false;
+      });
+    }
   }
 
   private isTrulyVisible(o: T.Object3D | null): boolean {
@@ -651,29 +667,33 @@ export class R2OverlayEngine {
         }
       }
 
-      // 2. 3D Acupoints (409 points — direct raycast + 24px screen-space proximity for easy mobile tapping)
-      if (this.acuGroup.visible && this.acuGroup.children.length) {
-        const hs = tr.intersectObjects(this.acuGroup.children, true);
-        const ha = hs.find((h) => h.object?.userData?.acupoint && !this.isPointClipped(h.point));
-        if (ha) {
-          this.tapCb?.(ha.object.userData.acupoint);
+      // 2. 3D Acupoints (single InstancedMesh raycast + fast 24px screen-space proximity over flat metadata array)
+      if (this.acuGroup.visible && this.acuInstMesh && this.acuInstanceMeta.length > 0) {
+        const hs = tr.intersectObject(this.acuInstMesh, false);
+        const ha = hs.find(
+          (h) =>
+            typeof h.instanceId === 'number' &&
+            h.instanceId < this.acuInstanceMeta.length &&
+            !this.isPointClipped(h.point)
+        );
+        if (ha && typeof ha.instanceId === 'number') {
+          this.tapCb?.(this.acuInstanceMeta[ha.instanceId].acupoint);
           return true;
         }
-        const wp = new T.Vector3();
+        const proj = new T.Vector3();
         let bestAcu: any = null;
         let bestAcuDist = 24;
-        for (const ch of this.acuGroup.children) {
-          if (!ch.userData?.acupoint) continue;
-          ch.getWorldPosition(wp);
-          if (this.isPointClipped(wp)) continue;
-          const proj = wp.clone().project(this.handles.camera);
+        for (let i = 0; i < this.acuInstanceMeta.length; i++) {
+          const item = this.acuInstanceMeta[i];
+          if (this.isPointClipped(item.pos)) continue;
+          proj.copy(item.pos).project(this.handles.camera);
           if (proj.z > 1 || proj.z < -1) continue;
           const sx = r.left + (proj.x * 0.5 + 0.5) * r.width;
           const sy = r.top + (-proj.y * 0.5 + 0.5) * r.height;
           const dist = Math.hypot(ev.clientX - sx, ev.clientY - sy);
           if (dist < bestAcuDist) {
             bestAcuDist = dist;
-            bestAcu = ch.userData.acupoint;
+            bestAcu = item.acupoint;
           }
         }
         if (bestAcu) {
@@ -1392,7 +1412,9 @@ export class R2OverlayEngine {
     const showDigestiveExtra = baseVis && anyVis && sysOn('digestive') && peel < 5;
     const showRespExtra = baseVis && anyVis && sysOn('respiratory') && peel < 5;
     const showIntegExtra = baseVis && anyVis && sysOn('integumentary') && peel < 1;
-    const showFascia = baseVis && (!!s.showLigaments || (anyVis && sysOn('connective'))) && peel < 2;
+    // Keep giant outer body-sock fascia sheets (Deltoid/Brachial/Fascia lata) out of full-body view so ligaments & muscles stay crystal-clear;
+    // every fascia remains 100% searchable and individually isolatable via Search -> 孤立独看.
+    const showFascia = false;
     const nextSpecialVis =
       showSensory ||
       nextEndoVis ||
@@ -1899,7 +1921,7 @@ export class R2OverlayEngine {
     }
     this.boneAttachGroup.visible = !!attachKey && this.boneAttachGroup.children.length > 0;
 
-    // 6. 3D Acupoints (409 points with bone-anchored solver + special point colors + Qi flow beads)
+    // 6. 3D Acupoints — Single InstancedMesh (1 draw call for all 750 bilateral points) + Box3-culled persistent surface cache
     const fpt = s.focusPoint3D;
     const fKey = fpt ? fpt.code || fpt.name || '' : '';
     const specialFilter = String(s.specialPointFilter || '');
@@ -1911,11 +1933,22 @@ export class R2OverlayEngine {
 
     if (acuKey !== this.lastAcuKey && this.anchors) {
       this.lastAcuKey = acuKey;
-      this.acuGroup.clear();
-      this.tubeMats.length = 0;
-      this.qiFlows.length = 0;
+      this.acuInstanceMeta.length = 0;
 
       if (ready && s.showPoints3D && Array.isArray(s.points3D) && s.points3D.length > 0) {
+        if (!this.acuInstMesh) {
+          const sg = new T.SphereGeometry(0.0052, 8, 6);
+          const sm = new T.MeshBasicMaterial({
+            color: 0xffffff,
+            clippingPlanes: this.handles.clippingPlanes,
+          });
+          this.acuInstMesh = new T.InstancedMesh(sg, sm, 960);
+          this.acuInstMesh.name = 'r2_acupoints_instanced';
+          this.acuInstMesh.frustumCulled = false;
+          this.acuInstMesh.renderOrder = 24;
+          this.acuGroup.add(this.acuInstMesh);
+        }
+
         const hlSet = new Set<string>(Array.isArray(s.highlightPointNames) ? s.highlightPointNames : []);
         const pts = s.points3D.filter((p: any) => {
           if (fpt && (p.name === fpt.name || (fpt.code && p.code === fpt.code))) return true;
@@ -1927,45 +1960,93 @@ export class R2OverlayEngine {
           return !s.activeMeridian || s.activeMeridian === '全部' || p.meridian === s.activeMeridian;
         });
 
-        const sg = new T.SphereGeometry(0.0052, 12, 12);
+        // Lazily prepare Box3-culled raycast targets ONLY if any point is not yet cached
+        let solidTargets: T.Object3D[] | null = null;
+        let solidBounds: T.Box3[] | null = null;
+        let skinTargets: T.Object3D[] | null = null;
+        let skinBounds: T.Box3[] | null = null;
+        let rc: T.Raycaster | null = null;
+
+        const ensureTargets = () => {
+          if (solidTargets) return;
+          solidTargets = [];
+          solidBounds = [];
+          skinTargets = [];
+          skinBounds = [];
+          for (let i = 0; i < pickers.length; i++) {
+            const m = pickers[i];
+            if (!m) continue;
+            const ptPart = atlas.parts[i];
+            const b = bounds[i];
+            if (ptPart?.system !== 'integumentary') {
+              solidTargets.push(m);
+              solidBounds.push(b);
+            } else if (ptPart?.name === 'Skin') {
+              skinTargets.push(m);
+              skinBounds.push(b);
+            }
+          }
+          rc = new T.Raycaster();
+        };
+
         const byMer = new Map<string, Array<{ code: string; num: number; pos: T.Vector3 }>>();
-        const solidTargets = pickers.filter((m, idx) => !!m && atlas.parts[idx]?.system !== 'integumentary');
-        const skinTargets = pickers.filter((m, idx) => !!m && atlas.parts[idx]?.name === 'Skin');
-        const rc = new T.Raycaster();
+        const dummy = new T.Object3D();
+        const tmpCol = new T.Color();
+        let instCount = 0;
 
         for (const p of pts) {
           const sides: Array<1 | -1> = Math.abs(p.pos[0]) > 0.008 ? [1, -1] : [1];
           for (const side of sides) {
+            if (instCount >= 960) break;
+            const cacheKey = `${p.code || p.name}:${side}`;
+            let solved = this.solvedAcuCache.get(cacheKey);
+            if (!solved) {
+              if (Array.isArray(p.snapped) && p.snapped.length >= 6) {
+                solved = solveAcupointSurface(p, side, this.anchors, [], rc as any);
+              } else {
+                ensureTargets();
+                solved = solveAcupointSurface(
+                  p,
+                  side,
+                  this.anchors,
+                  solidTargets!,
+                  rc!,
+                  skinTargets!,
+                  solidBounds!,
+                  skinBounds!
+                );
+              }
+              this.solvedAcuCache.set(cacheKey, solved);
+            }
+
             const isFocus = !!(fpt && side === 1 && (p.name === fpt.name || (fpt.code && p.code === fpt.code)));
             const isCaseHit = hlSet.has(p.name);
             const baseColor = isFocus
-              ? 0xf59e0b
+              ? 0xfbbf24
               : isCaseHit
                 ? 0x10b981
                 : specialTagColor(p.specialTags, p.isExtra);
 
-            const m = new T.Mesh(
-              sg,
-              new T.MeshStandardMaterial({
-                color: baseColor,
-                emissive: baseColor,
-                emissiveIntensity: isFocus ? 1.3 : isCaseHit ? 0.95 : 0.65,
-                roughness: 0.22,
-              })
-            );
-            if (isFocus) m.scale.setScalar(1.85);
-            else if (isCaseHit || specialFilter) m.scale.setScalar(1.32);
+            dummy.position.copy(solved.position);
+            dummy.scale.setScalar(isFocus ? 1.95 : isCaseHit || specialFilter ? 1.32 : 1.0);
+            dummy.updateMatrix();
+            this.acuInstMesh.setMatrixAt(instCount, dummy.matrix);
+            tmpCol.setHex(baseColor);
+            this.acuInstMesh.setColorAt(instCount, tmpCol);
+            this.acuInstanceMeta.push({
+              acupoint: p,
+              pos: solved.position,
+              normal: solved.normal,
+              side,
+            });
+            instCount++;
 
-            const solved = solveAcupointSurface(p, side, this.anchors, solidTargets, rc, skinTargets);
-            m.position.copy(solved.position);
-            m.userData = { acupoint: p, surfaceNormal: solved.normal.clone() };
             if (isFocus) {
               focusWorldPos = solved.position.clone();
               focusWorldNormal = solved.normal.clone();
               this.acuGroup.userData.focusPos = focusWorldPos.clone();
               this.acuGroup.userData.focusNormal = focusWorldNormal.clone();
             }
-            this.acuGroup.add(m);
 
             if (!p.isExtra) {
               const key = `${p.meridian}:${side}`;
@@ -1974,79 +2055,109 @@ export class R2OverlayEngine {
               arr.push({
                 code: String(p.code || ''),
                 num: numMatch ? parseInt(numMatch[1], 10) : arr.length + 1,
-                pos: solved.position.clone(),
+                pos: solved.position,
               });
               byMer.set(key, arr);
             }
           }
         }
 
-        // Render Meridian Pathway Tubes (multi-branch Bladder + centripetal anti-loop splines + jump split)
-        if (s.activeMeridian && s.activeMeridian !== '全部' && s.activeMeridian !== '经外奇穴') {
-          const beadGeo = new T.SphereGeometry(0.0044, 10, 10);
-          const emitBranchTube = (ptsArr: T.Vector3[]) => {
-            if (ptsArr.length < 2) return;
-            // Split into contiguous anatomical segments whenever consecutive points jump > 0.28m
-            const segments: T.Vector3[][] = [];
-            let cur: T.Vector3[] = [ptsArr[0]];
-            for (let i = 1; i < ptsArr.length; i++) {
-              if (ptsArr[i].distanceTo(ptsArr[i - 1]) > 0.28) {
-                if (cur.length >= 2) segments.push(cur);
-                cur = [ptsArr[i]];
-              } else {
-                cur.push(ptsArr[i]);
-              }
-            }
-            if (cur.length >= 2) segments.push(cur);
+        this.acuInstMesh.count = instCount;
+        this.acuInstMesh.visible = instCount > 0;
+        this.acuInstMesh.instanceMatrix.needsUpdate = true;
+        if (this.acuInstMesh.instanceColor) this.acuInstMesh.instanceColor.needsUpdate = true;
 
-            for (const seg of segments) {
-              const curve = new T.CatmullRomCurve3(seg, false, 'centripetal', 0.5);
-              const tm = new T.MeshStandardMaterial({
-                color: 0xf59e0b,
-                emissive: 0xf59e0b,
-                emissiveIntensity: 0.72,
-                roughness: 0.2,
-              });
-              this.tubeMats.push(tm);
-              this.acuGroup.add(new T.Mesh(new T.TubeGeometry(curve, Math.max(16, seg.length * 5), 0.0019, 8, false), tm));
-              const nBeads = seg.length >= 6 ? 3 : 1;
-              for (let k = 0; k < nBeads; k++) {
-                const offset = k / nBeads;
-                const bead = new T.Mesh(
-                  beadGeo,
-                  new T.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 })
+        // Rebuild Meridian Pathway Tubes ONLY when activeMeridian actually changes (never on single-point tap!)
+        const nextTubeKey =
+          s.activeMeridian && s.activeMeridian !== '全部' && s.activeMeridian !== '经外奇穴'
+            ? `${sex}|${s.activeMeridian}`
+            : '';
+        if (nextTubeKey !== this.lastAcuTubeKey) {
+          this.lastAcuTubeKey = nextTubeKey;
+          disposeObjectTree(this.acuTubeGroup);
+          this.acuTubeGroup.clear();
+          this.tubeMats.length = 0;
+          this.qiFlows.length = 0;
+
+          if (nextTubeKey) {
+            const beadGeo = new T.SphereGeometry(0.0044, 8, 6);
+            const sharedBeadMat = new T.MeshBasicMaterial({ color: 0xfef08a });
+            const sharedTubeMat = new T.MeshStandardMaterial({
+              color: 0xf59e0b,
+              emissive: 0xf59e0b,
+              emissiveIntensity: 0.72,
+              roughness: 0.2,
+              clippingPlanes: this.handles.clippingPlanes,
+            });
+            this.tubeMats.push(sharedTubeMat);
+
+            const emitBranchTube = (ptsArr: T.Vector3[]) => {
+              if (ptsArr.length < 2) return;
+              const segments: T.Vector3[][] = [];
+              let cur: T.Vector3[] = [ptsArr[0]];
+              for (let i = 1; i < ptsArr.length; i++) {
+                if (ptsArr[i].distanceTo(ptsArr[i - 1]) > 0.28) {
+                  if (cur.length >= 2) segments.push(cur);
+                  cur = [ptsArr[i]];
+                } else {
+                  cur.push(ptsArr[i]);
+                }
+              }
+              if (cur.length >= 2) segments.push(cur);
+
+              for (const seg of segments) {
+                const curve = new T.CatmullRomCurve3(seg, false, 'centripetal', 0.5);
+                this.acuTubeGroup.add(
+                  new T.Mesh(new T.TubeGeometry(curve, Math.max(14, seg.length * 4), 0.0019, 6, false), sharedTubeMat)
                 );
-                curve.getPointAt(offset, bead.position);
-                bead.renderOrder = 25;
-                this.acuGroup.add(bead);
-                this.qiFlows.push({ curve, bead, offset });
+                const nBeads = seg.length >= 6 ? 3 : 1;
+                for (let k = 0; k < nBeads; k++) {
+                  const offset = k / nBeads;
+                  const bead = new T.Mesh(beadGeo, sharedBeadMat);
+                  curve.getPointAt(offset, bead.position);
+                  bead.renderOrder = 25;
+                  this.acuTubeGroup.add(bead);
+                  this.qiFlows.push({ curve, bead, offset });
+                }
               }
-            }
-          };
+            };
 
-          byMer.forEach((rawArr) => {
-            const arr = [...rawArr].sort((a, b) => a.num - b.num);
-            const isBL = arr.length > 0 && arr[0].code.startsWith('BL');
-            if (isBL) {
-              // True Bladder Meridian anatomy: Inner back line (BL1..BL40), Outer back line (BL41..BL54), Lower leg (BL40 -> BL55..BL67)
-              const bl40 = arr.find((x) => x.num === 40);
-              const inner = arr.filter((x) => x.num <= 40).map((x) => x.pos);
-              const outer = arr.filter((x) => x.num >= 41 && x.num <= 54).map((x) => x.pos);
-              const lower = arr.filter((x) => x.num >= 55).map((x) => x.pos);
-              if (bl40 && lower.length > 0) lower.unshift(bl40.pos);
-              emitBranchTube(inner);
-              emitBranchTube(outer);
-              emitBranchTube(lower);
-            } else {
-              emitBranchTube(arr.map((x) => x.pos));
-            }
-          });
+            byMer.forEach((rawArr) => {
+              const arr = [...rawArr].sort((a, b) => a.num - b.num);
+              const isBL = arr.length > 0 && arr[0].code.startsWith('BL');
+              if (isBL) {
+                // True Bladder Meridian anatomy: Inner back line (BL1..BL40), Outer back line (BL41..BL54), Lower leg (BL40 -> BL55..BL67)
+                const bl40 = arr.find((x) => x.num === 40);
+                const inner = arr.filter((x) => x.num <= 40).map((x) => x.pos);
+                const outer = arr.filter((x) => x.num >= 41 && x.num <= 54).map((x) => x.pos);
+                const lower = arr.filter((x) => x.num >= 55).map((x) => x.pos);
+                if (bl40 && lower.length > 0) lower.unshift(bl40.pos);
+                emitBranchTube(inner);
+                emitBranchTube(outer);
+                emitBranchTube(lower);
+              } else {
+                emitBranchTube(arr.map((x) => x.pos));
+              }
+            });
+          }
         }
 
         if (focusWorldPos && fKey && fKey !== this.lastFocusKey) {
           this.lastFocusKey = fKey;
           this.flyCamTarget = focusWorldPos.clone();
           this.flyCamPos = focusWorldPos.clone().addScaledVector(focusWorldNormal, 0.48);
+        }
+      } else {
+        if (this.acuInstMesh) {
+          this.acuInstMesh.count = 0;
+          this.acuInstMesh.visible = false;
+        }
+        if (this.lastAcuTubeKey) {
+          this.lastAcuTubeKey = '';
+          disposeObjectTree(this.acuTubeGroup);
+          this.acuTubeGroup.clear();
+          this.tubeMats.length = 0;
+          this.qiFlows.length = 0;
         }
       }
       dirty = true;
@@ -2086,20 +2197,21 @@ export class R2OverlayEngine {
       dirty = true;
     }
 
-    // 8. Animate surface Qi, deep internal Qi, and Living Hemodynamic blood particles ONLY on responsive hardware WebGL.
-    // On software WebGL (SwiftShader/llvmpipe) or overloaded GPUs (rAF > 55ms), skip continuous ambient
-    // redraws to prevent GPU command-queue flooding; beads remain cleanly placed along all 3D pathways.
+    // 8. Animate surface Qi, deep internal Qi, and Living Hemodynamic blood particles ONLY on responsive hardware WebGL
+    // and NEVER while the user is actively rotating/pinching the 3D view.
     const animateSurface = this.acuGroup.visible && (this.tubeMats.length > 0 || this.qiFlows.length > 0);
     const animateInternal = this.internalMeridianGroup.visible && this.internalQiFlows.length > 0;
     const animateBlood = this.liveBloodGroup.visible && this.bloodParticles.length > 0;
     const canAmbientAnimate =
       !this.isSoftwareGl &&
+      !this.isUserOrbiting &&
       this.lastRafMs <= 55 &&
       this.avgRafMs <= 50 &&
       (typeof document === 'undefined' || !document.hidden);
     if ((animateSurface || animateInternal || animateBlood) && !dirty && canAmbientAnimate) {
       const now = performance.now();
-      const restMs = this.avgRafMs <= 24 ? 50 : 120;
+      const isCompact = typeof window !== 'undefined' && window.innerWidth < 900;
+      const restMs = isCompact ? 110 : this.avgRafMs <= 24 ? 55 : 120;
       if (now - this.lastPulse >= restMs) {
         this.lastPulse = now;
         const pulse = 0.62 + 0.4 * Math.sin(now * 0.0042);

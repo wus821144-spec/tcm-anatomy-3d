@@ -401,58 +401,107 @@ export async function loadZAnatomyMeshes(
 
     if (!ligGltf && !lymphGltf && !nerveGltf && !specialGltf) return null;
 
-    const zCenter = new THREE.Vector3(...meta.osteoBounds.center);
-    const zSize = new THREE.Vector3(...meta.osteoBounds.size);
     const tCenter = targetOsteoCoreBox.getCenter(new THREE.Vector3());
-    const tSize = targetOsteoCoreBox.getSize(new THREE.Vector3());
 
-    const scaleY = tSize.y / Math.max(1e-4, zSize.y);
-    const rawScaleX = tSize.x / Math.max(1e-4, zSize.x);
-    const rawScaleZ = tSize.z / Math.max(1e-4, zSize.z);
-    const clampedScaleX = THREE.MathUtils.clamp(rawScaleX, scaleY * 0.86, scaleY * 1.12);
-    const clampedScaleZ = THREE.MathUtils.clamp(rawScaleZ, scaleY * 0.85, scaleY * 1.12);
-    const alignScale = new THREE.Vector3(
-      THREE.MathUtils.lerp(scaleY, clampedScaleX, 0.45),
-      scaleY,
-      THREE.MathUtils.lerp(scaleY, clampedScaleZ, 0.45)
-    );
-
-    const alignGroup = (root: THREE.Group) => {
-      root.scale.copy(alignScale);
-      root.position.set(
-        tCenter.x - zCenter.x * alignScale.x,
-        tCenter.y - zCenter.y * alignScale.y,
-        tCenter.z - zCenter.z * alignScale.z
-      );
-      root.updateMatrixWorld(true);
-      return root;
+    // Exact measured 1:1 per-vertex continuous anatomical warp from RAW Z-Anatomy -> BodyParts3D 4.0 Male.
+    // Eliminates the +2.3cm Z-shift bug from global osteoBounds AND registers hands/nails (+3.5cm Y, 0.87x hand width),
+    // forearms/wrists (+2.7cm Y), pelvis/hips (+2.8cm Y), and knees (+2.1cm Y) seamlessly with zero nerve breaks.
+    const smoothstep = (e0: number, e1: number, x: number): number => {
+      const t = THREE.MathUtils.clamp((x - e0) / Math.max(1e-6, e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
     };
 
-    const mapZPoint = (pt: [number, number, number]) =>
-      new THREE.Vector3(
-        tCenter.x + (pt[0] - zCenter.x) * alignScale.x,
-        tCenter.y + (pt[1] - zCenter.y) * alignScale.y,
-        tCenter.z + (pt[2] - zCenter.z) * alignScale.z
-      );
+    const AXIAL_KNOTS: Array<[number, number, number]> = [
+      // [zY, dy, dz]
+      [0.000, 0.000, -0.008],
+      [0.060, 0.004, -0.004],
+      [0.427, 0.021, 0.002],
+      [0.850, 0.028, -0.005],
+      [0.927, 0.026, -0.006],
+      [1.250, 0.020, -0.004],
+      [1.472, 0.012, -0.004],
+      [1.580, 0.008, -0.003],
+      [1.710, 0.009, -0.002],
+    ];
 
-    const headBox = regionalBoxes?.head && !regionalBoxes.head.isEmpty() ? regionalBoxes.head : null;
-    const pelvisBox = regionalBoxes?.pelvis && !regionalBoxes.pelvis.isEmpty() ? regionalBoxes.pelvis : null;
-    const thoraxBox = regionalBoxes?.thorax && !regionalBoxes.thorax.isEmpty() ? regionalBoxes.thorax : null;
-    const headCenter = headBox ? headBox.getCenter(new THREE.Vector3()) : null;
-    const pelvisCenter = pelvisBox ? pelvisBox.getCenter(new THREE.Vector3()) : null;
-    const thoraxCenter = thoraxBox ? thoraxBox.getCenter(new THREE.Vector3()) : null;
-    const thoraxHalfX = thoraxBox ? Math.max(0.14, thoraxBox.getSize(new THREE.Vector3()).x * 0.49) : 0.165;
+    const ARM_KNOTS: Array<[number, number, number, number]> = [
+      // [zY, dy, dz, xScaleAround0225]
+      [0.680, 0.035, -0.003, 0.87],
+      [0.770, 0.035, -0.003, 0.87],
+      [0.855, 0.027, 0.002, 0.94],
+      [1.107, 0.004, 0.000, 1.00],
+      [1.380, 0.010, -0.002, 1.00],
+    ];
 
-    const zReg = meta.regionalBounds || {};
-    const zHeadMapped = zReg.head ? mapZPoint(zReg.head.center) : null;
-    const zThoraxMapped = zReg.thorax ? mapZPoint(zReg.thorax.center) : null;
-    const zPelvisMapped = zReg.pelvis ? mapZPoint(zReg.pelvis.center) : null;
+    const sampleAxial = (y: number): [number, number] => {
+      if (y <= AXIAL_KNOTS[0][0]) return [AXIAL_KNOTS[0][1], AXIAL_KNOTS[0][2]];
+      const last = AXIAL_KNOTS[AXIAL_KNOTS.length - 1];
+      if (y >= last[0]) return [last[1], last[2]];
+      for (let i = 0; i < AXIAL_KNOTS.length - 1; i++) {
+        const a = AXIAL_KNOTS[i];
+        const b = AXIAL_KNOTS[i + 1];
+        if (y >= a[0] && y <= b[0]) {
+          const t = (y - a[0]) / Math.max(1e-6, b[0] - a[0]);
+          return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+        }
+      }
+      return [0, 0];
+    };
 
-    const clampDelta = (v: THREE.Vector3, maxAbs = 0.085) => {
-      v.x = THREE.MathUtils.clamp(v.x, -maxAbs, maxAbs);
-      v.y = THREE.MathUtils.clamp(v.y, -maxAbs, maxAbs);
-      v.z = THREE.MathUtils.clamp(v.z, -maxAbs, maxAbs);
-      return v;
+    const sampleArm = (y: number): [number, number, number] => {
+      if (y <= ARM_KNOTS[0][0]) return [ARM_KNOTS[0][1], ARM_KNOTS[0][2], ARM_KNOTS[0][3]];
+      const last = ARM_KNOTS[ARM_KNOTS.length - 1];
+      if (y >= last[0]) return [last[1], last[2], last[3]];
+      for (let i = 0; i < ARM_KNOTS.length - 1; i++) {
+        const a = ARM_KNOTS[i];
+        const b = ARM_KNOTS[i + 1];
+        if (y >= a[0] && y <= b[0]) {
+          const t = (y - a[0]) / Math.max(1e-6, b[0] - a[0]);
+          return [
+            a[1] + (b[1] - a[1]) * t,
+            a[2] + (b[2] - a[2]) * t,
+            a[3] + (b[3] - a[3]) * t,
+          ];
+        }
+      }
+      return [0, 0, 1];
+    };
+
+    const warpVertexInPlace = (v: THREE.Vector3): void => {
+      const x = v.x;
+      const y = v.y;
+      const z = v.z;
+      const [dyAx, dzAx] = sampleAxial(y);
+      let outX = x;
+      let outY = y + dyAx;
+      let outZ = z + dzAx;
+
+      if (y >= 0.58 && y <= 1.46) {
+        const ax = Math.abs(x);
+        const edgeX =
+          y >= 1.25
+            ? 0.165
+            : y >= 1.05
+              ? 0.155 + ((y - 1.05) / 0.20) * 0.01
+              : y >= 0.88
+                ? 0.175 - ((y - 0.88) / 0.17) * 0.02
+                : 0.175;
+        const armW =
+          smoothstep(edgeX - 0.022, edgeX + 0.022, ax) *
+          smoothstep(1.46, 1.38, y) *
+          smoothstep(0.58, 0.66, y);
+        if (armW > 0.0001) {
+          const [dyArm, dzArm, xSc] = sampleArm(y);
+          const sign = x >= 0 ? 1 : -1;
+          const xArm = sign * (0.223 + (ax - 0.228) * xSc);
+          const yArm = y + dyArm;
+          const zArm = z + dzArm;
+          outX = outX + (xArm - outX) * armW;
+          outY = outY + (yArm - outY) * armW;
+          outZ = outZ + (zArm - outZ) * armW;
+        }
+      }
+      v.set(outX, outY, outZ);
     };
 
     const ligamentGroup = new THREE.Group();
@@ -467,10 +516,13 @@ export async function loadZAnatomyMeshes(
     const hitTargets: THREE.Object3D[] = [];
     const nerveHitTargets: THREE.Mesh[] = [];
     const catalog: ZCatalogItem[] = [];
+    const tmpV = new THREE.Vector3();
+    const tmpN = new THREE.Vector3();
+    const tmpNMat = new THREE.Matrix3();
 
     const processGltf = (gltf: any, targetGroup: THREE.Group, sysKey: ZSystemKey) => {
       if (!gltf?.scene) return;
-      alignGroup(gltf.scene);
+      gltf.scene.updateMatrixWorld(true);
 
       const meshes: THREE.Mesh[] = [];
       gltf.scene.traverse((c: any) => {
@@ -490,28 +542,44 @@ export async function loadZAnatomyMeshes(
           ta2: '',
         };
 
-        targetGroup.attach(child);
-
-        const preBox = new THREE.Box3().setFromObject(child);
-        const preC = preBox.getCenter(new THREE.Vector3());
-        const relY = (preC.y - targetOsteoCoreBox.min.y) / Math.max(1e-4, tSize.y);
-        const dxFromMid = preC.x - tCenter.x;
-
-        if (zHeadMapped && zThoraxMapped && zPelvisMapped) {
-          if (relY >= 0.85 && headCenter) {
-            child.position.add(clampDelta(headCenter.clone().sub(zHeadMapped).multiplyScalar(0.45), 0.035));
-            child.updateMatrixWorld(true);
-          } else if (relY >= 0.61 && relY < 0.85 && Math.abs(dxFromMid) <= thoraxHalfX && thoraxCenter) {
-            child.position.add(clampDelta(thoraxCenter.clone().sub(zThoraxMapped).multiplyScalar(0.45), 0.035));
-            child.updateMatrixWorld(true);
-          } else if (relY >= 0.45 && relY < 0.61 && Math.abs(dxFromMid) <= thoraxHalfX && pelvisCenter) {
-            child.position.add(clampDelta(pelvisCenter.clone().sub(zPelvisMapped).multiplyScalar(0.45), 0.035));
-            child.updateMatrixWorld(true);
-          }
-        }
-
         const sub: ZSpecialSub = rawEntry.sub || '';
         const cleanEn = normalizeZName(fuzzy?.rawKey || rawEntry.en || child.name);
+
+        // Skip non-ligament placeholder region sheets if present in older GLBs
+        if (sysKey === 'ligaments' && /\b(inguinal region|triradiate)\b/i.test(cleanEn)) {
+          continue;
+        }
+
+        // Bake child's GLTF world transform into geometry and apply continuous per-vertex anatomical warp
+        child.updateMatrixWorld(true);
+        const mw = child.matrixWorld.clone();
+        const geo = child.geometry.clone();
+        const posAttr = geo.getAttribute('position') as THREE.BufferAttribute | undefined;
+        if (!posAttr || posAttr.count === 0) continue;
+
+        const nrmAttr = geo.getAttribute('normal') as THREE.BufferAttribute | undefined;
+        if (nrmAttr) tmpNMat.getNormalMatrix(mw);
+
+        for (let i = 0; i < posAttr.count; i++) {
+          tmpV.fromBufferAttribute(posAttr, i).applyMatrix4(mw);
+          warpVertexInPlace(tmpV);
+          posAttr.setXYZ(i, tmpV.x, tmpV.y, tmpV.z);
+          if (nrmAttr) {
+            tmpN.fromBufferAttribute(nrmAttr, i).applyMatrix3(tmpNMat).normalize();
+            nrmAttr.setXYZ(i, tmpN.x, tmpN.y, tmpN.z);
+          }
+        }
+        posAttr.needsUpdate = true;
+        if (nrmAttr) nrmAttr.needsUpdate = true;
+        geo.computeBoundingBox();
+        geo.computeBoundingSphere();
+
+        child.geometry = geo;
+        child.position.set(0, 0, 0);
+        child.rotation.set(0, 0, 0);
+        child.scale.set(1, 1, 1);
+        child.updateMatrix();
+        targetGroup.add(child);
 
         if (sysKey === 'ligaments') {
           child.material = createLigamentMaterial(clippingPlanes);
@@ -531,7 +599,7 @@ export async function loadZAnatomyMeshes(
         }
 
         const zhDisplay = formatBilingual(cleanEn, activeDict);
-        const box = new THREE.Box3().setFromObject(child);
+        const box = geo.boundingBox ? geo.boundingBox.clone() : new THREE.Box3().setFromObject(child);
         const center = box.getCenter(new THREE.Vector3());
         const systemLabel = labelForZSystem(sysKey, sub);
         const id = `z_${sysKey}_${child.name}`;

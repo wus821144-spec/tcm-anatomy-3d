@@ -275,13 +275,31 @@ export function buildRegionalAnchors(atlas: any, bounds: T.Box3[]): RegionalAnch
  * gaps like intercostal spaces, palm/sole, ears, nose) — zero linear stretching, zero cross-limb jumps.
  */
 export function solveAcupointSurface(
-  p: { pos: [number, number, number]; zone?: string; name?: string },
+  p: { pos: [number, number, number]; zone?: string; name?: string; snapped?: number[] },
   side: 1 | -1,
   anchors: RegionalAnchors,
   solidTargets: T.Object3D[],
   rc: T.Raycaster,
-  skinTargets: T.Object3D[] = []
+  skinTargets: T.Object3D[] = [],
+  solidBounds?: T.Box3[],
+  skinBounds?: T.Box3[]
 ): { position: T.Vector3; normal: T.Vector3 } {
+  // Fast O(1) path: use build-time pre-snapped BodyParts3D surface coordinates (0ms runtime raycasting!)
+  if (Array.isArray(p.snapped) && p.snapped.length >= 6) {
+    if (side === -1 && p.snapped.length >= 12) {
+      return {
+        position: new T.Vector3(p.snapped[6], p.snapped[7], p.snapped[8]),
+        normal: new T.Vector3(p.snapped[9], p.snapped[10], p.snapped[11]).normalize(),
+      };
+    }
+    const sx = side === -1 ? -p.snapped[0] : p.snapped[0];
+    const snx = side === -1 ? -p.snapped[3] : p.snapped[3];
+    return {
+      position: new T.Vector3(sx, p.snapped[1], p.snapped[2]),
+      normal: new T.Vector3(snx, p.snapped[4], p.snapped[5]).normalize(),
+    };
+  }
+
   const [rx0, ry0, rz0] = p.pos;
   const zone = p.zone || 'torso_front';
 
@@ -381,10 +399,25 @@ export function solveAcupointSurface(
   const maxSnapDist = zone.startsWith('hand') || zone.startsWith('foot') ? 0.032 : zone.startsWith('arm') ? 0.072 : 0.055;
   const rayOrigin = target.clone().addScaledVector(outDir, castBackDist);
 
-  const trySnap = (targets: T.Object3D[], proudOffset = 0.0028): { position: T.Vector3; normal: T.Vector3 } | null => {
+  const trySnap = (
+    targets: T.Object3D[],
+    boundsArr?: T.Box3[],
+    proudOffset = 0.0028
+  ): { position: T.Vector3; normal: T.Vector3 } | null => {
     if (!targets.length) return null;
     rc.set(rayOrigin, rayDir);
-    const hits = rc.intersectObjects(targets, false);
+    let candidates = targets;
+    if (boundsArr && boundsArr.length === targets.length) {
+      candidates = [];
+      for (let i = 0; i < targets.length; i++) {
+        const b = boundsArr[i];
+        if (!b || rc.ray.intersectsBox(b)) {
+          candidates.push(targets[i]);
+        }
+      }
+      if (!candidates.length) return null;
+    }
+    const hits = rc.intersectObjects(candidates, false);
     for (const h of hits) {
       // Never jump across midline onto opposite limb
       if (isLimb && Math.abs(rx0) > 0.02 && h.point.x * side < 0.005) continue;
@@ -406,10 +439,10 @@ export function solveAcupointSurface(
   };
 
   // Prefer snapping to outer solid (muscles/bones/ears/cartilage), with Skin fallback for gaps (ribs/sole/fingers/ears)
-  const hitSolid = trySnap(solidTargets, zone === 'torso_front' ? 0.0042 : 0.0028);
+  const hitSolid = trySnap(solidTargets, solidBounds, zone === 'torso_front' ? 0.0042 : 0.0028);
   if (hitSolid) return hitSolid;
 
-  const hitSkin = trySnap(skinTargets, 0.0025);
+  const hitSkin = trySnap(skinTargets, skinBounds, 0.0025);
   if (hitSkin) return hitSkin;
 
   return { position: target.clone().addScaledVector(outDir, 0.0025), normal: outDir };

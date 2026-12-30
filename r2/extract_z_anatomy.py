@@ -80,7 +80,7 @@ LIG_NAME_RE = re.compile(
     re.I,
 )
 LIG_EXCLUDE_RE = re.compile(
-    r"\b(muscle|musculus|bone|node|nodes|sulcus|gyrus|cerebr|cerebell|ventricle|nerve|artery|vein)\b",
+    r"\b(muscle|musculus|bone|node|nodes|sulcus|gyrus|cerebr|cerebell|ventricle|nerve|artery|vein|region|triradiate)\b",
     re.I,
 )
 INNER_EAR_RE = re.compile(

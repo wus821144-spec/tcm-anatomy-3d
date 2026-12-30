@@ -1,4 +1,4 @@
-# 岐黄 3D 解剖 Pro 4.2（tcm-anatomy-3d）
+# 岐黄 3D 解剖 Pro 4.3（tcm-anatomy-3d）
 
 **全离线商业级高精度标准人体活体 3D 医学解剖 × 中医针灸经络典藏融合平台**（Android APK / Web）。
 
@@ -24,7 +24,7 @@
 
 ## 构建与正式签名密钥配置
 
-推送至 `main` 分支后，GitHub Actions（[.github/workflows/main.yml](.github/workflows/main.yml)）会自动组装、Blender 抽模、Draco 压缩并输出 `Anatomy-Pro-4.2.0-apk`（v1+v2+v3 签名校验，基于 Capacitor 9 原生 WebView `CAMERA` 权限回调以支持真机 AR 实景模式）。
+推送至 `main` 分支后，GitHub Actions（[.github/workflows/main.yml](.github/workflows/main.yml)）会自动组装、Blender 抽模、Draco 压缩并输出 `Anatomy-Pro-4.3.0-apk`（v1+v2+v3 签名校验，基于 Capacitor 9 原生 WebView `CAMERA` 权限回调以支持真机 AR 实景模式）。
 
 为保障正式发布包可长期覆盖升级，请在仓库 **Settings → Secrets and variables → Actions** 中配置以下 4 项密钥（未配置时 CI 会自动生成临时密钥以保持构建通过）：
 - `ANDROID_KEYSTORE_B64`：你的 `.jks` 签名文件 Base64 字符串
