@@ -65,11 +65,15 @@ export interface ExtendedSceneState extends SceneState {
   zhDict?: Record<string, string>;
   boneQuizMode?: boolean;
   boneQuizTarget?: string;
+  showRegionColors?: boolean;
+  activeRegionIndex?: number;
+  selectedConceptName?: string;
   focusExtraId?: string;
   onAcupointTap?: (pt: any) => void;
   onExtraTap?: (info: any) => void;
   onExtraCatalog?: (list: any[]) => void;
   onBonePinsLoaded?: (pins: any[]) => void;
+  onActiveRegionChange?: (idx: number) => void;
   onBlankTapInIsolate?: () => void;
   onNeedleReport?: (rep: any) => void;
   onCaliperUpdate?: (m: CaliperMeasurement) => void;
@@ -1021,20 +1025,10 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
         const peel = Number(s.peelLevel || 0);
         const hasExtraIso = !!s.isolatedExtraId;
 
-        const femaleAbdomWallOn = atlas.sex === 'female' && visible.has('muscular') && peel < 2;
         const isPartVisible = (p: any) => {
           if (hasExtraIso) return false;
           if (s.isolate) return selection.has(p.id);
           if (hiddenSet.has(p.id) && !selection.has(p.id)) return false;
-          // Tuck protruding native HRA Female anterior peritoneal/colon loops behind anterior abdominal wall muscles unless muscles are hidden/peeled or explicitly selected
-          if (
-            femaleAbdomWallOn &&
-            (p.name === 'Omentum' || p.name === 'Transverse colon' || p.name === 'Epiploic appendage of transverse colon') &&
-            !selection.has(p.id) &&
-            !linkedSet.has(p.id)
-          ) {
-            return false;
-          }
           if (peel > 0 && !selection.has(p.id) && !linkedSet.has(p.id)) {
             const depth = SYSTEM_PEEL_DEPTH[p.system] ?? 5;
             if (depth <= peel) return false;
@@ -1141,12 +1135,12 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
             const h = el.clientHeight;
             const mobile = w < 768;
             const availableWidth = Math.max(180, w - (mobile ? 40 : 380));
-            const availableHeight = Math.max(160, h - (mobile ? 300 : 210));
+            const availableHeight = Math.max(160, h - (mobile ? 330 : 260));
             const distance = Math.max(
               0.025,
               (Math.max((size.y * h) / availableHeight, ((size.x * w) / availableWidth) / camera.aspect, size.z) /
                 (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)))) *
-                1.38
+                1.56
             );
             controls.minDistance = Math.max(0.012, Math.min(0.07, maxDim * 0.45));
             controls.maxDistance = Math.max(36, distance * 2.4);
@@ -1166,7 +1160,7 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
       if (
         r2Engine.tick({
           ready,
-          sex: atlas.sex === 'female' ? 'female' : 'male',
+          sex: 'male',
           state: s,
           amount,
           atlas,

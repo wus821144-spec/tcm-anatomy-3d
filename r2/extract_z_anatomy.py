@@ -87,16 +87,8 @@ INNER_EAR_RE = re.compile(
     r"\b(malleus|incus|stapes|cochlea|vestibule|semicircular|tympanic membrane|auditory tube|ossicle)\b",
     re.I,
 )
-EXTERNAL_EAR_RE = re.compile(
-    r"\b(auricle|helix|antihelix|tragus|antitragus|concha of auricle|lobule of auricle|scapha|triangular fossa of auricle)\b",
-    re.I,
-)
 ENDOCRINE_SPECIAL_RE = re.compile(
     r"\b(thyroid gland|parathyroid gland|inferior parathyroid|superior parathyroid)\b",
-    re.I,
-)
-FEMALE_ENDOCRINE_RE = re.compile(
-    r"\b(suprarenal gland|adrenal gland|adenohypophysis|neurohypophysis|pituitary|pineal gland|pineal body)\b",
     re.I,
 )
 MASTICATION_RE = re.compile(
@@ -108,26 +100,6 @@ TONSIL_MALE_RE = re.compile(r"\bpalatine tonsil\b", re.I)
 MEMBRANE_RE = re.compile(r"^(pleura|greater omentum)$", re.I)
 MENINGES_RE = re.compile(r"\b(falx cerebri|tentorium cerebelli|spinal dura)\b", re.I)
 NAIL_RE = re.compile(r"\bnail plate\b", re.I)
-FEMALE_CORE_MUSCLE_RE = re.compile(
-    r"\b(diaphragm|coccygeus|iliococcygeus|pubococcygeus|puborectalis|levator ani|external anal sphincter)\b",
-    re.I,
-)
-# Lower-limb & eye muscles Female ALREADY possesses natively (HRA + Visible Human Female donor-muscle)
-FEMALE_EXISTING_MUSCLE_RE = re.compile(
-    r"\b(gluteus (maximus|medius|minimus)|adductor (brevis|longus|magnus)|biceps femoris|"
-    r"semitendinosus|semimembranosus|rectus femoris|vastus (lateralis|medialis|intermedius)|"
-    r"gracilis|sartorius|tensor fasciae latae|iliacus|psoas major|piriformis|pectineus|"
-    r"obturator (internus|externus)|superior gemellus|inferior gemellus|quadratus femoris|"
-    r"gastrocnemius|soleus|plantaris|popliteus|tibialis (anterior|posterior)|"
-    r"fibularis (longus|brevis)|peroneus (longus|brevis)|"
-    r"extensor (digitorum|hallucis) longus|flexor (digitorum|hallucis) longus|"
-    r"superior rectus|inferior rectus|medial rectus|lateral rectus|superior oblique|inferior oblique|"
-    r"levator palpebrae|lateral pterygoid)\b",
-    re.I,
-)
-VESSEL_ARTERY_RE = re.compile(r"\b(artery|arteria|aorta|arterial|brachiocephalic trunk|celiac trunk|pulmonary trunk)\b", re.I)
-VESSEL_VEIN_RE = re.compile(r"\b(vein|vena|venous|dural venous sinus|sagittal sinus|transverse sinus|sigmoid sinus|cavernous sinus|straight sinus)\b", re.I)
-VESSEL_EXCLUDE_RE = re.compile(r"\b(muscle|bone|ligament|nerve|node|nodes|fascia|cartilage|gland|groove|sulcus|foramen|canal)\b", re.I)
 CORE_BONE_RE = re.compile(
     r"\b(parietal|frontal|occipital|temporal|femur|humerus|tibia|fibula|radius|ulna|"
     r"sternum|sacrum|clavicle|scapula|hip bone|ilium|ischium|pubis|cranium|skull|"
@@ -415,8 +387,6 @@ def main():
     lymph_objs = []
     nerve_objs = []
     special_objs = []
-    female_muscle_objs = []
-    female_vessel_objs = []
 
     for obj in bpy.data.objects:
         if obj.type not in ("MESH", "CURVE"):
@@ -443,25 +413,15 @@ def main():
             nerve_objs.append(obj)
             continue
 
-        # 1b. Female Systemic Arteries & Veins (baked from Z-Anatomy 5: Cardiovascular system curves)
-        is_cardio_coll = "5: cardiovascular system" in anc or "cardiovascular system" in anc
-        if is_cardio_coll and obj.type == "CURVE" and not VESSEL_EXCLUDE_RE.search(nm):
-            if VESSEL_ARTERY_RE.search(nm) or VESSEL_VEIN_RE.search(nm):
-                female_vessel_objs.append(obj)
-                continue
-
         if obj.type != "MESH":
             continue
 
-        # 2. Universal & Sex-Specific Special Fine Structures (Inner ear, Thyroid/Parathyroids,
-        # Facial muscles, Deep fascia, Mastication, Parotid, Tonsils, Pleura, Omentum, Meninges,
-        # Nails, plus Female-missing Adrenals, Pituitary & External Ear Auricle)
+        # 2. Special Fine Structures (Inner ear, Thyroid/Parathyroids,
+        # Facial muscles, Deep fascia, Mastication, Parotid, Tonsils, Pleura, Omentum, Meninges, Nails)
         is_muscle_coll = "4: muscular system" in anc or "muscular system" in anc
         if (
             (INNER_EAR_RE.search(nm) and not re.search(r"nucleus|nuclei|nerve", nm, re.I))
-            or (EXTERNAL_EAR_RE.search(nm) and not re.search(r"nerve|artery|vein|muscle", nm, re.I))
             or ENDOCRINE_SPECIAL_RE.search(nm)
-            or (FEMALE_ENDOCRINE_RE.search(nm) and not re.search(r"artery|vein|nerve|plexus", nm, re.I))
             or (MASTICATION_RE.search(nm) and is_muscle_coll)
             or (SALIVARY_MALE_RE.search(nm) and not re.search(r"node|nodes|duct|nerve|artery|vein|region", nm, re.I))
             or TONSIL_MALE_RE.search(nm)
@@ -472,16 +432,6 @@ def main():
             or "fascia" in anc
         ):
             special_objs.append(obj)
-            continue
-
-        # 2b. Female Missing Torso / Neck / Back / Arm / Forearm / Hand / Foot / Diaphragm / Pelvic Floor Muscles
-        if (
-            (is_muscle_coll or FEMALE_CORE_MUSCLE_RE.search(nm))
-            and not FEMALE_EXISTING_MUSCLE_RE.search(nm)
-            and not re.search(r"\b(ligament|tendon sheath|bursa|retinaculum|fascia|aponeurosis|bone|artery|vein|nerve|node)\b", nm, re.I)
-            and not LIG_NAME_RE.search(nm)
-        ):
-            female_muscle_objs.append(obj)
             continue
 
         # 3. Lymphatic system (nodes, thoracic duct, trunks; strictly exclude cerebellar tonsils!)
@@ -504,16 +454,12 @@ def main():
         "nerves_curves": sum(1 for o in nerve_objs if o.type == "CURVE"),
         "nerves_meshes": sum(1 for o in nerve_objs if o.type == "MESH"),
         "special": len(special_objs),
-        "female_muscles": len(female_muscle_objs),
-        "female_vessels": len(female_vessel_objs),
     })
 
     exp_lig = set(export_group(lig_objs, os.path.join(OUT_MODELS_DIR, "z_ligaments.glb"), allow_curve=False, max_faces=8000))
     exp_lymph = set(export_group(lymph_objs, os.path.join(OUT_MODELS_DIR, "z_lymphatic.glb"), allow_curve=False, max_faces=6000))
     exp_nerves = set(export_group(nerve_objs, os.path.join(OUT_MODELS_DIR, "z_nerves.glb"), allow_curve=True, max_faces=3500))
     exp_special = set(export_group(special_objs, os.path.join(OUT_MODELS_DIR, "z_special.glb"), allow_curve=False, max_faces=5000))
-    exp_fmuscles = set(export_group(female_muscle_objs, os.path.join(OUT_MODELS_DIR, "z_female_muscles.glb"), allow_curve=False, max_faces=1800))
-    exp_fvessels = set(export_group(female_vessel_objs, os.path.join(OUT_MODELS_DIR, "z_female_vessels.glb"), allow_curve=True, max_faces=1400))
 
     meta_items = {}
     for sys_key, names_set in [
@@ -521,37 +467,24 @@ def main():
         ("lymphatic", exp_lymph),
         ("nerves", exp_nerves),
         ("special", exp_special),
-        ("female_muscles", exp_fmuscles),
-        ("female_vessels", exp_fvessels),
     ]:
         for raw_name in sorted(names_set):
             clean = clean_struct_name(raw_name)
             lookup = ta2_map.get(clean.lower()) or ta2_map.get(raw_name.lower()) or {}
             sub = ""
-            sex_only = ""
             if sys_key == "special":
                 if INNER_EAR_RE.search(raw_name):
                     sub = "sensory"
-                elif EXTERNAL_EAR_RE.search(raw_name):
-                    sub = "sensory"
-                    sex_only = "female"
                 elif ENDOCRINE_SPECIAL_RE.search(raw_name):
                     sub = "endocrine"
-                elif FEMALE_ENDOCRINE_RE.search(raw_name):
-                    sub = "endocrine"
-                    sex_only = "female"
                 elif MASTICATION_RE.search(raw_name):
                     sub = "mastication"
                 elif SALIVARY_MALE_RE.search(raw_name):
                     sub = "salivary"
-                    sex_only = "male"
                 elif TONSIL_MALE_RE.search(raw_name):
                     sub = "lymph_organ"
-                    sex_only = "male"
                 elif MEMBRANE_RE.search(raw_name):
                     sub = "membrane"
-                    if "omentum" in raw_name.lower():
-                        sex_only = "male"
                 elif MENINGES_RE.search(raw_name):
                     sub = "meninges"
                 elif NAIL_RE.search(raw_name):
@@ -560,23 +493,14 @@ def main():
                     sub = "fascia"
                 else:
                     sub = "facial_muscle"
-            elif sys_key == "female_muscles":
-                sub = "female_muscle"
-                sex_only = "female"
-            elif sys_key == "female_vessels":
-                sub = "venous" if VESSEL_VEIN_RE.search(raw_name) and not VESSEL_ARTERY_RE.search(raw_name) else "arterial"
-                sex_only = "female"
 
-            entry = {
+            meta_items[raw_name] = {
                 "system": sys_key,
                 "sub": sub,
                 "en": lookup.get("en") or clean,
                 "la": lookup.get("la") or "",
                 "ta2": lookup.get("ta2") or "",
             }
-            if sex_only:
-                entry["sexOnly"] = sex_only
-            meta_items[raw_name] = entry
 
     def match_bones(pat):
         return [
@@ -660,8 +584,6 @@ def main():
             "lymphatic": len(exp_lymph),
             "nerves": len(exp_nerves),
             "special": len(exp_special),
-            "female_muscles": len(exp_fmuscles),
-            "female_vessels": len(exp_fvessels),
             "osteologyRef": len(osteo_objs),
         },
         "items": meta_items,

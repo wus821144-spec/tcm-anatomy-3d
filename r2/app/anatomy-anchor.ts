@@ -269,150 +269,150 @@ export function buildRegionalAnchors(atlas: any, bounds: T.Box3[]): RegionalAnch
 }
 
 /**
- * Solves an anatomically accurate 3D surface position and outward normal for an acupoint
- * on either male or female models using real skeletal chains + targeted surface raycasting.
+ * Solves an anatomically exact 3D surface position and outward normal for an acupoint
+ * on the BodyParts3D Male model using exact metric coordinates + constrained short-range
+ * directional surface raycasting onto solid body meshes (with Skin mesh fallback for soft-tissue
+ * gaps like intercostal spaces, palm/sole, ears, nose) — zero linear stretching, zero cross-limb jumps.
  */
 export function solveAcupointSurface(
   p: { pos: [number, number, number]; zone?: string; name?: string },
   side: 1 | -1,
   anchors: RegionalAnchors,
   solidTargets: T.Object3D[],
-  rc: T.Raycaster
+  rc: T.Raycaster,
+  skinTargets: T.Object3D[] = []
 ): { position: T.Vector3; normal: T.Vector3 } {
   const [rx0, ry0, rz0] = p.pos;
   const zone = p.zone || 'torso_front';
-  const tCenter = anchors.torso.getCenter(new T.Vector3());
-  const tSize = anchors.torso.getSize(new T.Vector3());
-  const hCenter = anchors.head.getCenter(new T.Vector3());
-  const hSize = anchors.head.getSize(new T.Vector3());
 
-  const target = new T.Vector3();
-  const rayOrigin = new T.Vector3();
-  const rayDir = new T.Vector3(0, 0, -1);
+  // Coordinates in WAYPOINTS & EXTRA_48_POINTS are directly calibrated to Male BodyParts3D world space (left x >= 0)
+  const target = new T.Vector3(rx0 * side, ry0, rz0);
+
+  // Compute local anatomical outward normal for this zone so raycast approaches strictly from outside the surface
+  const outDir = new T.Vector3(0, 0, 1);
 
   if (zone === 'head') {
-    // Reference head range in waypoints: y in [1.46, 1.70], x in [0, 0.08], z in [-0.08, 0.095]
-    const ny = T.MathUtils.clamp((ry0 - 1.46) / 0.24, 0, 1);
-    const nx = T.MathUtils.clamp(rx0 / 0.078, 0, 1.15) * side;
-    const nz = T.MathUtils.clamp((rz0 - 0.005) / 0.095, -1.1, 1.1);
-    target.set(
-      hCenter.x + nx * (hSize.x * 0.54),
-      anchors.head.min.y + ny * hSize.y,
-      hCenter.z + nz * (hSize.z * 0.55)
-    );
-    const hc = new T.Vector3(hCenter.x, target.y, hCenter.z);
-    rayDir.copy(hc).sub(target);
-    if (ny > 0.92 && Math.abs(rx0) < 0.035) {
-      // Vertex (Baihui / Sishencong): cast straight down
-      rayDir.set(0, -1, 0);
-      rayOrigin.set(target.x, anchors.head.max.y + 0.14, target.z);
+    const hCenter = new T.Vector3(0, 1.595, -0.022);
+    if (ry0 >= 1.698 && Math.abs(rx0) < 0.045) {
+      outDir.set(rx0 * side * 0.6, 1, (rz0 + 0.022) * 0.8).normalize();
     } else {
-      if (rayDir.lengthSq() < 1e-5) rayDir.set(0, 0, -1);
-      rayDir.normalize();
-      rayOrigin.copy(target).addScaledVector(rayDir, -0.18);
+      outDir.copy(target).sub(hCenter);
+      outDir.y *= 0.45;
+      if (outDir.lengthSq() < 1e-5) outDir.set(0, 0, 1);
+      outDir.normalize();
     }
-  } else if (zone === 'torso_front' || zone === 'torso_back') {
-    // Reference torso range: y in [0.80, 1.44], x in [0, 0.165]
-    const ny = T.MathUtils.clamp((ry0 - 0.80) / 0.64, 0, 1.04);
-    const nx = T.MathUtils.clamp(rx0 / 0.155, 0, 1.15) * side;
-    const sy = anchors.pelvis.min.y + ny * (anchors.thorax.max.y - anchors.pelvis.min.y);
-    const sx = tCenter.x + nx * (tSize.x * 0.56);
-    const isBack = zone === 'torso_back';
-    target.set(sx, sy, isBack ? anchors.spineZ - 0.02 : anchors.sternumZ + 0.02);
-    rayDir.set(0, 0, isBack ? 1 : -1);
-    rayOrigin.set(sx, sy, isBack ? anchors.torso.min.z - 0.25 : anchors.torso.max.z + 0.25);
-  } else if (zone === 'arm' || zone === 'hand') {
-    const sh = side > 0 ? anchors.shoulderL : anchors.shoulderR;
-    const el = side > 0 ? anchors.elbowL : anchors.elbowR;
-    const wr = side > 0 ? anchors.wristL : anchors.wristR;
-    const tip = side > 0 ? anchors.handTipL : anchors.handTipR;
-
-    // Interpolate along true 3-segment skeletal axis (shoulder -> elbow -> wrist -> fingertips)
+  } else if (zone === 'neck') {
+    const nCenter = new T.Vector3(0, ry0, -0.028);
+    outDir.copy(target).sub(nCenter);
+    outDir.y = 0;
+    if (outDir.lengthSq() < 1e-5) outDir.set(0, 0, 1);
+    outDir.normalize();
+  } else if (zone === 'torso_top') {
+    outDir.set(side * 0.25, 0.92, rz0 >= 0 ? 0.25 : -0.25).normalize();
+  } else if (zone === 'torso_front') {
+    outDir.set(side * Math.min(0.45, rx0 * 2.2), 0, 1).normalize();
+  } else if (zone === 'torso_back') {
+    outDir.set(side * Math.min(0.35, rx0 * 2.0), 0, -1).normalize();
+  } else if (zone === 'torso_side') {
+    outDir.set(side, 0, rz0 >= 0 ? 0.18 : -0.18).normalize();
+  } else if (zone === 'arm_front' || zone === 'arm_back' || zone === 'arm') {
+    // Radial outward vector directly from true skeletal arm centerline (shoulder -> elbow -> wrist)
+    const sh = side >= 0 ? anchors.shoulderL : anchors.shoulderR;
+    const el = side >= 0 ? anchors.elbowL : anchors.elbowR;
+    const wr = side >= 0 ? anchors.wristL : anchors.wristR;
     const axisPt = new T.Vector3();
-    if (ry0 >= 1.07) {
-      const t = T.MathUtils.clamp((1.38 - ry0) / (1.38 - 1.07), 0, 1);
+    if (target.y >= el.y) {
+      const t = T.MathUtils.clamp((sh.y - target.y) / Math.max(0.05, sh.y - el.y), 0, 1);
       axisPt.lerpVectors(sh, el, t);
-    } else if (ry0 >= 0.84) {
-      const t = T.MathUtils.clamp((1.07 - ry0) / (1.07 - 0.84), 0, 1);
-      axisPt.lerpVectors(el, wr, t);
     } else {
-      const t = T.MathUtils.clamp((0.84 - ry0) / (0.84 - 0.70), 0, 1);
-      axisPt.lerpVectors(wr, tip, t);
+      const t = T.MathUtils.clamp((el.y - target.y) / Math.max(0.05, el.y - wr.y), 0, 1);
+      axisPt.lerpVectors(el, wr, t);
     }
-    // Determine anterior (palmar/flexor) vs posterior (dorsal/extensor) side from rz0
-    const isPost = rz0 < 0.005;
-    const radialBias = rz0 > 0.028 ? 0.015 : rz0 < -0.012 ? -0.012 : 0;
-    target.copy(axisPt);
-    target.z += isPost ? -0.035 : 0.035;
-    target.x += side * radialBias;
-    rayDir.set(0, 0, isPost ? 1 : -1);
-    rayOrigin.set(target.x, target.y, axisPt.z + (isPost ? -0.22 : 0.22));
-  } else if (zone === 'leg_front' || zone === 'leg_back') {
-    const hp = side > 0 ? anchors.hipL : anchors.hipR;
-    const kn = side > 0 ? anchors.kneeL : anchors.kneeR;
-    const an = side > 0 ? anchors.ankleL : anchors.ankleR;
-
+    outDir.set(target.x - axisPt.x, 0, target.z - axisPt.z);
+    if (outDir.lengthSq() < 1e-5) {
+      const isBack = zone === 'arm_back' || (zone === 'arm' && rz0 < -0.015);
+      outDir.set(side * 0.3, 0, isBack ? -1 : 1);
+    }
+    outDir.normalize();
+  } else if (zone === 'hand_palm' || zone === 'hand') {
+    const isBackLegacy = zone === 'hand' && rz0 < 0.02;
+    outDir.set(side * 0.12, 0, isBackLegacy ? -1 : 1).normalize();
+  } else if (zone === 'hand_back') {
+    outDir.set(side * 0.18, 0, -1).normalize();
+  } else if (zone === 'leg_front' || zone === 'leg_back' || zone === 'leg_medial' || zone === 'leg_lateral') {
+    // Radial outward vector directly from true skeletal leg centerline (hip -> knee -> ankle)
+    const hp = side >= 0 ? anchors.hipL : anchors.hipR;
+    const kn = side >= 0 ? anchors.kneeL : anchors.kneeR;
+    const ak = side >= 0 ? anchors.ankleL : anchors.ankleR;
     const axisPt = new T.Vector3();
-    if (ry0 >= 0.48) {
-      const t = T.MathUtils.clamp((0.88 - ry0) / (0.88 - 0.48), 0, 1);
+    if (target.y >= kn.y) {
+      const t = T.MathUtils.clamp((hp.y - target.y) / Math.max(0.05, hp.y - kn.y), 0, 1);
       axisPt.lerpVectors(hp, kn, t);
     } else {
-      const t = T.MathUtils.clamp((0.48 - ry0) / (0.48 - 0.075), 0, 1);
-      axisPt.lerpVectors(kn, an, t);
+      const t = T.MathUtils.clamp((kn.y - target.y) / Math.max(0.05, kn.y - ak.y), 0, 1);
+      axisPt.lerpVectors(kn, ak, t);
     }
-    // Medial (rx0 <= 0.09) vs anterior/posterior vs lateral (rx0 >= 0.12)
-    const isBack = zone === 'leg_back';
-    const isLateral = rx0 >= 0.115;
-    const isMedial = rx0 <= 0.086 && !isBack;
-    target.copy(axisPt);
-    if (isLateral) {
-      rayDir.set(-side, 0, isBack ? 0.35 : -0.25).normalize();
-      rayOrigin.copy(axisPt).addScaledVector(rayDir, -0.24);
-    } else if (isMedial) {
-      rayDir.set(side, 0, -0.2).normalize();
-      rayOrigin.copy(axisPt).addScaledVector(rayDir, -0.18);
-    } else {
-      rayDir.set(0, 0, isBack ? 1 : -1);
-      rayOrigin.set(axisPt.x + side * ((rx0 - 0.098) * 0.45), axisPt.y, axisPt.z + (isBack ? -0.26 : 0.26));
+    outDir.set(target.x - axisPt.x, 0, target.z - axisPt.z);
+    if (outDir.lengthSq() < 1e-5) {
+      if (zone === 'leg_back') outDir.set(side * 0.12, 0, -1);
+      else if (zone === 'leg_medial') outDir.set(-side, 0, 0.1);
+      else if (zone === 'leg_lateral') outDir.set(side, 0, 0.1);
+      else outDir.set(side * 0.18, 0, 1);
     }
+    outDir.normalize();
+  } else if (zone === 'foot_sole') {
+    outDir.set(0, -1, 0);
+  } else if (zone === 'foot_medial') {
+    outDir.set(-side, 0.22, 0.12).normalize();
+  } else if (zone === 'foot_lateral') {
+    outDir.set(side, 0.22, -0.08).normalize();
   } else {
-    // Foot
-    const an = side > 0 ? anchors.ankleL : anchors.ankleR;
-    const tip = side > 0 ? anchors.footTipL : anchors.footTipR;
-    const t = T.MathUtils.clamp((rz0 + 0.025) / 0.125, 0, 1);
-    target.lerpVectors(an, tip, t);
-    target.y = anchors.body.min.y + T.MathUtils.clamp(ry0, 0.01, 0.085);
-    const isSole = ry0 <= 0.014 && rz0 < 0.06;
-    if (isSole) {
-      rayDir.set(0, 1, 0);
-      rayOrigin.set(target.x, anchors.body.min.y - 0.08, target.z);
-    } else {
-      rayDir.set(0, -1, 0);
-      rayOrigin.set(target.x, anchors.body.min.y + 0.22, target.z);
-    }
+    // foot_dorsum / foot
+    outDir.set(side * 0.08, 1, 0.22).normalize();
   }
 
-  let finalPos = target.clone();
-  let outwardNormal = rayDir.clone().negate().normalize();
+  const rayDir = outDir.clone().negate();
+  const isLimb =
+    zone.startsWith('arm') ||
+    zone.startsWith('hand') ||
+    zone.startsWith('leg') ||
+    zone.startsWith('foot');
+  const castBackDist = zone.startsWith('hand') || zone.startsWith('foot') ? 0.045 : 0.085;
+  const maxSnapDist = zone.startsWith('hand') || zone.startsWith('foot') ? 0.032 : zone.startsWith('arm') ? 0.072 : 0.055;
+  const rayOrigin = target.clone().addScaledVector(outDir, castBackDist);
 
-  if (solidTargets.length > 0) {
+  const trySnap = (targets: T.Object3D[], proudOffset = 0.0028): { position: T.Vector3; normal: T.Vector3 } | null => {
+    if (!targets.length) return null;
     rc.set(rayOrigin, rayDir);
-    const hits = rc.intersectObjects(solidTargets, false);
+    const hits = rc.intersectObjects(targets, false);
     for (const h of hits) {
-      // Keep torso hits inside torso width; limb hits away from torso center
-      const dxTorso = Math.abs(h.point.x - tCenter.x);
-      if ((zone === 'torso_front' || zone === 'torso_back') && dxTorso > tSize.x * 0.65) continue;
-      if ((zone === 'arm' || zone === 'hand') && dxTorso < tSize.x * 0.44) continue;
-      finalPos.copy(h.point).addScaledVector(rayDir, -0.0035);
+      // Never jump across midline onto opposite limb
+      if (isLimb && Math.abs(rx0) > 0.02 && h.point.x * side < 0.005) continue;
+      // Keep torso hits within torso envelope; arm hits outside torso
+      const absX = Math.abs(h.point.x);
+      if ((zone === 'torso_front' || zone === 'torso_back') && absX > 0.195) continue;
+      if ((zone === 'arm_front' || zone === 'arm_back' || zone === 'arm') && absX < 0.145) continue;
+      if (h.point.distanceTo(target) > maxSnapDist) continue;
+      const nrm = outDir.clone();
       if (h.face?.normal) {
-        outwardNormal.copy(h.face.normal).normalize();
-        if (outwardNormal.dot(rayDir) > 0) outwardNormal.negate();
+        nrm.copy(h.face.normal).normalize();
+        if (nrm.dot(rayDir) > 0) nrm.negate();
       }
-      break;
+      // Sit slightly proud of the surface so bead is always crisp and never Z-occluded
+      const pos = h.point.clone().addScaledVector(outDir, proudOffset);
+      return { position: pos, normal: nrm };
     }
-  }
+    return null;
+  };
 
-  return { position: finalPos, normal: outwardNormal };
+  // Prefer snapping to outer solid (muscles/bones/ears/cartilage), with Skin fallback for gaps (ribs/sole/fingers/ears)
+  const hitSolid = trySnap(solidTargets, zone === 'torso_front' ? 0.0042 : 0.0028);
+  if (hitSolid) return hitSolid;
+
+  const hitSkin = trySnap(skinTargets, 0.0025);
+  if (hitSkin) return hitSkin;
+
+  return { position: target.clone().addScaledVector(outDir, 0.0025), normal: outDir };
 }
 
 /**

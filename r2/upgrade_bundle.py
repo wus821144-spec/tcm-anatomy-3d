@@ -29,45 +29,380 @@ MERIDIAN_INDICATIONS = {
     'YANGQIAO': '主治失眠（目不瞑）、腰背痛、下肢外侧拘急内侧弛缓及癫痫。',
 }
 
+# Calibrated directly to BodyParts3D Male metric world coordinates (left side x>=0, meters):
+# Crown y=1.718, Eyebrow y=1.618, Eye y=1.596, Nose y=1.565, Mouth y=1.535, Larynx y=1.490,
+# C7(大椎) y=1.445, Suprasternal(天突) y=1.403, 4th ICS(膻中) y=1.318, Xiphoid(中庭) y=1.262,
+# Umbilicus(神阙/L4) y=1.039, Pubis(曲骨) y=0.900, Shoulder y=1.400, Elbow y=1.110, Wrist y=0.884,
+# Palm-forward (+Z) Thumb lateral (+X) Pinky medial (-X), Patella y=0.459, Ankle y=0.072.
 WAYPOINTS = {
-    'LU': [(1,[0.12,1.34,0.085],'torso_front'),(2,[0.15,1.38,0.075],'torso_front'),(3,[0.228,1.24,0.045],'arm'),(4,[0.236,1.19,0.042],'arm'),(5,[0.222,1.072,0.036],'arm'),(6,[0.238,0.975,0.036],'arm'),(7,[0.256,0.878,0.036],'arm'),(8,[0.260,0.858,0.036],'arm'),(9,[0.264,0.840,0.036],'arm'),(10,[0.278,0.785,0.046],'hand'),(11,[0.292,0.720,0.046],'hand')],
-    'LI': [(1,[0.295,0.710,0.036],'hand'),(2,[0.289,0.742,0.038],'hand'),(3,[0.285,0.762,0.038],'hand'),(4,[0.278,0.784,0.040],'hand'),(5,[0.266,0.838,0.022],'arm'),(6,[0.255,0.892,0.024],'arm'),(7,[0.246,0.938,0.022],'arm'),(8,[0.238,0.980,0.020],'arm'),(10,[0.228,1.032,0.014],'arm'),(11,[0.220,1.072,0.010],'arm'),(13,[0.244,1.175,0.018],'arm'),(14,[0.240,1.265,0.024],'arm'),(15,[0.218,1.380,0.030],'arm'),(16,[0.158,1.410,0.010],'torso_front'),(17,[0.060,1.470,0.042],'head'),(18,[0.052,1.495,0.046],'head'),(19,[0.012,1.546,0.088],'head'),(20,[0.022,1.560,0.088],'head')],
-    'ST': [(1,[0.028,1.585,0.086],'head'),(2,[0.028,1.568,0.086],'head'),(3,[0.028,1.555,0.086],'head'),(4,[0.026,1.534,0.086],'head'),(5,[0.044,1.515,0.064],'head'),(6,[0.056,1.522,0.044],'head'),(7,[0.062,1.566,0.032],'head'),(8,[0.062,1.636,0.040],'head'),(9,[0.026,1.466,0.056],'head'),(11,[0.024,1.396,0.072],'torso_front'),(12,[0.086,1.386,0.066],'torso_front'),(15,[0.092,1.310,0.105],'torso_front'),(17,[0.095,1.240,0.115],'torso_front'),(18,[0.095,1.205,0.115],'torso_front'),(19,[0.050,1.160,0.118],'torso_front'),(21,[0.050,1.115,0.120],'torso_front'),(25,[0.050,1.000,0.120],'torso_front'),(28,[0.052,0.910,0.115],'torso_front'),(30,[0.055,0.860,0.110],'torso_front'),(31,[0.112,0.780,0.072],'leg_front'),(32,[0.106,0.650,0.065],'leg_front'),(34,[0.106,0.558,0.056],'leg_front'),(35,[0.105,0.490,0.058],'leg_front'),(36,[0.110,0.430,0.046],'leg_front'),(37,[0.111,0.382,0.042],'leg_front'),(38,[0.112,0.345,0.038],'leg_front'),(40,[0.116,0.320,0.030],'leg_front'),(41,[0.094,0.082,0.046],'foot'),(42,[0.096,0.052,0.066],'foot'),(43,[0.098,0.032,0.080],'foot'),(44,[0.099,0.022,0.088],'foot'),(45,[0.100,0.015,0.096],'foot')],
-    'SP': [(1,[0.075,0.015,0.095],'foot'),(2,[0.076,0.024,0.074],'foot'),(3,[0.078,0.032,0.056],'foot'),(4,[0.080,0.044,0.038],'foot'),(5,[0.081,0.072,0.016],'foot'),(6,[0.080,0.160,-0.010],'leg_front'),(7,[0.080,0.260,-0.004],'leg_front'),(8,[0.080,0.365,0.005],'leg_front'),(9,[0.080,0.480,0.012],'leg_front'),(10,[0.085,0.560,0.050],'leg_front'),(11,[0.086,0.680,0.056],'leg_front'),(12,[0.085,0.870,0.100],'torso_front'),(15,[0.096,1.000,0.110],'torso_front'),(16,[0.096,1.075,0.108],'torso_front'),(18,[0.136,1.250,0.085],'torso_front'),(20,[0.145,1.310,0.070],'torso_front'),(21,[0.150,1.210,0.020],'torso_front')],
-    'HT': [(1,[0.178,1.320,0.015],'arm'),(2,[0.198,1.160,0.015],'arm'),(3,[0.210,1.062,0.015],'arm'),(4,[0.238,0.885,0.024],'arm'),(5,[0.246,0.862,0.026],'arm'),(6,[0.256,0.848,0.028],'arm'),(7,[0.264,0.832,0.030],'arm'),(8,[0.280,0.770,0.034],'hand'),(9,[0.292,0.710,0.025],'hand')],
-    'SI': [(1,[0.296,0.710,0.014],'hand'),(2,[0.288,0.750,0.012],'hand'),(3,[0.282,0.780,0.010],'hand'),(4,[0.272,0.815,0.002],'hand'),(5,[0.265,0.838,-0.008],'arm'),(6,[0.256,0.855,-0.015],'arm'),(7,[0.240,0.945,-0.020],'arm'),(8,[0.218,1.060,-0.022],'arm'),(9,[0.160,1.290,-0.078],'torso_back'),(10,[0.148,1.355,-0.084],'torso_back'),(11,[0.096,1.310,-0.105],'torso_back'),(13,[0.085,1.355,-0.095],'torso_back'),(15,[0.064,1.402,-0.075],'torso_back'),(16,[0.058,1.495,-0.018],'head'),(17,[0.056,1.525,0.012],'head'),(18,[0.048,1.568,0.064],'head'),(19,[0.072,1.572,0.012],'head')],
-    'BL': [(1,[0.014,1.588,0.086],'head'),(2,[0.018,1.606,0.084],'head'),(4,[0.034,1.646,0.064],'head'),(7,[0.032,1.685,0.005],'head'),(9,[0.028,1.575,-0.076],'head'),(10,[0.030,1.500,-0.066],'head'),(11,[0.045,1.380,-0.085],'torso_back'),(13,[0.054,1.320,-0.095],'torso_back'),(15,[0.055,1.260,-0.095],'torso_back'),(17,[0.055,1.210,-0.095],'torso_back'),(18,[0.055,1.160,-0.092],'torso_back'),(20,[0.055,1.110,-0.090],'torso_back'),(21,[0.055,1.080,-0.088],'torso_back'),(23,[0.055,1.020,-0.085],'torso_back'),(25,[0.055,0.960,-0.080],'torso_back'),(27,[0.050,0.910,-0.080],'torso_back'),(31,[0.038,0.890,-0.076],'torso_back'),(32,[0.035,0.870,-0.075],'torso_back'),(35,[0.016,0.825,-0.065],'torso_back'),(36,[0.090,0.780,-0.075],'leg_back'),(37,[0.098,0.640,-0.068],'leg_back'),(38,[0.105,0.540,-0.060],'leg_back'),(40,[0.100,0.490,-0.055],'leg_back'),(43,[0.092,1.290,-0.092],'torso_back'),(52,[0.092,1.020,-0.082],'torso_back'),(54,[0.088,0.840,-0.076],'torso_back'),(55,[0.098,0.420,-0.055],'leg_back'),(57,[0.095,0.280,-0.055],'leg_back'),(58,[0.102,0.220,-0.042],'leg_back'),(60,[0.105,0.075,-0.025],'foot'),(62,[0.105,0.055,0.000],'foot'),(64,[0.108,0.032,0.048],'foot'),(65,[0.109,0.025,0.070],'foot'),(67,[0.110,0.015,0.095],'foot')],
-    'KI': [(1,[0.090,0.010,0.040],'foot'),(2,[0.082,0.036,0.034],'foot'),(3,[0.084,0.075,-0.020],'foot'),(4,[0.085,0.060,-0.024],'foot'),(5,[0.085,0.050,-0.016],'foot'),(6,[0.085,0.055,0.000],'foot'),(7,[0.082,0.145,-0.020],'leg_back'),(8,[0.081,0.145,-0.005],'leg_back'),(9,[0.082,0.280,-0.025],'leg_back'),(10,[0.080,0.490,-0.030],'leg_back'),(11,[0.018,0.850,0.110],'torso_front'),(12,[0.020,0.875,0.112],'torso_front'),(16,[0.018,1.000,0.120],'torso_front'),(21,[0.025,1.130,0.115],'torso_front'),(24,[0.042,1.265,0.110],'torso_front'),(27,[0.045,1.375,0.085],'torso_front')],
-    'PC': [(1,[0.120,1.240,0.105],'torso_front'),(2,[0.205,1.215,0.040],'arm'),(3,[0.218,1.070,0.032],'arm'),(4,[0.236,0.960,0.038],'arm'),(5,[0.242,0.915,0.040],'arm'),(6,[0.248,0.888,0.040],'arm'),(7,[0.264,0.840,0.036],'arm'),(8,[0.276,0.772,0.045],'hand'),(9,[0.295,0.700,0.035],'hand')],
-    'TE': [(1,[0.295,0.700,0.015],'hand'),(2,[0.288,0.752,0.016],'hand'),(3,[0.280,0.782,0.016],'hand'),(4,[0.266,0.838,-0.015],'hand'),(5,[0.255,0.890,-0.020],'arm'),(6,[0.248,0.918,-0.022],'arm'),(8,[0.240,0.960,-0.022],'arm'),(10,[0.220,1.080,-0.025],'arm'),(12,[0.248,1.200,-0.025],'arm'),(14,[0.218,1.380,-0.025],'arm'),(15,[0.125,1.400,-0.055],'torso_back'),(16,[0.055,1.490,-0.028],'head'),(17,[0.065,1.535,-0.015],'head'),(20,[0.074,1.602,-0.008],'head'),(21,[0.070,1.580,0.016],'head'),(23,[0.055,1.605,0.068],'head')],
-    'GB': [(1,[0.052,1.590,0.072],'head'),(2,[0.070,1.560,0.015],'head'),(4,[0.064,1.622,0.042],'head'),(8,[0.068,1.615,0.005],'head'),(12,[0.060,1.532,-0.028],'head'),(14,[0.032,1.616,0.084],'head'),(15,[0.032,1.648,0.068],'head'),(20,[0.045,1.540,-0.065],'head'),(21,[0.110,1.420,-0.020],'torso_back'),(24,[0.105,1.130,0.095],'torso_front'),(25,[0.140,1.060,0.015],'torso_front'),(26,[0.145,0.990,0.020],'torso_front'),(28,[0.125,0.890,0.085],'torso_front'),(29,[0.140,0.880,0.020],'leg_front'),(30,[0.135,0.840,-0.055],'leg_back'),(31,[0.140,0.650,0.000],'leg_front'),(33,[0.126,0.520,0.012],'leg_front'),(34,[0.120,0.480,0.015],'leg_front'),(36,[0.118,0.330,0.008],'leg_front'),(37,[0.116,0.230,0.004],'leg_front'),(39,[0.115,0.160,0.000],'leg_front'),(40,[0.105,0.065,0.020],'foot'),(41,[0.104,0.038,0.062],'foot'),(43,[0.105,0.022,0.084],'foot'),(44,[0.105,0.015,0.092],'foot')],
-    'LR': [(1,[0.080,0.015,0.095],'foot'),(2,[0.085,0.025,0.088],'foot'),(3,[0.090,0.040,0.080],'foot'),(4,[0.085,0.075,0.030],'foot'),(5,[0.082,0.215,0.012],'leg_front'),(6,[0.082,0.285,0.015],'leg_front'),(7,[0.081,0.455,0.008],'leg_front'),(8,[0.080,0.490,0.005],'leg_front'),(10,[0.075,0.740,0.060],'leg_front'),(11,[0.065,0.830,0.080],'torso_front'),(13,[0.145,1.050,0.030],'torso_front'),(14,[0.090,1.150,0.105],'torso_front')],
-    'GV': [(1,[0.0,0.820,-0.060],'torso_back'),(3,[0.0,0.960,-0.076],'torso_back'),(4,[0.0,1.020,-0.076],'torso_back'),(9,[0.0,1.210,-0.095],'torso_back'),(11,[0.0,1.265,-0.095],'torso_back'),(12,[0.0,1.320,-0.092],'torso_back'),(13,[0.0,1.380,-0.084],'torso_back'),(14,[0.0,1.410,-0.075],'torso_back'),(15,[0.0,1.515,-0.072],'head'),(16,[0.0,1.545,-0.075],'head'),(17,[0.0,1.585,-0.080],'head'),(20,[0.0,1.690,0.010],'head'),(22,[0.0,1.675,0.050],'head'),(23,[0.0,1.655,0.068],'head'),(24,[0.0,1.635,0.080],'head'),(25,[0.0,1.564,0.096],'head'),(26,[0.0,1.545,0.088],'head'),(28,[0.0,1.540,0.086],'head')],
-    'CV': [(1,[0.0,0.800,0.010],'torso_front'),(2,[0.0,0.848,0.112],'torso_front'),(3,[0.0,0.872,0.115],'torso_front'),(4,[0.0,0.902,0.116],'torso_front'),(6,[0.0,0.942,0.116],'torso_front'),(8,[0.0,1.000,0.120],'torso_front'),(10,[0.0,1.036,0.120],'torso_front'),(12,[0.0,1.072,0.120],'torso_front'),(14,[0.0,1.120,0.118],'torso_front'),(15,[0.0,1.150,0.117],'torso_front'),(17,[0.0,1.250,0.115],'torso_front'),(20,[0.0,1.345,0.096],'torso_front'),(22,[0.0,1.392,0.075],'torso_front'),(23,[0.0,1.465,0.065],'head'),(24,[0.0,1.515,0.085],'head')],
+    'LU': [
+        (1, [0.132, 1.368, 0.078], 'torso_front'),   # 中府 (1st ICS, 6 cun)
+        (2, [0.140, 1.396, 0.060], 'torso_front'),   # 云门 (infraclavicular fossa)
+        (3, [0.214, 1.292, 0.006], 'arm_front'),     # 天府 (biceps radial border)
+        (4, [0.220, 1.262, 0.007], 'arm_front'),     # 侠白
+        (5, [0.244, 1.112, 0.006], 'arm_front'),     # 尺泽 (cubital crease radial to biceps tendon)
+        (6, [0.264, 1.016, 0.020], 'arm_front'),     # 孔最 (7 cun above wrist)
+        (7, [0.286, 0.912, 0.032], 'arm_front'),     # 列缺 (1.5 cun above wrist, radial styloid)
+        (8, [0.286, 0.902, 0.036], 'arm_front'),     # 经渠 (1 cun above wrist)
+        (9, [0.286, 0.884, 0.042], 'hand_palm'),     # 太渊 (radial wrist crease)
+        (10, [0.305, 0.855, 0.058], 'hand_palm'),    # 鱼际 (1st metacarpal midpoint)
+        (11, [0.322, 0.806, 0.068], 'hand_palm'),    # 少商 (radial thumb nail corner)
+    ],
+    'LI': [
+        (1, [0.312, 0.747, 0.079], 'hand_back'),     # 商阳 (radial index tip)
+        (2, [0.300, 0.785, 0.048], 'hand_back'),     # 二间
+        (3, [0.294, 0.806, 0.036], 'hand_back'),     # 三间
+        (4, [0.292, 0.836, 0.024], 'hand_back'),     # 合谷 (2nd metacarpal midpoint dorsal-radial)
+        (5, [0.295, 0.884, 0.016], 'hand_back'),     # 阳溪 (anatomical snuffbox)
+        (6, [0.286, 0.940, 0.004], 'arm_back'),      # 偏历 (3 cun above wrist)
+        (7, [0.280, 0.978, -0.002], 'arm_back'),     # 温溜 (5 cun above wrist)
+        (8, [0.274, 1.036, -0.008], 'arm_back'),     # 下廉
+        (10, [0.270, 1.072, -0.012], 'arm_back'),    # 手三里 (2 cun below elbow)
+        (11, [0.266, 1.110, -0.018], 'arm_back'),    # 曲池 (lateral cubital crease)
+        (12, [0.260, 1.132, -0.022], 'arm_back'),    # 肘髎
+        (13, [0.250, 1.178, -0.024], 'arm_back'),    # 手五里
+        (14, [0.238, 1.250, -0.020], 'arm_back'),    # 臂臑 (deltoid insertion)
+        (15, [0.214, 1.396, -0.010], 'arm_back'),    # 肩髃 (anterior-inferior acromion)
+        (16, [0.160, 1.430, -0.030], 'torso_top'),   # 巨骨 (acromioclavicular-scapular hollow)
+        (17, [0.054, 1.468, 0.002], 'neck'),         # 天鼎 (posterior SCM, cricoid level)
+        (18, [0.048, 1.490, 0.006], 'neck'),         # 扶突 (SCM mid, thyroid cartilage level)
+        (19, [0.014, 1.548, 0.088], 'head'),         # 口禾髎 (lateral to philtrum)
+        (20, [0.019, 1.563, 0.088], 'head'),         # 迎香 (nasolabial groove beside ala nasi)
+    ],
+    'ST': [
+        (1, [0.030, 1.584, 0.078], 'head'),          # 承泣 (infraorbital margin)
+        (2, [0.030, 1.572, 0.080], 'head'),          # 四白 (infraorbital foramen)
+        (3, [0.030, 1.560, 0.080], 'head'),          # 巨髎 (level with ala nasi)
+        (4, [0.028, 1.535, 0.081], 'head'),          # 地仓 (corner of mouth)
+        (5, [0.042, 1.516, 0.046], 'head'),          # 大迎 (anterior masseter border)
+        (6, [0.054, 1.524, 0.018], 'head'),          # 颊车 (mandibular angle / masseter)
+        (7, [0.064, 1.566, 0.015], 'head'),          # 下关 (below zygomatic arch)
+        (8, [0.060, 1.656, 0.035], 'head'),          # 头维 (corner of forehead hairline)
+        (9, [0.028, 1.490, 0.028], 'neck'),          # 人迎 (beside thyroid cartilage)
+        (11, [0.022, 1.425, 0.044], 'neck'),         # 气舍 (superior border of medial clavicle)
+        (12, [0.078, 1.428, 0.026], 'torso_top'),    # 缺盆 (supraclavicular fossa)
+        (13, [0.092, 1.392, 0.072], 'torso_front'),  # 气户 (below clavicle, 4 cun)
+        (15, [0.095, 1.352, 0.102], 'torso_front'),  # 屋翳 (2nd ICS, 4 cun)
+        (17, [0.095, 1.318, 0.114], 'torso_front'),  # 乳中 (4th ICS, nipple, 4 cun)
+        (18, [0.095, 1.288, 0.112], 'torso_front'),  # 乳根 (5th ICS, 4 cun)
+        (19, [0.048, 1.206, 0.120], 'torso_front'),  # 不容 (6 cun above umbilicus, 2 cun)
+        (21, [0.048, 1.150, 0.118], 'torso_front'),  # 梁门 (4 cun above umbilicus, 2 cun)
+        (25, [0.048, 1.039, 0.104], 'torso_front'),  # 天枢 (umbilicus level, 2 cun)
+        (28, [0.048, 0.956, 0.096], 'torso_front'),  # 水道 (3 cun below umbilicus, 2 cun)
+        (30, [0.048, 0.900, 0.084], 'torso_front'),  # 气冲 (pubic symphysis, 2 cun)
+        (31, [0.116, 0.810, 0.062], 'leg_front'),    # 髀关 (upper anterior-lateral thigh)
+        (32, [0.114, 0.618, 0.065], 'leg_front'),    # 伏兔 (6 cun above patella)
+        (34, [0.104, 0.525, 0.048], 'leg_front'),    # 梁丘 (2 cun above lateral patella)
+        (35, [0.100, 0.452, 0.032], 'leg_front'),    # 犊鼻 (lateral patellar ligament)
+        (36, [0.108, 0.379, 0.018], 'leg_front'),    # 足三里 (3 cun below knee, lateral tibia)
+        (37, [0.110, 0.308, 0.008], 'leg_front'),    # 上巨虚 (6 cun below knee)
+        (38, [0.106, 0.261, 0.004], 'leg_front'),    # 条口 (8 cun below knee)
+        (39, [0.104, 0.238, 0.002], 'leg_front'),    # 下巨虚 (9 cun below knee)
+        (40, [0.118, 0.261, -0.010], 'leg_lateral'), # 丰隆 (8 cun above ankle, 2 fingers lateral)
+        (41, [0.076, 0.076, 0.010], 'foot_dorsum'),  # 解溪 (anterior ankle crease)
+        (42, [0.098, 0.056, 0.042], 'foot_dorsum'),  # 冲阳 (dorsalis pedis)
+        (43, [0.118, 0.032, 0.082], 'foot_dorsum'),  # 陷谷 (2nd-3rd metatarsals)
+        (44, [0.128, 0.020, 0.105], 'foot_dorsum'),  # 内庭 (2nd-3rd toe web)
+        (45, [0.144, 0.012, 0.128], 'foot_dorsum'),  # 厉兑 (lateral 2nd toe tip)
+    ],
+    'SP': [
+        (1, [0.100, 0.013, 0.128], 'foot_medial'),   # 隐白 (medial big toe nail corner)
+        (2, [0.086, 0.024, 0.092], 'foot_medial'),   # 大都 (distal 1st MTP medial)
+        (3, [0.074, 0.030, 0.068], 'foot_medial'),   # 太白 (proximal 1st MTP medial)
+        (4, [0.066, 0.042, 0.036], 'foot_medial'),   # 公孙 (base of 1st metatarsal medial)
+        (5, [0.056, 0.066, -0.002], 'foot_medial'),  # 商丘 (anterior-inferior medial malleolus)
+        (6, [0.048, 0.146, -0.038], 'leg_medial'),   # 三阴交 (3 cun above medial malleolus)
+        (7, [0.046, 0.217, -0.040], 'leg_medial'),   # 漏谷 (6 cun above medial malleolus)
+        (8, [0.044, 0.344, -0.032], 'leg_medial'),   # 地机 (3 cun below SP9)
+        (9, [0.042, 0.415, -0.022], 'leg_medial'),   # 阴陵泉 (below medial tibial condyle)
+        (10, [0.048, 0.525, 0.022], 'leg_medial'),   # 血海 (2 cun above medial patella)
+        (11, [0.052, 0.650, 0.038], 'leg_medial'),   # 箕门 (6 cun above SP10)
+        (12, [0.084, 0.900, 0.076], 'torso_front'),  # 冲门 (inguinal crease, 3.5 cun)
+        (13, [0.092, 0.920, 0.082], 'torso_front'),  # 府舍 (4 cun)
+        (15, [0.092, 1.039, 0.092], 'torso_front'),  # 大横 (umbilicus level, 4 cun)
+        (16, [0.092, 1.122, 0.102], 'torso_front'),  # 腹哀 (3 cun above umbilicus, 4 cun)
+        (17, [0.135, 1.288, 0.082], 'torso_front'),  # 食窦 (5th ICS, 6 cun)
+        (18, [0.135, 1.318, 0.082], 'torso_front'),  # 天溪 (4th ICS, 6 cun)
+        (20, [0.135, 1.352, 0.076], 'torso_front'),  # 周荣 (2nd ICS, 6 cun)
+        (21, [0.154, 1.258, -0.018], 'torso_side'),  # 大包 (mid-axillary line, 6th ICS)
+    ],
+    'HT': [
+        (1, [0.166, 1.315, 0.016], 'arm_front'),     # 极泉 (axillary apex)
+        (2, [0.188, 1.178, -0.012], 'arm_front'),    # 青灵 (3 cun above elbow, ulnar biceps)
+        (3, [0.194, 1.110, -0.015], 'arm_front'),    # 少海 (medial cubital crease)
+        (4, [0.228, 0.912, 0.034], 'arm_front'),     # 灵道 (1.5 cun above wrist, FCU radial)
+        (5, [0.230, 0.903, 0.037], 'arm_front'),     # 通里 (1 cun above wrist)
+        (6, [0.232, 0.893, 0.040], 'arm_front'),     # 阴郄 (0.5 cun above wrist)
+        (7, [0.234, 0.884, 0.042], 'hand_palm'),     # 神门 (ulnar palmar wrist crease)
+        (8, [0.242, 0.818, 0.054], 'hand_palm'),     # 少府 (palm between 4th-5th metacarpals)
+        (9, [0.226, 0.761, 0.077], 'hand_palm'),     # 少冲 (radial little finger tip)
+    ],
+    'SI': [
+        (1, [0.218, 0.761, 0.077], 'hand_back'),     # 少泽 (ulnar little finger tip)
+        (2, [0.222, 0.798, 0.042], 'hand_back'),     # 前谷 (distal 5th MCP ulnar)
+        (3, [0.224, 0.816, 0.032], 'hand_back'),     # 后溪 (proximal 5th MCP ulnar)
+        (4, [0.226, 0.858, 0.012], 'hand_back'),     # 腕骨 (5th metacarpal base ulnar)
+        (5, [0.228, 0.884, -0.002], 'hand_back'),    # 阳谷 (ulnar dorsal wrist crease)
+        (6, [0.225, 0.902, -0.015], 'arm_back'),     # 养老 (ulnar styloid dorsal cleft)
+        (7, [0.218, 0.978, -0.038], 'arm_back'),     # 支正 (5 cun above wrist, ulnar border)
+        (8, [0.200, 1.110, -0.064], 'arm_back'),     # 小海 (between olecranon & medial epicondyle)
+        (9, [0.168, 1.320, -0.095], 'torso_back'),   # 肩贞 (1 cun above posterior axillary fold)
+        (10, [0.162, 1.375, -0.098], 'torso_back'),  # 臑俞 (below scapular spine)
+        (11, [0.112, 1.320, -0.128], 'torso_back'),  # 天宗 (center of infraspinous fossa)
+        (12, [0.118, 1.392, -0.122], 'torso_back'),  # 秉风 (center of supraspinous fossa)
+        (13, [0.082, 1.392, -0.118], 'torso_back'),  # 曲垣 (medial end of scapular spine)
+        (14, [0.078, 1.425, -0.115], 'torso_back'),  # 肩外俞 (T1, 3 cun)
+        (15, [0.054, 1.445, -0.110], 'torso_back'),  # 肩中俞 (C7, 2 cun)
+        (16, [0.052, 1.490, -0.014], 'neck'),        # 天窗 (posterior SCM, larynx level)
+        (17, [0.056, 1.522, -0.004], 'neck'),        # 天容 (posterior to mandibular angle)
+        (18, [0.052, 1.568, 0.058], 'head'),         # 颧髎 (below zygomatic bone, outer canthus)
+        (19, [0.070, 1.578, 0.002], 'head'),         # 听宫 (anterior to tragus)
+    ],
+    'BL': [
+        (1, [0.014, 1.596, 0.078], 'head'),          # 睛明 (inner canthus)
+        (2, [0.015, 1.618, 0.082], 'head'),          # 攒竹 (medial eyebrow)
+        (3, [0.016, 1.662, 0.070], 'head'),          # 眉冲 (0.5 cun inside hairline)
+        (4, [0.032, 1.662, 0.066], 'head'),          # 曲差 (1.5 cun lateral)
+        (5, [0.032, 1.682, 0.052], 'head'),          # 五处 (frontal arc)
+        (6, [0.032, 1.705, 0.022], 'head'),          # 承光 (anterior vertex)
+        (7, [0.032, 1.710, -0.018], 'head'),         # 通天 (vertex, 1.5 cun lateral)
+        (8, [0.034, 1.668, -0.104], 'head'),         # 络却 (posterior parietal-occipital arc)
+        (9, [0.028, 1.592, -0.114], 'head'),         # 玉枕 (external occipital protuberance, 1.3 cun)
+        (10, [0.024, 1.538, -0.085], 'neck'),        # 天柱 (posterior hairline, 1.3 cun)
+        (11, [0.040, 1.425, -0.124], 'torso_back'),  # 大杼 (T1, 1.5 cun)
+        (13, [0.040, 1.380, -0.132], 'torso_back'),  # 肺俞 (T3, 1.5 cun)
+        (15, [0.040, 1.318, -0.132], 'torso_back'),  # 心俞 (T5, 1.5 cun)
+        (17, [0.040, 1.257, -0.128], 'torso_back'),  # 膈俞 (T7, 1.5 cun)
+        (18, [0.040, 1.205, -0.120], 'torso_back'),  # 肝俞 (T9, 1.5 cun)
+        (20, [0.040, 1.154, -0.110], 'torso_back'),  # 脾俞 (T11, 1.5 cun)
+        (21, [0.040, 1.128, -0.104], 'torso_back'),  # 胃俞 (T12, 1.5 cun)
+        (23, [0.040, 1.070, -0.098], 'torso_back'),  # 肾俞 (L2, 1.5 cun)
+        (25, [0.040, 1.017, -0.102], 'torso_back'),  # 大肠俞 (L4, 1.5 cun)
+        (27, [0.040, 0.962, -0.118], 'torso_back'),  # 小肠俞 (S1, 1.5 cun)
+        (30, [0.040, 0.892, -0.132], 'torso_back'),  # 白环俞 (S4, 1.5 cun)
+        (31, [0.024, 0.960, -0.118], 'torso_back'),  # 上髎 (1st sacral foramen)
+        (32, [0.024, 0.938, -0.124], 'torso_back'),  # 次髎 (2nd sacral foramen)
+        (34, [0.022, 0.892, -0.132], 'torso_back'),  # 下髎 (4th sacral foramen)
+        (35, [0.014, 0.840, -0.102], 'torso_back'),  # 会阳 (beside coccyx tip)
+        (36, [0.082, 0.775, -0.108], 'leg_back'),    # 承扶 (gluteal fold center)
+        (37, [0.086, 0.635, -0.098], 'leg_back'),    # 殷门 (mid posterior thigh)
+        (38, [0.106, 0.480, -0.088], 'leg_back'),    # 浮郄 (1 cun above BL39)
+        (39, [0.106, 0.452, -0.086], 'leg_back'),    # 委阳 (lateral popliteal crease)
+        (40, [0.078, 0.452, -0.088], 'leg_back'),    # 委中 (popliteal crease center)
+        (41, [0.080, 1.405, -0.126], 'torso_back'),  # 附分 (T2, 3 cun)
+        (43, [0.080, 1.356, -0.136], 'torso_back'),  # 膏肓 (T4, 3 cun)
+        (46, [0.080, 1.257, -0.132], 'torso_back'),  # 膈关 (T7, 3 cun)
+        (50, [0.080, 1.128, -0.104], 'torso_back'),  # 胃仓 (T12, 3 cun)
+        (52, [0.080, 1.070, -0.095], 'torso_back'),  # 志室 (L2, 3 cun)
+        (54, [0.080, 0.892, -0.134], 'torso_back'),  # 秩边 (S4, 3 cun)
+        (55, [0.082, 0.404, -0.106], 'leg_back'),    # 合阳 (2 cun below BL40)
+        (56, [0.082, 0.335, -0.112], 'leg_back'),    # 承筋 (gastrocnemius belly)
+        (57, [0.082, 0.255, -0.098], 'leg_back'),    # 承山 (gastrocnemius-Achilles junction)
+        (58, [0.102, 0.228, -0.086], 'leg_back'),    # 飞扬 (7 cun above BL60)
+        (59, [0.102, 0.135, -0.068], 'leg_back'),    # 跗阳 (3 cun above BL60)
+        (60, [0.102, 0.064, -0.056], 'foot_lateral'),# 昆仑 (lateral malleolus - Achilles)
+        (61, [0.104, 0.035, -0.056], 'foot_lateral'),# 仆参 (lateral calcaneus)
+        (62, [0.106, 0.042, -0.024], 'foot_lateral'),# 申脉 (directly below lateral malleolus)
+        (63, [0.116, 0.030, -0.002], 'foot_lateral'),# 金门 (cuboid lateral)
+        (64, [0.134, 0.022, 0.022], 'foot_lateral'), # 京骨 (below 5th metatarsal tuberosity)
+        (65, [0.150, 0.016, 0.052], 'foot_lateral'), # 束骨 (proximal 5th MTP lateral)
+        (66, [0.158, 0.014, 0.066], 'foot_lateral'), # 足通谷 (distal 5th MTP lateral)
+        (67, [0.171, 0.011, 0.082], 'foot_lateral'), # 至阴 (lateral little toe tip)
+    ],
+    'KI': [
+        (1, [0.106, 0.004, 0.058], 'foot_sole'),     # 涌泉 (plantar sole hollow)
+        (2, [0.060, 0.038, 0.014], 'foot_medial'),   # 然谷 (below navicular tuberosity)
+        (3, [0.045, 0.072, -0.048], 'foot_medial'),  # 太溪 (medial malleolus - Achilles)
+        (4, [0.048, 0.058, -0.054], 'foot_medial'),  # 大钟 (0.5 cun below & post KI3)
+        (5, [0.048, 0.046, -0.046], 'foot_medial'),  # 水泉 (1 cun below KI3)
+        (6, [0.044, 0.050, -0.022], 'foot_medial'),  # 照海 (1 cun below medial malleolus)
+        (7, [0.052, 0.120, -0.054], 'leg_medial'),   # 复溜 (2 cun above KI3)
+        (8, [0.048, 0.120, -0.040], 'leg_medial'),   # 交信 (2 cun above malleolus, ant KI7)
+        (9, [0.052, 0.192, -0.062], 'leg_medial'),   # 筑宾 (5 cun above KI3)
+        (10, [0.044, 0.452, -0.068], 'leg_back'),    # 阴谷 (medial popliteal crease)
+        (11, [0.016, 0.900, 0.084], 'torso_front'),  # 横骨 (pubis, 0.5 cun)
+        (12, [0.016, 0.928, 0.092], 'torso_front'),  # 大赫 (4 cun below umbilicus, 0.5 cun)
+        (16, [0.016, 1.039, 0.106], 'torso_front'),  # 肓俞 (umbilicus, 0.5 cun)
+        (21, [0.016, 1.206, 0.123], 'torso_front'),  # 幽门 (6 cun above umbilicus, 0.5 cun)
+        (22, [0.048, 1.288, 0.118], 'torso_front'),  # 步廊 (5th ICS, 2 cun)
+        (23, [0.048, 1.318, 0.116], 'torso_front'),  # 神封 (4th ICS, 2 cun)
+        (27, [0.048, 1.392, 0.080], 'torso_front'),  # 俞府 (below clavicle, 2 cun)
+    ],
+    'PC': [
+        (1, [0.122, 1.318, 0.098], 'torso_front'),   # 天池 (4th ICS, 5 cun / 1 cun lateral to nipple)
+        (2, [0.200, 1.295, 0.012], 'arm_front'),     # 天泉 (2 cun below ant axillary fold)
+        (3, [0.222, 1.110, 0.006], 'arm_front'),     # 曲泽 (cubital crease ulnar to biceps tendon)
+        (4, [0.244, 0.978, 0.026], 'arm_front'),     # 郄门 (5 cun above wrist)
+        (5, [0.252, 0.940, 0.034], 'arm_front'),     # 间使 (3 cun above wrist)
+        (6, [0.256, 0.922, 0.038], 'arm_front'),     # 内关 (2 cun above wrist)
+        (7, [0.262, 0.884, 0.046], 'hand_palm'),     # 大陵 (palmar wrist crease center)
+        (8, [0.268, 0.822, 0.056], 'hand_palm'),     # 劳宫 (palm center, 2nd-3rd metacarpals)
+        (9, [0.276, 0.736, 0.090], 'hand_palm'),     # 中冲 (middle finger tip)
+    ],
+    'TE': [
+        (1, [0.246, 0.747, 0.088], 'hand_back'),     # 关冲 (ulnar ring finger tip)
+        (2, [0.242, 0.798, 0.036], 'hand_back'),     # 液门 (4th-5th finger web)
+        (3, [0.246, 0.815, 0.024], 'hand_back'),     # 中渚 (4th-5th metacarpal dorsum)
+        (4, [0.262, 0.884, -0.012], 'hand_back'),    # 阳池 (dorsal wrist crease center)
+        (5, [0.256, 0.922, -0.025], 'arm_back'),     # 外关 (2 cun above dorsal wrist)
+        (6, [0.252, 0.940, -0.030], 'arm_back'),     # 支沟 (3 cun above dorsal wrist)
+        (8, [0.248, 0.960, -0.034], 'arm_back'),     # 三阳络 (4 cun above wrist)
+        (10, [0.228, 1.128, -0.078], 'arm_back'),    # 天井 (1 cun above olecranon)
+        (12, [0.224, 1.230, -0.082], 'arm_back'),    # 消泺 (posterior upper arm)
+        (14, [0.212, 1.385, -0.056], 'arm_back'),    # 肩髎 (posterior-inferior acromion)
+        (15, [0.095, 1.422, -0.090], 'torso_back'),  # 天髎 (superior scapular angle)
+        (16, [0.056, 1.515, -0.024], 'neck'),        # 天牖 (posterior SCM, jaw angle level)
+        (17, [0.064, 1.552, -0.028], 'head'),        # 翳风 (behind earlobe, ant mastoid)
+        (20, [0.074, 1.612, -0.018], 'head'),        # 角孙 (directly above ear apex)
+        (21, [0.070, 1.592, 0.004], 'head'),         # 耳门 (supratragic notch)
+        (23, [0.054, 1.618, 0.060], 'head'),         # 丝竹空 (lateral end of eyebrow)
+    ],
+    'GB': [
+        (1, [0.052, 1.596, 0.064], 'head'),          # 瞳子髎 (0.5 cun lateral to outer canthus)
+        (2, [0.068, 1.565, 0.002], 'head'),          # 听会 (intertragic notch)
+        (3, [0.066, 1.584, 0.018], 'head'),          # 上关 (upper border zygomatic arch)
+        (4, [0.066, 1.644, 0.028], 'head'),          # 颔厌 (temporal hairline)
+        (7, [0.073, 1.618, 0.002], 'head'),          # 曲鬓 (ant-sup auricle)
+        (8, [0.076, 1.642, -0.015], 'head'),         # 率谷 (1.5 cun above ear apex)
+        (12, [0.060, 1.550, -0.056], 'head'),        # 完骨 (posterior-inferior mastoid)
+        (13, [0.048, 1.662, 0.055], 'head'),         # 本神 (forehead hairline, 3 cun)
+        (14, [0.030, 1.636, 0.080], 'head'),         # 阳白 (1 cun above eyebrow midpoint)
+        (15, [0.030, 1.662, 0.066], 'head'),         # 头临泣 (above pupil, hairline)
+        (16, [0.034, 1.688, 0.042], 'head'),         # 目窗 (anterior parietal)
+        (17, [0.036, 1.704, 0.005], 'head'),         # 正营 (top parietal)
+        (18, [0.040, 1.696, -0.048], 'head'),        # 承灵 (posterior parietal)
+        (19, [0.042, 1.596, -0.106], 'head'),        # 脑空 (occipital, above GB20)
+        (20, [0.042, 1.552, -0.086], 'neck'),        # 风池 (suboccipital hollow)
+        (21, [0.105, 1.440, -0.055], 'torso_top'),   # 肩井 (trapezius midpoint C7-acromion)
+        (22, [0.160, 1.305, 0.012], 'torso_side'),   # 渊腋 (mid-axillary, 4th ICS)
+        (23, [0.148, 1.312, 0.035], 'torso_side'),   # 辄筋 (1 cun anterior to GB22)
+        (24, [0.098, 1.236, 0.106], 'torso_front'),  # 日月 (7th ICS, 4 cun)
+        (25, [0.136, 1.102, -0.036], 'torso_side'),  # 京门 (free end of 12th rib)
+        (26, [0.138, 1.039, -0.005], 'torso_side'),  # 带脉 (umbilicus level, lateral waist)
+        (27, [0.140, 0.960, 0.048], 'torso_side'),   # 五枢 (anterior to ASIS)
+        (28, [0.142, 0.942, 0.052], 'torso_side'),   # 维道 (ant-inf to ASIS)
+        (29, [0.155, 0.905, 0.005], 'leg_lateral'),  # 居髎 (midpoint ASIS - greater trochanter)
+        (30, [0.132, 0.855, -0.108], 'leg_back'),    # 环跳 (posterolateral hip)
+        (31, [0.158, 0.655, -0.018], 'leg_lateral'), # 风市 (mid-lateral thigh, 7 cun above knee)
+        (32, [0.150, 0.595, -0.022], 'leg_lateral'), # 中渎 (5 cun above knee)
+        (33, [0.132, 0.505, -0.024], 'leg_lateral'), # 膝阳关 (above lateral femoral epicondyle)
+        (34, [0.124, 0.415, -0.018], 'leg_lateral'), # 阳陵泉 (ant-inf fibular head)
+        (35, [0.124, 0.230, -0.048], 'leg_lateral'), # 阳交 (7 cun above lat malleolus, post fibula)
+        (36, [0.126, 0.230, -0.030], 'leg_lateral'), # 外丘 (7 cun above lat malleolus, ant fibula)
+        (37, [0.118, 0.180, -0.032], 'leg_lateral'), # 光明 (5 cun above lat malleolus)
+        (38, [0.112, 0.156, -0.034], 'leg_lateral'), # 阳辅 (4 cun above lat malleolus)
+        (39, [0.106, 0.133, -0.034], 'leg_lateral'), # 悬钟 (3 cun above lat malleolus)
+        (40, [0.104, 0.058, 0.004], 'foot_lateral'), # 丘墟 (ant-inf lateral malleolus)
+        (41, [0.128, 0.034, 0.048], 'foot_dorsum'),  # 足临泣 (4th-5th metatarsal junction)
+        (42, [0.140, 0.024, 0.068], 'foot_dorsum'),  # 地五会 (4th-5th metatarsals)
+        (43, [0.150, 0.018, 0.084], 'foot_dorsum'),  # 侠溪 (4th-5th toe web)
+        (44, [0.165, 0.012, 0.101], 'foot_dorsum'),  # 足窍阴 (lateral 4th toe tip)
+    ],
+    'LR': [
+        (1, [0.126, 0.013, 0.128], 'foot_dorsum'),   # 大敦 (lateral big toe nail corner)
+        (2, [0.118, 0.022, 0.102], 'foot_dorsum'),   # 行间 (1st-2nd toe web)
+        (3, [0.102, 0.046, 0.066], 'foot_dorsum'),   # 太冲 (1st-2nd metatarsal junction)
+        (4, [0.062, 0.072, 0.004], 'foot_medial'),   # 中封 (ant-inf medial malleolus)
+        (5, [0.048, 0.193, -0.020], 'leg_medial'),   # 蠡沟 (5 cun above medial malleolus)
+        (6, [0.046, 0.240, -0.020], 'leg_medial'),   # 中都 (7 cun above medial malleolus)
+        (7, [0.042, 0.415, -0.042], 'leg_medial'),   # 膝关 (1 cun posterior to SP9)
+        (8, [0.036, 0.452, -0.044], 'leg_medial'),   # 曲泉 (medial knee crease)
+        (9, [0.038, 0.560, -0.015], 'leg_medial'),   # 阴包 (4 cun above medial epicondyle)
+        (10, [0.046, 0.785, 0.045], 'leg_medial'),   # 足五里 (3 cun below ST30)
+        (11, [0.050, 0.830, 0.062], 'leg_medial'),   # 阴廉 (2 cun below ST30)
+        (12, [0.062, 0.880, 0.078], 'torso_front'),  # 急脉 (pubic symphysis lower, 2.5 cun)
+        (13, [0.138, 1.115, 0.020], 'torso_side'),   # 章门 (free end of 11th rib)
+        (14, [0.096, 1.262, 0.106], 'torso_front'),  # 期门 (6th ICS, 4 cun)
+    ],
+    'GV': [
+        (1, [0.000, 0.835, -0.098], 'torso_back'),   # 长强 (below coccyx tip)
+        (2, [0.000, 0.880, -0.118], 'torso_back'),   # 腰俞 (sacral hiatus)
+        (3, [0.000, 1.017, -0.100], 'torso_back'),   # 腰阳关 (L4)
+        (4, [0.000, 1.070, -0.095], 'torso_back'),   # 命门 (L2)
+        (5, [0.000, 1.093, -0.096], 'torso_back'),   # 悬枢 (L1)
+        (6, [0.000, 1.154, -0.106], 'torso_back'),   # 脊中 (T11)
+        (7, [0.000, 1.178, -0.110], 'torso_back'),   # 中枢 (T10)
+        (8, [0.000, 1.205, -0.114], 'torso_back'),   # 筋缩 (T9)
+        (9, [0.000, 1.257, -0.118], 'torso_back'),   # 至阳 (T7)
+        (10, [0.000, 1.287, -0.120], 'torso_back'),  # 灵台 (T6)
+        (11, [0.000, 1.318, -0.120], 'torso_back'),  # 神道 (T5)
+        (12, [0.000, 1.380, -0.120], 'torso_back'),  # 身柱 (T3)
+        (13, [0.000, 1.425, -0.114], 'torso_back'),  # 陶道 (T1)
+        (14, [0.000, 1.445, -0.108], 'torso_back'),  # 大椎 (C7)
+        (15, [0.000, 1.538, -0.086], 'neck'),        # 哑门 (above C2 spinous)
+        (16, [0.000, 1.558, -0.098], 'head'),        # 风府 (below occipital protuberance)
+        (17, [0.000, 1.590, -0.118], 'head'),        # 脑户 (above occipital protuberance)
+        (18, [0.000, 1.655, -0.115], 'head'),        # 强间
+        (19, [0.000, 1.695, -0.082], 'head'),        # 后顶
+        (20, [0.000, 1.718, -0.022], 'head'),        # 百会 (vertex / crown)
+        (21, [0.000, 1.712, 0.014], 'head'),         # 前顶
+        (22, [0.000, 1.696, 0.044], 'head'),         # 囟会
+        (23, [0.000, 1.678, 0.064], 'head'),         # 上星 (1 cun inside ant hairline)
+        (24, [0.000, 1.662, 0.072], 'head'),         # 神庭 (0.5 cun inside ant hairline)
+        (25, [0.000, 1.566, 0.105], 'head'),         # 素髎 (tip of nose)
+        (26, [0.000, 1.548, 0.091], 'head'),         # 水沟 (philtrum upper 1/3)
+        (27, [0.000, 1.541, 0.092], 'head'),         # 兑端 (upper lip apex)
+        (28, [0.000, 1.539, 0.088], 'head'),         # 龈交 (upper labial frenulum)
+    ],
+    'CV': [
+        (1, [0.000, 0.818, -0.008], 'torso_front'),  # 会阴 (perineum)
+        (2, [0.000, 0.900, 0.084], 'torso_front'),   # 曲骨 (pubic symphysis top)
+        (3, [0.000, 0.928, 0.092], 'torso_front'),   # 中极 (4 cun below umbilicus)
+        (4, [0.000, 0.956, 0.098], 'torso_front'),   # 关元 (3 cun below umbilicus)
+        (5, [0.000, 0.984, 0.101], 'torso_front'),   # 石门 (2 cun below umbilicus)
+        (6, [0.000, 0.997, 0.102], 'torso_front'),   # 气海 (1.5 cun below umbilicus)
+        (7, [0.000, 1.011, 0.104], 'torso_front'),   # 阴交 (1 cun below umbilicus)
+        (8, [0.000, 1.039, 0.106], 'torso_front'),   # 神阙 (umbilicus, L4 level)
+        (10, [0.000, 1.095, 0.114], 'torso_front'),  # 下脘 (2 cun above umbilicus)
+        (12, [0.000, 1.150, 0.120], 'torso_front'),  # 中脘 (4 cun above umbilicus)
+        (14, [0.000, 1.206, 0.123], 'torso_front'),  # 巨阙 (6 cun above umbilicus)
+        (15, [0.000, 1.234, 0.124], 'torso_front'),  # 鸠尾 (1 cun below xiphisternal)
+        (16, [0.000, 1.262, 0.123], 'torso_front'),  # 中庭 (xiphisternal junction)
+        (17, [0.000, 1.318, 0.118], 'torso_front'),  # 膻中 (4th ICS)
+        (18, [0.000, 1.335, 0.114], 'torso_front'),  # 玉堂 (3rd ICS)
+        (19, [0.000, 1.352, 0.108], 'torso_front'),  # 紫宫 (2nd ICS)
+        (20, [0.000, 1.368, 0.098], 'torso_front'),  # 华盖 (sternal angle)
+        (21, [0.000, 1.384, 0.084], 'torso_front'),  # 璇玑 (manubrium center)
+        (22, [0.000, 1.403, 0.064], 'torso_front'),  # 天突 (suprasternal notch)
+        (23, [0.000, 1.505, 0.036], 'neck'),         # 廉泉 (above hyoid / thyroid cartilage)
+        (24, [0.000, 1.518, 0.085], 'head'),         # 承浆 (mentolabial groove)
+    ],
 }
 
 ZONE_ZH = {
     'head': ('头面部', '平刺或斜刺0.3～0.5寸，头面血管丰富注意按压防出血。'),
-    'torso_front': ('胸腹部', '胸部斜刺或平刺0.3～0.8寸防伤及肺脏与胸膜；腹部避开重要脏器，孕妇慎针下腹。'),
+    'neck': ('颈项部', '浅刺或斜刺0.3～0.8寸，严禁深刺避开颈动静脉与延髓。'),
+    'torso_top': ('肩颈锁骨部', '浅刺或斜刺0.3～0.5寸，严禁直刺深刺以防伤及肺尖致气胸。'),
+    'torso_front': ('胸腹部', '胸部斜刺或平刺0.3～0.8寸防伤及肺脏与胸膜；腹部避开重要脏器。'),
+    'torso_side': ('胁肋侧腹部', '斜刺或平刺0.5～0.8寸，肋间区严防气胸及肝脾损伤。'),
     'torso_back': ('背腰部', '脊柱与背俞穴区严禁深刺，宜向脊柱方向斜刺0.5～0.8寸防气胸或伤及脊髓。'),
-    'arm': ('上肢部', '直刺0.5～1.0寸，避开尺动脉、桡动脉及正中神经干。'),
-    'leg_front': ('下肢前内侧', '直刺0.8～1.5寸（足趾端浅刺0.1～0.2寸），避开大隐静脉及股动脉。'),
-    'leg_back': ('下肢后外侧', '直刺0.8～1.5寸，腘窝及跟腱旁注意保护血管神经。'),
+    'arm_front': ('上肢屈侧', '直刺0.5～1.0寸，避开尺动脉、桡动脉及正中神经干。'),
+    'arm_back': ('上肢伸侧', '直刺0.5～1.0寸，避开桡神经与骨间后神经。'),
+    'hand_palm': ('腕掌指屈侧', '浅刺0.1～0.3寸，腕掌部避开桡尺动脉及正中神经。'),
+    'hand_back': ('腕背手背指背', '浅刺0.1～0.5寸，手指末端可点刺出血。'),
+    'leg_front': ('下肢前外侧', '直刺0.8～1.5寸，避开股动脉及腓总神经。'),
+    'leg_medial': ('下肢内侧', '直刺0.8～1.5寸，避开大隐静脉与胫后血管神经。'),
+    'leg_lateral': ('下肢外侧', '直刺0.8～1.5寸，腓骨小头下避开腓总神经。'),
+    'leg_back': ('下肢后侧', '直刺0.8～1.5寸，腘窝避开腘动脉与胫神经。'),
+    'foot_dorsum': ('足背趾端', '浅刺0.1～0.5寸，避开足背动脉。'),
+    'foot_medial': ('足内侧与内踝', '直刺0.3～0.8寸，避开胫后动静脉。'),
+    'foot_lateral': ('足外侧与外踝', '直刺0.3～0.8寸，外踝旁浅刺。'),
+    'foot_sole': ('足底区', '直刺0.3～0.5寸，避免暴力提插。'),
 }
 
 def _segment_info(zone, y):
-    if zone == 'head': return ('头面颈项部', '浅刺0.2~0.5寸或平刺，避开眼球、颈动脉窦及延髓危险区，严禁深刺。')
-    if zone == 'hand': return ('腕掌指端部', '浅刺0.1~0.3寸或点刺出血，腕掌部避开桡尺动脉及正中神经。')
-    if zone == 'foot': return ('足踝趾端部', '浅刺0.1~0.5寸或点刺，足背及内踝避开足背动脉与胫后血管神经。')
-    if zone == 'arm' and y >= 1.25: return ('上肢肩臂段', '直刺0.5~1.2寸，肩胛及腋窝周围避开胸膜顶与腋神经血管束。')
-    if zone == 'arm' and y >= 1.03: return ('上肢肘及前臂段', '直刺0.5~1.0寸，避开尺神经沟、肱动脉及骨间神经。')
-    if zone == 'arm': return ('上肢腕部段', '直刺0.3~0.5寸，避开桡动脉搏动处及腕管正中神经。')
+    if zone in ('head', 'neck'): return ('头面颈项部', '浅刺0.2~0.5寸或平刺，避开眼球、颈动脉窦及延髓危险区，严禁深刺。')
+    if zone.startswith('hand'): return ('腕掌指端部', '浅刺0.1~0.3寸或点刺出血，腕掌部避开桡尺动脉及正中神经。')
+    if zone.startswith('foot'): return ('足踝趾端部', '浅刺0.1~0.5寸或点刺，足背及内踝避开足背动脉与胫后血管神经。')
+    if zone.startswith('arm') and y >= 1.25: return ('上肢肩臂段', '直刺0.5~1.2寸，肩胛及腋窝周围避开胸膜顶与腋神经血管束。')
+    if zone.startswith('arm') and y >= 1.03: return ('上肢肘及前臂段', '直刺0.5~1.0寸，避开尺神经沟、肱动脉及骨间神经。')
+    if zone.startswith('arm'): return ('上肢腕部段', '直刺0.3~0.5寸，避开桡动脉搏动处及腕管正中神经。')
     if zone == 'torso_back' and y >= 1.15: return ('背部胸椎段', '向脊柱斜刺或平刺0.5~0.8寸，严禁直刺深刺以防气胸。')
     if zone == 'torso_back': return ('腰骶段', '直刺0.8~1.5寸，腰部注意肾区安全深度，骶孔穴位适度进针。')
-    if zone == 'torso_front' and y >= 1.20: return ('胸部肋间段', '沿肋间隙斜刺或平刺0.3~0.5寸，严禁直刺深刺以防气胸及心包损伤。')
-    if zone == 'torso_front': return ('腹部及少腹段', '直刺0.8~1.5寸，孕妇少腹慎针，空腹及膀胱充盈时注意深度。')
-    if zone == 'leg_front' and y >= 0.48: return ('下肢股前内侧段', '直刺1.0~1.8寸，股三角区避开股动静脉及股神经。')
-    if zone == 'leg_front': return ('下肢膝下前外侧段', '直刺0.8~1.5寸，腓骨小头旁避开腓总神经。')
+    if zone in ('torso_front', 'torso_side', 'torso_top') and y >= 1.22: return ('胸部肋间段', '沿肋间隙斜刺或平刺0.3~0.5寸，严禁直刺深刺以防气胸及心包损伤。')
+    if zone in ('torso_front', 'torso_side'): return ('腹部及少腹段', '直刺0.8~1.5寸，空腹及膀胱充盈时注意深度。')
+    if zone in ('leg_front', 'leg_medial', 'leg_lateral') and y >= 0.48: return ('下肢股部段', '直刺1.0~1.8寸，股三角区避开股动静脉及股神经。')
+    if zone in ('leg_front', 'leg_medial', 'leg_lateral'): return ('下肢小腿段', '直刺0.8~1.5寸，腓骨小头旁避开腓总神经。')
     if zone == 'leg_back' and y >= 0.48: return ('下肢臀股后外侧段', '直刺1.2~2.5寸，坐骨神经行经处避免暴力提插。')
     if zone == 'leg_back': return ('下肢腘窝及小腿后侧段', '直刺0.8~1.5寸，腘窝避开腘动脉与胫神经，跟腱旁防伤肌腱。')
     return ZONE_ZH.get(zone, ('体表循行区', '配合骨度分寸及解剖层次规范进针。'))

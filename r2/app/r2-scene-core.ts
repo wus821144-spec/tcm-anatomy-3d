@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { formatBilingualName, type BilingualMap } from './bilingual-dict';
 import { buildRegionalAnchors, buildBCunRulerGroup, solveAcupointSurface, type RegionalAnchors } from './anatomy-anchor';
-import { getBone3DPins } from './r2-bone-landmarks';
+import { getBone3DPins, getPartRegionCategory, type PartColorRegion } from './r2-bone-landmarks';
 import { buildFullLymphaticSystem, type ExtraAnatMeta } from './r2-lymphatic-builder';
 import { buildFullLigamentSystem } from './r2-ligament-builder';
 import { loadZAnatomyMeshes } from './r2-z-anatomy-loader';
@@ -40,45 +40,104 @@ function makePinLabel(text: string, hexColor: number): T.Sprite {
   return sp;
 }
 
-function makePinSpriteTex(hexColor: number, active = false): T.CanvasTexture {
-  const cv = document.createElement('canvas');
-  cv.width = 128;
-  cv.height = 128;
-  const cx = cv.getContext('2d')!;
-  const col = '#' + hexColor.toString(16).padStart(6, '0');
-  if (active) {
-    cx.save();
-    cx.shadowColor = '#ffffff';
-    cx.shadowBlur = 16;
-    cx.beginPath();
-    cx.arc(64, 64, 46, 0, Math.PI * 2);
-    cx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
-    cx.lineWidth = 7;
-    cx.stroke();
-    cx.restore();
-    cx.beginPath();
-    cx.arc(64, 64, 38, 0, Math.PI * 2);
-    cx.strokeStyle = col;
-    cx.lineWidth = 5;
-    cx.stroke();
+function buildSurfacePatchGeometry(
+  srcMesh: T.Mesh,
+  hitPtWorld: T.Vector3,
+  hitNormalWorld: T.Vector3,
+  radiusWorld: number,
+  normalOffset = 0.0008
+): T.BufferGeometry | null {
+  const srcGeo = srcMesh.geometry;
+  const posAttr = srcGeo?.getAttribute?.('position') as T.BufferAttribute | undefined;
+  if (!posAttr || posAttr.count < 3) return null;
+  srcMesh.updateWorldMatrix(true, false);
+  const mw = srcMesh.matrixWorld;
+  const idxAttr = srcGeo.getIndex();
+  const nrmAttr = srcGeo.getAttribute('normal') as T.BufferAttribute | undefined;
+  const normalMat = new T.Matrix3().getNormalMatrix(mw);
+
+  const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(posAttr.count / 3);
+  const vA = new T.Vector3();
+  const vB = new T.Vector3();
+  const vC = new T.Vector3();
+  const nA = new T.Vector3();
+  const nB = new T.Vector3();
+  const nC = new T.Vector3();
+  const edge1 = new T.Vector3();
+  const edge2 = new T.Vector3();
+  const fNrm = new T.Vector3();
+  const centroid = new T.Vector3();
+
+  const r2 = radiusWorld * radiusWorld;
+  const outPos: number[] = [];
+  const outNrm: number[] = [];
+  const fallbackTris: Array<{ d2: number; a: number; b: number; c: number }> = [];
+
+  const pushTri = (ia: number, ib: number, ic: number) => {
+    vA.fromBufferAttribute(posAttr, ia).applyMatrix4(mw);
+    vB.fromBufferAttribute(posAttr, ib).applyMatrix4(mw);
+    vC.fromBufferAttribute(posAttr, ic).applyMatrix4(mw);
+    if (nrmAttr) {
+      nA.fromBufferAttribute(nrmAttr, ia).applyMatrix3(normalMat).normalize();
+      nB.fromBufferAttribute(nrmAttr, ib).applyMatrix3(normalMat).normalize();
+      nC.fromBufferAttribute(nrmAttr, ic).applyMatrix3(normalMat).normalize();
+    } else {
+      edge1.subVectors(vB, vA);
+      edge2.subVectors(vC, vA);
+      fNrm.crossVectors(edge1, edge2).normalize();
+      nA.copy(fNrm);
+      nB.copy(fNrm);
+      nC.copy(fNrm);
+    }
+    vA.addScaledVector(nA, normalOffset);
+    vB.addScaledVector(nB, normalOffset);
+    vC.addScaledVector(nC, normalOffset);
+    outPos.push(vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, vC.x, vC.y, vC.z);
+    outNrm.push(nA.x, nA.y, nA.z, nB.x, nB.y, nB.z, nC.x, nC.y, nC.z);
+  };
+
+  for (let t = 0; t < triCount; t++) {
+    const ia = idxAttr ? idxAttr.getX(t * 3) : t * 3;
+    const ib = idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1;
+    const ic = idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2;
+    vA.fromBufferAttribute(posAttr, ia).applyMatrix4(mw);
+    vB.fromBufferAttribute(posAttr, ib).applyMatrix4(mw);
+    vC.fromBufferAttribute(posAttr, ic).applyMatrix4(mw);
+    centroid.copy(vA).add(vB).add(vC).multiplyScalar(1 / 3);
+    const d2 = centroid.distanceToSquared(hitPtWorld);
+    if (d2 <= r2 * 2.5) {
+      edge1.subVectors(vB, vA);
+      edge2.subVectors(vC, vA);
+      fNrm.crossVectors(edge1, edge2);
+      if (fNrm.lengthSq() > 1e-12) {
+        fNrm.normalize();
+        const dot = fNrm.dot(hitNormalWorld);
+        if (dot > 0.12) {
+          if (d2 <= r2) {
+            pushTri(ia, ib, ic);
+          } else {
+            fallbackTris.push({ d2, a: ia, b: ib, c: ic });
+          }
+        }
+      }
+    }
   }
-  cx.beginPath();
-  cx.arc(64, 64, 31, 0, Math.PI * 2);
-  cx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
-  cx.lineWidth = 8;
-  cx.stroke();
-  cx.beginPath();
-  cx.arc(64, 64, 25, 0, Math.PI * 2);
-  cx.strokeStyle = '#ffffff';
-  cx.lineWidth = 5;
-  cx.stroke();
-  cx.beginPath();
-  cx.arc(64, 64, 17, 0, Math.PI * 2);
-  cx.fillStyle = col;
-  cx.fill();
-  const tex = new T.CanvasTexture(cv);
-  tex.needsUpdate = true;
-  return tex;
+
+  // Ensure coarse meshes still show a clean surface patch
+  if (outPos.length < 9 && fallbackTris.length > 0) {
+    fallbackTris.sort((x, y) => x.d2 - y.d2);
+    const take = Math.min(8, fallbackTris.length);
+    for (let k = 0; k < take; k++) {
+      const ft = fallbackTris[k];
+      pushTri(ft.a, ft.b, ft.c);
+    }
+  }
+
+  if (outPos.length < 9) return null;
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(outPos, 3));
+  geo.setAttribute('normal', new T.Float32BufferAttribute(outNrm, 3));
+  return geo;
 }
 
 export interface R2SceneHandles {
@@ -153,12 +212,10 @@ export class LayerBlendingManager {
     needleXray: boolean,
     internalMeridian = false,
     arXray = false,
-    femaleMuscleGroup?: T.Group,
     liveBloodFlow = false
   ): boolean {
     const xrayMuscle = (showLymph && showMuscle) || needleXray || internalMeridian || arXray || (liveBloodFlow && showMuscle);
-    const fmCount = femaleMuscleGroup ? femaleMuscleGroup.children.length : 0;
-    const nextKey = `${xrayMuscle ? 1 : 0}|${needleXray ? 1 : 0}|${showLymph ? 1 : 0}|${internalMeridian ? 1 : 0}|${arXray ? 1 : 0}|${liveBloodFlow ? 1 : 0}|FM${fmCount}`;
+    const nextKey = `${xrayMuscle ? 1 : 0}|${needleXray ? 1 : 0}|${showLymph ? 1 : 0}|${internalMeridian ? 1 : 0}|${arXray ? 1 : 0}|${liveBloodFlow ? 1 : 0}`;
     if (nextKey === this.lastKey) return false;
     this.lastKey = nextKey;
 
@@ -180,13 +237,6 @@ export class LayerBlendingManager {
     const mAlpha = arXray ? 0.28 : internalMeridian ? 0.20 : liveBloodFlow ? 0.25 : needleXray ? 0.26 : 0.22;
     if (sysMats['muscular']) applyMatState(sysMats['muscular'], xrayMuscle, mAlpha);
     if (sysMats['donor-muscle']) applyMatState(sysMats['donor-muscle'], xrayMuscle, mAlpha);
-    if (femaleMuscleGroup) {
-      femaleMuscleGroup.traverse((o: any) => {
-        if (o.isMesh && o.material) {
-          applyMatState(o.material, xrayMuscle, mAlpha);
-        }
-      });
-    }
     if (sysMats['integumentary']) {
       const mat = sysMats['integumentary'];
       mat.transparent = true;
@@ -282,8 +332,6 @@ export class R2OverlayEngine {
   connGroup = new T.Group();
   nerveGroup = new T.Group();
   specialGroup = new T.Group();
-  femaleMuscleGroup = new T.Group();
-  femaleVesselGroup = new T.Group();
   bonePinGroup = new T.Group();
   boneAttachGroup = new T.Group();
   liveBloodGroup = new T.Group();
@@ -318,7 +366,13 @@ export class R2OverlayEngine {
   private extraCatalogSent = false;
   private zLoadedSex: string | null = null;
   private zLoading = false;
-  private activePinMesh: T.Object3D | null = null;
+  private activeRegionIdx = -1;
+  private lastExternalRegionIdx = -2;
+  private currentRegions: PartColorRegion[] = [];
+  private currentRegionBox: T.Box3 | null = null;
+  private currentRegionPartName = '';
+  private currentRegionCategory = '局部解剖分区';
+  private regionOverlayMeshes: T.Mesh[] = [];
   private boneQuizMode = false;
   private quizTargetName = '';
   private lastIsolateBone: T.Object3D | null = null;
@@ -361,8 +415,6 @@ export class R2OverlayEngine {
     this.connGroup.name = 'r2_conn_group';
     this.nerveGroup.name = 'r2_nerve_group';
     this.specialGroup.name = 'r2_special_group';
-    this.femaleMuscleGroup.name = 'r2_female_muscle_group';
-    this.femaleVesselGroup.name = 'r2_female_vessel_group';
     this.bonePinGroup.name = 'r2_bone_pin_group';
     this.boneAttachGroup.name = 'r2_bone_attach_group';
     this.liveBloodGroup.name = 'r2_live_blood_group';
@@ -374,9 +426,7 @@ export class R2OverlayEngine {
       this.endoGroup,
       this.connGroup,
       this.nerveGroup,
-      this.specialGroup,
-      this.femaleMuscleGroup,
-      this.femaleVesselGroup
+      this.specialGroup
     );
     handles.scene.add(
       this.acuGroup,
@@ -568,40 +618,32 @@ export class R2OverlayEngine {
         }
       }
 
-      // 1. Isolated Bone 3D Pins (highest priority when active)
-      if (this.bonePinGroup.visible && this.bonePinGroup.children.length) {
-        const wp = new T.Vector3();
-        let bestPin: T.Object3D | null = null;
-        let bestDist = 36;
-        for (const ch of this.bonePinGroup.children) {
-          if (!ch.userData?.pinInfo) continue;
-          ch.getWorldPosition(wp);
-          wp.project(this.handles.camera);
-          if (wp.z > 1) continue;
-          const sx = r.left + (wp.x * 0.5 + 0.5) * r.width;
-          const sy = r.top + (-wp.y * 0.5 + 0.5) * r.height;
-          const dist = Math.hypot(ev.clientX - sx, ev.clientY - sy);
-          if (dist < bestDist) {
-            bestDist = dist;
-            bestPin = ch;
+      // 1. Isolated Part Multi-Color Regional Surface Picking (tap directly on any colored surface zone!)
+      if (this.bonePinGroup.visible && this.regionOverlayMeshes.length > 0 && this.currentRegionBox && this.currentRegions.length > 0) {
+        // Check muscle origin/insertion patches first if active & hit closely
+        if (this.boneAttachGroup.visible && this.boneAttachGroup.children.length) {
+          const ahs = tr.intersectObjects(this.boneAttachGroup.children, true);
+          const ah = ahs.find((h) => h.object?.userData?.attachInfo && !this.isPointClipped(h.point));
+          if (ah) {
+            ev.stopPropagation();
+            this.extraCb?.(ah.object.userData.attachInfo);
+            return true;
           }
         }
-        if (!bestPin) {
-          const phs = tr.intersectObjects(this.bonePinGroup.children, true);
-          const hp = phs.find((h) => h.object?.userData?.pinInfo);
-          if (hp) bestPin = hp.object;
-        }
-        if (bestPin) {
+        const rhs = tr.intersectObjects(this.regionOverlayMeshes, false);
+        const rh = rhs.find((h) => !this.isPointClipped(h.point));
+        if (rh) {
           ev.stopPropagation();
-          this.selectBonePin(bestPin);
+          const { idx } = this.computeRegionAtWorldPos(rh.point, this.currentRegionBox, this.currentRegions);
+          this.selectRegionByIndex(idx);
           return true;
         }
       }
 
-      // 1b. Isolated Bone 3D Muscle Origin (Red) / Insertion (Blue) Attachment Patches
+      // 1b. Isolated Bone 3D Muscle Origin (Red) / Insertion (Blue) Surface Patches
       if (this.boneAttachGroup.visible && this.boneAttachGroup.children.length) {
         const ahs = tr.intersectObjects(this.boneAttachGroup.children, true);
-        const ah = ahs.find((h) => h.object?.userData?.attachInfo);
+        const ah = ahs.find((h) => h.object?.userData?.attachInfo && !this.isPointClipped(h.point));
         if (ah) {
           ev.stopPropagation();
           this.extraCb?.(ah.object.userData.attachInfo);
@@ -609,7 +651,7 @@ export class R2OverlayEngine {
         }
       }
 
-      // 2. 3D Acupoints (409 points — on body surface, respect clipping planes)
+      // 2. 3D Acupoints (409 points — direct raycast + 24px screen-space proximity for easy mobile tapping)
       if (this.acuGroup.visible && this.acuGroup.children.length) {
         const hs = tr.intersectObjects(this.acuGroup.children, true);
         const ha = hs.find((h) => h.object?.userData?.acupoint && !this.isPointClipped(h.point));
@@ -617,10 +659,30 @@ export class R2OverlayEngine {
           this.tapCb?.(ha.object.userData.acupoint);
           return true;
         }
+        const wp = new T.Vector3();
+        let bestAcu: any = null;
+        let bestAcuDist = 24;
+        for (const ch of this.acuGroup.children) {
+          if (!ch.userData?.acupoint) continue;
+          ch.getWorldPosition(wp);
+          if (this.isPointClipped(wp)) continue;
+          const proj = wp.clone().project(this.handles.camera);
+          if (proj.z > 1 || proj.z < -1) continue;
+          const sx = r.left + (proj.x * 0.5 + 0.5) * r.width;
+          const sy = r.top + (-proj.y * 0.5 + 0.5) * r.height;
+          const dist = Math.hypot(ev.clientX - sx, ev.clientY - sy);
+          if (dist < bestAcuDist) {
+            bestAcuDist = dist;
+            bestAcu = ch.userData.acupoint;
+          }
+        }
+        if (bestAcu) {
+          this.tapCb?.(bestAcu);
+          return true;
+        }
       }
 
-      // 3. Z-Anatomy Nerves / Ligaments / Lymphatics / Inner Ear / Endocrine / Female Muscles & Vessels
-      // Respect clipping planes, foreground depth occlusion, AND X-Ray click-through on translucent muscles!
+      // 3. Z-Anatomy Nerves / Ligaments / Lymphatics / Inner Ear / Endocrine / Fine Structures
       if (this.extraGroup.visible && this.extraGroup.children.length) {
         const hs = tr.intersectObjects(this.extraGroup.children, true);
         let bestInfo: any = null;
@@ -637,8 +699,7 @@ export class R2OverlayEngine {
             cur = cur.parent;
           }
           if (!info) continue;
-          const isXrayFMuscle = muscleXray && info.sysKey === 'female_muscles';
-          const eff = h.distance + (isXrayFMuscle ? 0.35 : 0);
+          const eff = h.distance;
           if (eff < bestEff) {
             bestEff = eff;
             bestInfo = info;
@@ -689,6 +750,9 @@ export class R2OverlayEngine {
       this.handles.scene.remove(this.highlightMesh);
       this.highlightMesh = null;
     }
+    this.regionOverlayMeshes = [];
+    this.currentRegions = [];
+    this.currentRegionBox = null;
     this.registeredMeshes = [];
     this.extraHitTargets = [];
     this.nerveHitTargets = [];
@@ -701,51 +765,115 @@ export class R2OverlayEngine {
     this.caliperPts = [];
   }
 
-  private clearActiveBonePin(): void {
-    if (!this.activePinMesh) return;
-    const prev = this.activePinMesh as any;
-    const bs = prev.userData?.baseScale;
-    if (bs) prev.scale.set(bs, bs, 1);
-    else prev.scale.setScalar(1);
-    if (prev.material && prev.userData?.normalTex) {
-      prev.material.map = prev.userData.normalTex;
-      prev.material.needsUpdate = true;
+  private computeRegionAtWorldPos(
+    worldPos: T.Vector3,
+    box: T.Box3,
+    regions: PartColorRegion[]
+  ): { idx: number; margin: number } {
+    const szX = Math.max(1e-4, box.max.x - box.min.x);
+    const szY = Math.max(1e-4, box.max.y - box.min.y);
+    const szZ = Math.max(1e-4, box.max.z - box.min.z);
+    const nx = (worldPos.x - box.min.x) / szX - 0.5;
+    const ny = (worldPos.y - box.min.y) / szY;
+    const nz = (worldPos.z - box.min.z) / szZ - 0.5;
+
+    let bestIdx = 0;
+    let bestD2 = Infinity;
+    let secondD2 = Infinity;
+    for (let k = 0; k < regions.length; k++) {
+      const r = regions[k];
+      const wx = r.weight ? r.weight[0] : 1.0;
+      const wy = r.weight ? r.weight[1] : 1.0;
+      const wz = r.weight ? r.weight[2] : 1.0;
+      const dx = (nx - r.rel[0]) * wx;
+      const dy = (ny - r.rel[1]) * wy;
+      const dz = (nz - r.rel[2]) * wz;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < bestD2) {
+        secondD2 = bestD2;
+        bestD2 = d2;
+        bestIdx = k;
+      } else if (d2 < secondD2) {
+        secondD2 = d2;
+      }
     }
-    if (prev.userData?.pinLabel) prev.userData.pinLabel.visible = false;
-    this.activePinMesh = null;
+    const d1 = Math.sqrt(bestD2);
+    const d2 = Math.sqrt(secondD2);
+    const margin = d2 > 1e-4 ? (d2 - d1) / d2 : 1.0;
+    return { idx: bestIdx, margin };
   }
 
-  private selectBonePin(pm: T.Object3D): void {
-    if (this.activePinMesh && this.activePinMesh !== pm) this.clearActiveBonePin();
-    const pmAny = pm as any;
-    const bs = pmAny.userData?.baseScale;
-    if (bs) pmAny.scale.set(bs * 1.4, bs * 1.4, 1);
-    else pmAny.scale.setScalar(1.55);
-    if (pmAny.material && pmAny.userData?.activeTex) {
-      pmAny.material.map = pmAny.userData.activeTex;
-      pmAny.material.needsUpdate = true;
+  private applyRegionHighlight(highlightIdx: number): void {
+    this.activeRegionIdx = highlightIdx;
+    for (const mesh of this.regionOverlayMeshes) {
+      const vReg: Uint8Array | undefined = mesh.userData?.vertexRegions;
+      const baseCols: Float32Array | undefined = mesh.userData?.baseColors;
+      const colAttr = mesh.geometry?.getAttribute?.('color') as T.BufferAttribute | undefined;
+      if (!vReg || !baseCols || !colAttr) continue;
+      const arr = colAttr.array as Float32Array;
+      const n = vReg.length;
+      if (highlightIdx < 0) {
+        arr.set(baseCols);
+      } else {
+        for (let i = 0; i < n; i++) {
+          const i3 = i * 3;
+          const r = baseCols[i3];
+          const g = baseCols[i3 + 1];
+          const b = baseCols[i3 + 2];
+          if (vReg[i] === highlightIdx) {
+            arr[i3] = Math.min(1, r * 1.18 + 0.06);
+            arr[i3 + 1] = Math.min(1, g * 1.18 + 0.06);
+            arr[i3 + 2] = Math.min(1, b * 1.18 + 0.06);
+          } else {
+            // Softly mute non-selected regions so active anatomical color zone pops cleanly
+            arr[i3] = r * 0.44 + 0.14;
+            arr[i3 + 1] = g * 0.44 + 0.16;
+            arr[i3 + 2] = b * 0.44 + 0.19;
+          }
+        }
+      }
+      colAttr.needsUpdate = true;
     }
-    if (pmAny.userData?.pinLabel) pmAny.userData.pinLabel.visible = true;
-    this.activePinMesh = pm;
+  }
 
-    const pin = pm.userData.pinInfo;
+  private clearActiveBonePin(): void {
+    if (this.activeRegionIdx !== -1) {
+      this.applyRegionHighlight(-1);
+      this.latestState?.onActiveRegionChange?.(-1);
+    }
+  }
+
+  private selectRegionByIndex(idx: number): void {
+    if (idx < 0 || idx >= this.currentRegions.length) {
+      this.clearActiveBonePin();
+      return;
+    }
+    const region = this.currentRegions[idx];
+    this.applyRegionHighlight(idx);
+    this.latestState?.onActiveRegionChange?.(idx);
+    const hexStr = `#${region.color.toString(16).padStart(6, '0')}`;
+
     if (this.boneQuizMode && this.quizTargetName) {
-      const hit = pin.name === this.quizTargetName;
+      const hit = region.name === this.quizTargetName;
       this.extraCb?.({
-        name: pin.name,
-        en: pin.en || '',
-        system: hit ? '测验正确 ✓' : `测验提示 · 请找【${this.quizTargetName}】`,
-        desc: pin.desc,
-        clinical: hit ? '定位精准！即将自动切换下一道骨性标志题。' : '请继续在 3D 骨骼上辨认目标标志点。',
+        name: region.name,
+        en: '',
+        regionColor: hexStr,
+        regionIndex: idx,
+        system: hit ? '测验正确 ✓' : `测验提示 · 请点选【${this.quizTargetName}】`,
+        desc: region.desc,
+        clinical: hit ? '色块分区辨认精准！即将自动切换下一题。' : '请直接在 3D 模型的彩色分区表面点选目标解剖区。',
         isQuizHit: hit,
       });
     } else {
       this.extraCb?.({
-        name: pin.name,
-        en: pin.en || '',
-        system: pin.system || '3D 骨性标志',
-        desc: pin.desc,
-        clinical: pin.clinical || '重要体表触诊与骨度分寸取穴骨性标志，亦为肌腱韧带附着参考点。',
+        name: region.name,
+        en: '',
+        regionColor: hexStr,
+        regionIndex: idx,
+        system: `${this.currentRegionPartName} · ${this.currentRegionCategory}`,
+        desc: region.desc,
+        clinical: '局部不同色解剖分区：不同颜色代表不同解剖亚区，点击任意色块或下方图例可联动高亮精查。',
       });
     }
   }
@@ -778,8 +906,6 @@ export class R2OverlayEngine {
     this.connGroup.clear();
     this.nerveGroup.clear();
     this.specialGroup.clear();
-    this.femaleMuscleGroup.clear();
-    this.femaleVesselGroup.clear();
     this.registeredMeshes = [];
     this.extraHitTargets = [];
     this.nerveHitTargets = [];
@@ -840,12 +966,13 @@ export class R2OverlayEngine {
           mt.depthWrite = true;
         }
         const eid = o.userData?.extraInfo?.id || o.userData?.id;
-        if (eid) {
+        const isHitbox = String(o.name || '').toLowerCase().includes('hitbox');
+        if (eid && !isHitbox) {
           o.userData.id = eid;
           if (o.userData.extraInfo) o.userData.extraInfo.canIsolate = true;
           this.extraMeshById.set(eid, o);
         }
-        if (!String(o.name || '').toLowerCase().includes('hitbox')) {
+        if (!isHitbox) {
           this.registerAnatomicalMesh(o, 'lymphatic', c, o.userData?.extraInfo);
         }
       }
@@ -870,7 +997,6 @@ export class R2OverlayEngine {
         zhDict,
         formatBilingualName,
         (obj, sysKey, center, meta) => this.registerAnatomicalMesh(obj, sysKey, center, meta),
-        sex,
         {
           head: anchors.head,
           pelvis: anchors.pelvis,
@@ -893,14 +1019,14 @@ export class R2OverlayEngine {
       );
 
       if (!res) {
-        // Lazy fallback to procedural ligaments ONLY when Z-Anatomy GLB is unavailable
         const lig = buildFullLigamentSystem(anchors.osteoCore, sex);
         lig.group.traverse((o: any) => {
           if (o?.isMesh && o.material) {
             const mats = Array.isArray(o.material) ? o.material : [o.material];
             for (const mt of mats) mt.clippingPlanes = this.handles.clippingPlanes;
             const eid = o.userData?.extraInfo?.id || o.userData?.id;
-            if (eid) {
+            const isHitbox = String(o.name || '').toLowerCase().includes('hitbox');
+            if (eid && !isHitbox) {
               o.userData.id = eid;
               if (o.userData.extraInfo) o.userData.extraInfo.canIsolate = true;
               this.extraMeshById.set(eid, o);
@@ -923,9 +1049,7 @@ export class R2OverlayEngine {
           o?.userData?.systemKey !== 'ligaments' &&
           o?.userData?.systemKey !== 'lymphatic' &&
           o?.userData?.systemKey !== 'nerves' &&
-          o?.userData?.systemKey !== 'special' &&
-          o?.userData?.systemKey !== 'female_muscles' &&
-          o?.userData?.systemKey !== 'female_vessels'
+          o?.userData?.systemKey !== 'special'
       );
       this.registeredMeshes = this.registeredMeshes.filter((o: any) => !o?.userData?.r2Extra);
       this.extraCatalog = this.extraCatalog.filter((e: any) => !String(e.id || '').startsWith('z_'));
@@ -946,27 +1070,6 @@ export class R2OverlayEngine {
       if (res.specialGroup.children.length > 0) {
         this.specialGroup.clear();
         this.specialGroup.add(res.specialGroup);
-        if (sex === 'female') {
-          // Real Z-Anatomy suprarenals & pituitary replace procedural duplicates while preserving Pineal Gland
-          const hasZPineal = res.catalog.some((it) => /pineal/i.test(it.enName || ''));
-          const toRemove = this.endoGroup.children.filter((ch: any) => {
-            const nm = String(ch?.userData?.extraInfo?.name || '');
-            if (!hasZPineal && nm.includes('松果体')) return false;
-            return true;
-          });
-          for (const rem of toRemove) {
-            this.endoGroup.remove(rem);
-            if (rem.userData?.id) this.extraMeshById.delete(rem.userData.id);
-          }
-        }
-      }
-      this.femaleMuscleGroup.clear();
-      if (res.femaleMuscleGroup.children.length > 0) {
-        this.femaleMuscleGroup.add(res.femaleMuscleGroup);
-      }
-      this.femaleVesselGroup.clear();
-      if (res.femaleVesselGroup.children.length > 0) {
-        this.femaleVesselGroup.add(res.femaleVesselGroup);
       }
 
       for (const item of res.catalog) {
@@ -1300,11 +1403,9 @@ export class R2OverlayEngine {
       nextLymphVis ||
       nextNerveVis ||
       showIntegExtra;
-    const nextFemaleMuscleVis = showMuscleExtra && this.femaleMuscleGroup.children.length > 0;
-    const nextFemaleVesselVis = (showArterialExtra || showVenousExtra) && this.femaleVesselGroup.children.length > 0;
     const nextBCunVis = baseVis && !!s.showBCun && amount < 0.08;
 
-    const extraVisKey = `${ready ? 1 : 0}|${s.isolate ? 1 : 0}|${isoExtraId}|${nextLymphVis ? 1 : 0}${nextEndoVis ? 1 : 0}${nextConnVis ? 1 : 0}${nextNerveVis ? 1 : 0}${showSensory ? 1 : 0}${showMuscleExtra ? 1 : 0}${showArterialExtra ? 1 : 0}${showVenousExtra ? 1 : 0}${showDigestiveExtra ? 1 : 0}${showRespExtra ? 1 : 0}${showIntegExtra ? 1 : 0}${showFascia ? 1 : 0}|FM${this.femaleMuscleGroup.children.length}|FV${this.femaleVesselGroup.children.length}|${hiddenExtra.join(',')}|${fadedExtra.join(',')}`;
+    const extraVisKey = `${ready ? 1 : 0}|${s.isolate ? 1 : 0}|${isoExtraId}|${nextLymphVis ? 1 : 0}${nextEndoVis ? 1 : 0}${nextConnVis ? 1 : 0}${nextNerveVis ? 1 : 0}${showSensory ? 1 : 0}${showMuscleExtra ? 1 : 0}${showArterialExtra ? 1 : 0}${showVenousExtra ? 1 : 0}${showDigestiveExtra ? 1 : 0}${showRespExtra ? 1 : 0}${showIntegExtra ? 1 : 0}${showFascia ? 1 : 0}|${hiddenExtra.join(',')}|${fadedExtra.join(',')}`;
     if (extraVisKey !== this.lastExtraVisKey) {
       this.lastExtraVisKey = extraVisKey;
       const hiddenSet = new Set(hiddenExtra);
@@ -1317,8 +1418,6 @@ export class R2OverlayEngine {
         this.connGroup.visible = false;
         this.nerveGroup.visible = false;
         this.specialGroup.visible = false;
-        this.femaleMuscleGroup.visible = false;
-        this.femaleVesselGroup.visible = false;
 
         this.extraMeshById.forEach((mesh, id) => {
           const isTarget = id === isoExtraId;
@@ -1344,16 +1443,12 @@ export class R2OverlayEngine {
         this.connGroup.visible = nextConnVis;
         this.nerveGroup.visible = nextNerveVis;
         this.specialGroup.visible = nextSpecialVis;
-        this.femaleMuscleGroup.visible = nextFemaleMuscleVis;
-        this.femaleVesselGroup.visible = nextFemaleVesselVis;
         this.extraGroup.visible =
           nextLymphVis ||
           nextEndoVis ||
           nextConnVis ||
           nextNerveVis ||
-          nextSpecialVis ||
-          nextFemaleMuscleVis ||
-          nextFemaleVesselVis;
+          nextSpecialVis;
 
         this.extraMeshById.forEach((mesh, id) => {
           const sub = mesh.userData?.sub || '';
@@ -1370,10 +1465,6 @@ export class R2OverlayEngine {
             else if (sub === 'integument') allowed = showIntegExtra;
             else if (sub === 'membrane') allowed = enName.includes('pleura') ? showRespExtra : showDigestiveExtra;
             else allowed = showMuscleExtra; // facial_muscle & mastication
-          } else if (allowed && sysKey === 'female_muscles') {
-            allowed = showMuscleExtra;
-          } else if (allowed && sysKey === 'female_vessels') {
-            allowed = sub === 'venous' ? showVenousExtra : showArterialExtra;
           }
           mesh.visible = allowed;
           const mt = (mesh as any).material;
@@ -1413,7 +1504,6 @@ export class R2OverlayEngine {
         nx,
         showIntMer,
         arXray,
-        this.femaleMuscleGroup,
         showLiveBlood
       )
     ) {
@@ -1515,91 +1605,218 @@ export class R2OverlayEngine {
     }
     this.liveBloodGroup.visible = showLiveBlood && this.liveBloodGroup.children.length > 0;
 
-    // 5. Isolated Bone 3D Pins
+    // 5. Isolated Part Multi-Color Regional Surface Painting (replaces floating dot sprites!)
     const sel = Array.isArray(s.selected) ? s.selected : [];
-    const pinKey =
-      ready && anyVis && sel.length > 0 && amount <= 0.08 && s.isolate
-        ? `${String(sel[0])}|${s.boneQuizMode ? 'Q' : 'L'}`
-        : '';
+    const hasIsolatedBase = ready && anyVis && sel.length > 0 && amount <= 0.08 && !!s.isolate;
+    const hasIsolatedExtra = ready && amount <= 0.08 && !!isoExtraId;
+    const pinKey = hasIsolatedBase
+      ? `B:${sel.map(String).join(',')}`
+      : hasIsolatedExtra
+      ? `E:${isoExtraId}`
+      : '';
+
     if (pinKey !== this.lastPinKey) {
       this.lastPinKey = pinKey;
+      disposeObjectTree(this.bonePinGroup);
       this.bonePinGroup.clear();
-      this.activePinMesh = null;
+      this.regionOverlayMeshes = [];
+      this.currentRegions = [];
+      this.currentRegionBox = null;
+      this.currentRegionPartName = '';
+      this.currentRegionCategory = '局部解剖分区';
+      this.activeRegionIdx = -1;
+      this.lastExternalRegionIdx = -1;
+      this.lastIsolateBone = null;
+
       if (pinKey) {
-        const rawSel = sel[0];
-        const partIdx =
-          typeof rawSel === 'number'
-            ? rawSel
-            : atlas.parts.findIndex((pt: any) => pt.id === rawSel || pt.conceptId === rawSel || pt.name === rawSel);
-        const part = atlas.parts[partIdx];
-        const mesh = pickers[partIdx];
-        this.lastIsolateBone = mesh || null;
-        const box = bounds[partIdx];
-        if (part && mesh && box && !box.isEmpty()) {
-          const pins = getBone3DPins(part.name, part.system);
-          if (pins.length > 0) {
-            const bMin = box.min;
-            const bSize = box.getSize(new T.Vector3());
-            const bCenter = box.getCenter(new T.Vector3());
-            const maxDim = Math.max(bSize.x, bSize.y, bSize.z, 0.05);
-            const rDot = Math.max(0.0022, Math.min(0.0052, maxDim * 0.011));
-            const pinRc = new T.Raycaster();
-            const zhBoneName = formatBilingualName(part.name, s.zhDict || {}).split(' · ')[0];
-            for (const pin of pins) {
-              const rawPos = new T.Vector3(
-                bMin.x + (0.5 + pin.rel[0]) * bSize.x,
-                bMin.y + pin.rel[1] * bSize.y,
-                bMin.z + (0.5 + pin.rel[2]) * bSize.z
-              );
-              const dirToCenter = bCenter.clone().sub(rawPos);
-              if (dirToCenter.lengthSq() < 1e-6) dirToCenter.set(0, 0, -1);
-              dirToCenter.normalize();
-              const origin = rawPos.clone().sub(dirToCenter.clone().multiplyScalar(maxDim * 0.65));
-              pinRc.set(origin, dirToCenter);
-              const hits = pinRc.intersectObject(mesh, false);
-              const surfPos = hits.length > 0 ? hits[0].point.clone().addScaledVector(dirToCenter, -rDot * 0.35) : rawPos;
-              const outDir = dirToCenter.clone().negate();
-              const normalTex = makePinSpriteTex(pin.color, false);
-              const activeTex = makePinSpriteTex(pin.color, true);
-              const core = new T.Sprite(
-                new T.SpriteMaterial({ map: normalTex, transparent: true, depthTest: true, depthWrite: false })
-              );
-              const pinSz = Math.max(0.012, Math.min(0.025, maxDim * 0.052));
-              core.scale.set(pinSz, pinSz, 1);
-              core.renderOrder = 22;
-              core.position.copy(surfPos).addScaledVector(outDir, Math.max(0.002, rDot * 0.45));
-              core.userData.pinInfo = { name: pin.name, system: `${zhBoneName} · 骨性标志`, desc: pin.desc };
-              core.userData.normalTex = normalTex;
-              core.userData.activeTex = activeTex;
-              core.userData.baseScale = pinSz;
-              if (!s.boneQuizMode) {
-                const lbl = makePinLabel(pin.name, pin.color);
-                const lblH = Math.max(0.012, Math.min(0.025, maxDim * 0.052));
-                lbl.scale.set(lblH * 4, lblH, 1);
-                lbl.position.copy(outDir.clone().multiplyScalar(rDot * 2.8)).add(new T.Vector3(0, lblH * 0.45, 0));
-                lbl.visible = false;
-                lbl.userData.pinInfo = core.userData.pinInfo;
-                core.userData.pinLabel = lbl;
-                core.add(lbl);
-              }
-              this.bonePinGroup.add(core);
+        const targetMeshes: T.Mesh[] = [];
+        const unionBox = new T.Box3();
+        let matchName = '';
+        let matchSystem = '';
+        let zhPartName = '';
+
+        if (hasIsolatedBase) {
+          let primaryPart: any = null;
+          for (const rawSel of sel) {
+            const pIdx =
+              typeof rawSel === 'number'
+                ? rawSel
+                : atlas.parts.findIndex((pt: any) => pt.id === rawSel || pt.conceptId === rawSel || pt.name === rawSel);
+            if (pIdx < 0) continue;
+            const pt = atlas.parts[pIdx];
+            const mesh = pickers[pIdx] as T.Mesh | undefined;
+            const box = bounds[pIdx] as T.Box3 | undefined;
+            if (!primaryPart && pt) primaryPart = pt;
+            if (mesh && (mesh as any).isMesh) {
+              targetMeshes.push(mesh);
+              if (box && !box.isEmpty()) unionBox.union(box);
+              else unionBox.expandByObject(mesh);
             }
-            s.onBonePinsLoaded?.(pins);
+          }
+          if (primaryPart) {
+            this.lastIsolateBone = targetMeshes[0] || null;
+            const conceptFromAtlas = Array.isArray((atlas as any).concepts)
+              ? (atlas as any).concepts.find(
+                  (c: any) =>
+                    c.id === primaryPart.conceptId ||
+                    (Array.isArray(c.parts) && c.parts.includes(primaryPart.id))
+                )
+              : null;
+            const resolvedConceptName = String(s.selectedConceptName || conceptFromAtlas?.name || '').trim();
+            matchName = [resolvedConceptName, primaryPart.name].filter(Boolean).join(' ');
+            // When selecting a multi-mesh visceral concept like Heart (includes coronary vessels), prefer visceral system over vessel sub-part system
+            const sysCounts = new Map<string, number>();
+            for (const rawSel of sel) {
+              const idx = atlas.parts.findIndex((pt: any) => pt.id === rawSel);
+              if (idx >= 0 && atlas.parts[idx]?.system) {
+                const sysId = String(atlas.parts[idx].system);
+                sysCounts.set(sysId, (sysCounts.get(sysId) || 0) + 1);
+              }
+            }
+            const visceralPriority = ['cardiac', 'digestive', 'respiratory', 'urinary', 'brain', 'endocrine', 'reproductive', 'skeletal'];
+            const foundVisceral = visceralPriority.find((vs) => sysCounts.has(vs));
+            matchSystem = foundVisceral || String(primaryPart.system || '');
+            zhPartName = formatBilingualName(resolvedConceptName || primaryPart.name, s.zhDict || {}).split(' · ')[0];
+          }
+        } else if (hasIsolatedExtra) {
+          const extraObj = this.extraMeshById.get(isoExtraId);
+          if (extraObj) {
+            this.lastIsolateBone = extraObj;
+            const info = extraObj.userData?.extraInfo || {};
+            matchName = [info.en, info.name, isoExtraId].filter(Boolean).join(' ');
+            matchSystem = String(info.sysKey || 'connective');
+            zhPartName = String(info.name || '孤立结构').split(' · ')[0];
+            extraObj.updateWorldMatrix(true, true);
+            extraObj.traverse((ch: any) => {
+              if (ch.isMesh && ch.geometry?.attributes?.position) {
+                targetMeshes.push(ch as T.Mesh);
+              }
+            });
+            unionBox.setFromObject(extraObj);
+          }
+        }
+
+        if (targetMeshes.length > 0 && !unionBox.isEmpty()) {
+          const regions = getBone3DPins(matchName, matchSystem);
+          if (regions.length > 0) {
+            this.currentRegions = regions;
+            this.currentRegionBox = unionBox.clone();
+            this.currentRegionPartName = zhPartName || '当前结构';
+            this.currentRegionCategory = getPartRegionCategory(matchName, matchSystem);
+
+            const tmpColor = new T.Color();
+            const paletteRGB = regions.map((rg) => {
+              tmpColor.setHex(rg.color);
+              return [tmpColor.r, tmpColor.g, tmpColor.b] as [number, number, number];
+            });
+
+            const wPos = new T.Vector3();
+            const wNrm = new T.Vector3();
+            const normalMat = new T.Matrix3();
+            const bSize = unionBox.getSize(new T.Vector3());
+            const maxDim = Math.max(bSize.x, bSize.y, bSize.z, 0.03);
+            const surfOffset = Math.max(0.00018, Math.min(0.00045, maxDim * 0.0009));
+
+            for (const srcMesh of targetMeshes) {
+              const srcGeo = srcMesh.geometry;
+              const srcPos = srcGeo?.getAttribute?.('position') as T.BufferAttribute | undefined;
+              if (!srcPos || srcPos.count < 3) continue;
+
+              srcMesh.updateWorldMatrix(true, false);
+              const mw = srcMesh.matrixWorld;
+              normalMat.getNormalMatrix(mw);
+
+              const geo = srcGeo.clone();
+              if (!geo.getAttribute('normal')) {
+                geo.computeVertexNormals();
+              }
+              const posAttr = geo.getAttribute('position') as T.BufferAttribute;
+              const nrmAttr = geo.getAttribute('normal') as T.BufferAttribute;
+              const count = posAttr.count;
+              const colors = new Float32Array(count * 3);
+              const vRegions = new Uint8Array(count);
+
+              for (let i = 0; i < count; i++) {
+                wPos.fromBufferAttribute(posAttr, i).applyMatrix4(mw);
+                wNrm.fromBufferAttribute(nrmAttr, i).applyMatrix3(normalMat).normalize();
+
+                const { idx, margin } = this.computeRegionAtWorldPos(wPos, unionBox, regions);
+                vRegions[i] = idx;
+                const rgb = paletteRGB[idx];
+                // Subtle crisp ink-tinted boundary seam between adjacent anatomical color zones
+                const seamFactor = margin < 0.072 ? 0.42 + (margin / 0.072) * 0.58 : 1.0;
+                const i3 = i * 3;
+                colors[i3] = rgb[0] * seamFactor;
+                colors[i3 + 1] = rgb[1] * seamFactor;
+                colors[i3 + 2] = rgb[2] * seamFactor;
+
+                // Write world-space displaced position & normal so zero Z-fighting on mobile WebGL
+                wPos.addScaledVector(wNrm, surfOffset);
+                posAttr.setXYZ(i, wPos.x, wPos.y, wPos.z);
+                nrmAttr.setXYZ(i, wNrm.x, wNrm.y, wNrm.z);
+              }
+              posAttr.needsUpdate = true;
+              nrmAttr.needsUpdate = true;
+              geo.setAttribute('color', new T.BufferAttribute(colors, 3));
+              geo.computeBoundingSphere();
+              geo.computeBoundingBox();
+
+              const mat = new T.MeshStandardMaterial({
+                vertexColors: true,
+                roughness: 0.44,
+                metalness: 0.04,
+                transparent: true,
+                opacity: 0.90,
+                depthWrite: true,
+                polygonOffset: true,
+                polygonOffsetFactor: -2,
+                polygonOffsetUnits: -2,
+                clippingPlanes: this.handles.clippingPlanes,
+              });
+              const overlay = new T.Mesh(geo, mat);
+              overlay.renderOrder = 16;
+              overlay.userData = {
+                vertexRegions: vRegions,
+                baseColors: new Float32Array(colors),
+              };
+              this.bonePinGroup.add(overlay);
+              this.regionOverlayMeshes.push(overlay);
+            }
+            s.onBonePinsLoaded?.(regions);
           } else {
             s.onBonePinsLoaded?.([]);
           }
+        } else {
+          s.onBonePinsLoaded?.([]);
         }
       } else {
         s.onBonePinsLoaded?.([]);
       }
       dirty = true;
     }
-    this.bonePinGroup.visible = !!pinKey && this.bonePinGroup.children.length > 0;
 
-    // 5b. Isolated Bone 3D Red (Origin) / Blue (Insertion) Muscle Attachment Surface Maps
+    // Sync external legend selection highlight (from UI color swatch strip)
+    if (
+      this.regionOverlayMeshes.length > 0 &&
+      typeof s.activeRegionIndex === 'number' &&
+      s.activeRegionIndex !== this.lastExternalRegionIdx
+    ) {
+      this.lastExternalRegionIdx = s.activeRegionIndex;
+      if (s.activeRegionIndex !== this.activeRegionIdx) {
+        this.applyRegionHighlight(s.activeRegionIndex);
+        dirty = true;
+      }
+    }
+    const nextRegionVis = !!pinKey && s.showRegionColors !== false && this.regionOverlayMeshes.length > 0;
+    if (this.bonePinGroup.visible !== nextRegionVis) {
+      this.bonePinGroup.visible = nextRegionVis;
+      dirty = true;
+    }
+
+    // 5b. Isolated Bone 3D Red (Origin) / Blue (Insertion) Mesh-Conforming Surface Patches
     const attachKey =
       ready && anyVis && sel.length > 0 && amount <= 0.08 && s.isolate && !!s.showBoneAttachments && !s.boneQuizMode
-        ? String(sel[0])
+        ? sel.map(String).join(',')
         : '';
     if (attachKey !== this.lastAttachKey) {
       this.lastAttachKey = attachKey;
@@ -1612,8 +1829,8 @@ export class R2OverlayEngine {
             ? rawSel
             : atlas.parts.findIndex((pt: any) => pt.id === rawSel || pt.conceptId === rawSel || pt.name === rawSel);
         const part = atlas.parts[partIdx];
-        const mesh = pickers[partIdx];
-        const box = bounds[partIdx];
+        const mesh = pickers[partIdx] as T.Mesh | undefined;
+        const box = bounds[partIdx] as T.Box3 | undefined;
         if (part && mesh && box && !box.isEmpty()) {
           const patches = getBoneAttachmentPatches(part.name);
           if (patches.length > 0) {
@@ -1621,7 +1838,7 @@ export class R2OverlayEngine {
             const bSize = box.getSize(new T.Vector3());
             const bCenter = box.getCenter(new T.Vector3());
             const maxDim = Math.max(bSize.x, bSize.y, bSize.z, 0.05);
-            const discR = Math.max(0.0055, Math.min(0.015, maxDim * 0.028));
+            const patchRadius = Math.max(0.008, Math.min(0.022, maxDim * 0.048));
             const rcAttach = new T.Raycaster();
             const zhBoneName = formatBilingualName(part.name, s.zhDict || {}).split(' · ')[0];
             for (const patch of patches) {
@@ -1641,30 +1858,39 @@ export class R2OverlayEngine {
                 hits.length > 0 && hits[0].face?.normal
                   ? hits[0].face.normal.clone().transformDirection(mesh.matrixWorld).normalize()
                   : dirToCenter.clone().negate();
-              const colHex = patch.kind === 'origin' ? 0xef4444 : 0x3b82f6;
+              const colHex = patch.kind === 'origin' ? 0xef4444 : 0x2563eb;
+              const hexStr = patch.kind === 'origin' ? '#ef4444' : '#2563eb';
               const attachInfo = {
                 name: patch.muscle,
                 en: patch.en,
+                regionColor: hexStr,
                 system: `${zhBoneName} · ${patch.kind === 'origin' ? '🔴 肌肉起点 (Origin)' : '🔵 肌肉止点 (Insertion)'}`,
                 desc: patch.note,
-                clinical: '临床肌骨附着面标测：红色代表肌肉起点（近心固定端），蓝色代表肌肉止点（远心活动端）。',
+                clinical: '临床肌骨附着面标测：红色贴合区代表肌肉起点（近心固定端），蓝色贴合区代表肌肉止点（远心活动端）。',
               };
-              const disc = new T.Mesh(
-                new T.CylinderGeometry(discR, discR * 1.12, Math.max(0.0018, discR * 0.22), 18),
-                new T.MeshStandardMaterial({
-                  color: colHex,
-                  emissive: colHex,
-                  emissiveIntensity: 0.42,
-                  roughness: 0.34,
-                  transparent: true,
-                  opacity: 0.88,
-                })
-              );
-              disc.position.copy(hitPt).addScaledVector(hitNormal, Math.max(0.0012, discR * 0.14));
-              disc.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), hitNormal);
-              disc.renderOrder = 19;
-              disc.userData.attachInfo = attachInfo;
-              this.boneAttachGroup.add(disc);
+              const patchGeo = buildSurfacePatchGeometry(mesh, hitPt, hitNormal, patchRadius, 0.00085);
+              if (patchGeo) {
+                const patchMesh = new T.Mesh(
+                  patchGeo,
+                  new T.MeshStandardMaterial({
+                    color: colHex,
+                    emissive: colHex,
+                    emissiveIntensity: 0.36,
+                    roughness: 0.36,
+                    metalness: 0.04,
+                    transparent: true,
+                    opacity: 0.92,
+                    side: T.DoubleSide,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -4,
+                    polygonOffsetUnits: -4,
+                    clippingPlanes: this.handles.clippingPlanes,
+                  })
+                );
+                patchMesh.renderOrder = 21;
+                patchMesh.userData.attachInfo = attachInfo;
+                this.boneAttachGroup.add(patchMesh);
+              }
             }
           }
         }
@@ -1701,13 +1927,14 @@ export class R2OverlayEngine {
           return !s.activeMeridian || s.activeMeridian === '全部' || p.meridian === s.activeMeridian;
         });
 
-        const sg = new T.SphereGeometry(0.0078, 12, 12);
-        const byMer = new Map<string, T.Vector3[]>();
+        const sg = new T.SphereGeometry(0.0052, 12, 12);
+        const byMer = new Map<string, Array<{ code: string; num: number; pos: T.Vector3 }>>();
         const solidTargets = pickers.filter((m, idx) => !!m && atlas.parts[idx]?.system !== 'integumentary');
+        const skinTargets = pickers.filter((m, idx) => !!m && atlas.parts[idx]?.name === 'Skin');
         const rc = new T.Raycaster();
 
         for (const p of pts) {
-          const sides: Array<1 | -1> = Math.abs(p.pos[0]) > 0.012 ? [1, -1] : [1];
+          const sides: Array<1 | -1> = Math.abs(p.pos[0]) > 0.008 ? [1, -1] : [1];
           for (const side of sides) {
             const isFocus = !!(fpt && side === 1 && (p.name === fpt.name || (fpt.code && p.code === fpt.code)));
             const isCaseHit = hlSet.has(p.name);
@@ -1722,14 +1949,14 @@ export class R2OverlayEngine {
               new T.MeshStandardMaterial({
                 color: baseColor,
                 emissive: baseColor,
-                emissiveIntensity: isFocus ? 1.25 : isCaseHit ? 0.95 : 0.62,
+                emissiveIntensity: isFocus ? 1.3 : isCaseHit ? 0.95 : 0.65,
                 roughness: 0.22,
               })
             );
-            if (isFocus) m.scale.setScalar(1.95);
-            else if (isCaseHit || specialFilter) m.scale.setScalar(1.35);
+            if (isFocus) m.scale.setScalar(1.85);
+            else if (isCaseHit || specialFilter) m.scale.setScalar(1.32);
 
-            const solved = solveAcupointSurface(p, side, this.anchors, solidTargets, rc);
+            const solved = solveAcupointSurface(p, side, this.anchors, solidTargets, rc, skinTargets);
             m.position.copy(solved.position);
             m.userData = { acupoint: p, surfaceNormal: solved.normal.clone() };
             if (isFocus) {
@@ -1743,18 +1970,37 @@ export class R2OverlayEngine {
             if (!p.isExtra) {
               const key = `${p.meridian}:${side}`;
               const arr = byMer.get(key) || [];
-              arr.push(solved.position.clone());
+              const numMatch = String(p.code || '').match(/(\d+)$/);
+              arr.push({
+                code: String(p.code || ''),
+                num: numMatch ? parseInt(numMatch[1], 10) : arr.length + 1,
+                pos: solved.position.clone(),
+              });
               byMer.set(key, arr);
             }
           }
         }
 
-        // Render Meridian Pathway Tubes + Animated Qi-Flow Energy Beads
+        // Render Meridian Pathway Tubes (multi-branch Bladder + centripetal anti-loop splines + jump split)
         if (s.activeMeridian && s.activeMeridian !== '全部' && s.activeMeridian !== '经外奇穴') {
-          const beadGeo = new T.SphereGeometry(0.0055, 10, 10);
-          byMer.forEach((arr) => {
-            if (arr.length >= 2) {
-              const curve = new T.CatmullRomCurve3(arr);
+          const beadGeo = new T.SphereGeometry(0.0044, 10, 10);
+          const emitBranchTube = (ptsArr: T.Vector3[]) => {
+            if (ptsArr.length < 2) return;
+            // Split into contiguous anatomical segments whenever consecutive points jump > 0.28m
+            const segments: T.Vector3[][] = [];
+            let cur: T.Vector3[] = [ptsArr[0]];
+            for (let i = 1; i < ptsArr.length; i++) {
+              if (ptsArr[i].distanceTo(ptsArr[i - 1]) > 0.28) {
+                if (cur.length >= 2) segments.push(cur);
+                cur = [ptsArr[i]];
+              } else {
+                cur.push(ptsArr[i]);
+              }
+            }
+            if (cur.length >= 2) segments.push(cur);
+
+            for (const seg of segments) {
+              const curve = new T.CatmullRomCurve3(seg, false, 'centripetal', 0.5);
               const tm = new T.MeshStandardMaterial({
                 color: 0xf59e0b,
                 emissive: 0xf59e0b,
@@ -1762,9 +2008,10 @@ export class R2OverlayEngine {
                 roughness: 0.2,
               });
               this.tubeMats.push(tm);
-              this.acuGroup.add(new T.Mesh(new T.TubeGeometry(curve, Math.max(16, arr.length * 4), 0.0024, 8, false), tm));
-              for (let k = 0; k < 3; k++) {
-                const offset = k / 3;
+              this.acuGroup.add(new T.Mesh(new T.TubeGeometry(curve, Math.max(16, seg.length * 5), 0.0019, 8, false), tm));
+              const nBeads = seg.length >= 6 ? 3 : 1;
+              for (let k = 0; k < nBeads; k++) {
+                const offset = k / nBeads;
                 const bead = new T.Mesh(
                   beadGeo,
                   new T.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 })
@@ -1774,6 +2021,24 @@ export class R2OverlayEngine {
                 this.acuGroup.add(bead);
                 this.qiFlows.push({ curve, bead, offset });
               }
+            }
+          };
+
+          byMer.forEach((rawArr) => {
+            const arr = [...rawArr].sort((a, b) => a.num - b.num);
+            const isBL = arr.length > 0 && arr[0].code.startsWith('BL');
+            if (isBL) {
+              // True Bladder Meridian anatomy: Inner back line (BL1..BL40), Outer back line (BL41..BL54), Lower leg (BL40 -> BL55..BL67)
+              const bl40 = arr.find((x) => x.num === 40);
+              const inner = arr.filter((x) => x.num <= 40).map((x) => x.pos);
+              const outer = arr.filter((x) => x.num >= 41 && x.num <= 54).map((x) => x.pos);
+              const lower = arr.filter((x) => x.num >= 55).map((x) => x.pos);
+              if (bl40 && lower.length > 0) lower.unshift(bl40.pos);
+              emitBranchTube(inner);
+              emitBranchTube(outer);
+              emitBranchTube(lower);
+            } else {
+              emitBranchTube(arr.map((x) => x.pos));
             }
           });
         }

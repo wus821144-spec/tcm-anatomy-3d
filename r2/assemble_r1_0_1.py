@@ -14,9 +14,12 @@ import sys
 ATLAS_DIR = sys.argv[1] if len(sys.argv) > 1 else "/tmp/atlas-r2"
 ZH_DIR = sys.argv[2] if len(sys.argv) > 2 else "/tmp/zh-bp3d"
 
-# 1. Remove duplicate .gz model chunks (APK zip already compresses cleanly; avoids double-gzip issues in WebView)
+# 1. Remove duplicate .gz model chunks and strip female model files (Male-only high-precision edition)
 for gz in glob.glob(f"{ATLAS_DIR}/public/models/*.gz"):
     os.remove(gz)
+for fem in glob.glob(f"{ATLAS_DIR}/public/models/*female*"):
+    os.remove(fem)
+    print(f"[ok] Removed female model asset: {os.path.basename(fem)}")
 
 # 2. Cleanly tag & fix BodyParts3D / HRA FMA systems (brain ventricles, lymphatic, endocrine, ligaments, fascia)
 BRAIN_VENTRICLE_RE = re.compile(r"third ventricle|fourth ventricle|lateral ventricle|interventricular foramen", re.I)
@@ -203,11 +206,11 @@ if os.path.exists(an_p):
         at = re.sub(rf"(name|label)\s*:\s*(['\"]){re.escape(en)}\2", rf"\1:'{zh}'", at)
     open(an_p, "w", encoding="utf-8").write(at)
 
-# Update web/index.html title to Chinese Pro 4.0
+# Update web/index.html title to Chinese Pro 4.2
 idx_html = f"{ATLAS_DIR}/web/index.html"
 if os.path.exists(idx_html):
     hs = open(idx_html, "r", encoding="utf-8").read()
-    hs = re.sub(r"<title>.*?</title>", "<title>岐黄3D解剖 Pro 4.0 · 男女完整活体离线旗舰版</title>", hs, flags=re.S)
+    hs = re.sub(r"<title>.*?</title>", "<title>岐黄3D解剖 Pro 4.2 · 高精全离线三维人体与中医经穴旗舰版</title>", hs, flags=re.S)
     open(idx_html, "w", encoding="utf-8").write(hs)
 
-print(f"[ok] Assembled 岐黄3D解剖 Pro 4.0 cleanly ({len(copied)} modules, zh_dict={len(zh_map)} entries)")
+print(f"[ok] Assembled 岐黄3D解剖 Pro 4.2 cleanly ({len(copied)} modules, zh_dict={len(zh_map)} entries)")

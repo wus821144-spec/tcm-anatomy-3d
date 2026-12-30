@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 
-export type ZSystemKey = 'ligaments' | 'lymphatic' | 'nerves' | 'special' | 'female_muscles' | 'female_vessels';
+export type ZSystemKey = 'ligaments' | 'lymphatic' | 'nerves' | 'special';
 export type ZSpecialSub =
   | 'sensory'
   | 'endocrine'
@@ -14,15 +14,11 @@ export type ZSpecialSub =
   | 'membrane'
   | 'meninges'
   | 'integument'
-  | 'female_muscle'
-  | 'arterial'
-  | 'venous'
   | '';
 
 export interface ZMetaEntry {
   system: ZSystemKey;
   sub?: ZSpecialSub;
-  sexOnly?: 'male' | 'female';
   en: string;
   la: string;
   ta2: string;
@@ -62,8 +58,6 @@ export interface ZMetaFile {
     lymphatic: number;
     nerves?: number;
     special?: number;
-    female_muscles?: number;
-    female_vessels?: number;
     osteologyRef: number;
   };
   items: Record<string, ZMetaEntry>;
@@ -105,8 +99,6 @@ export interface ZAnatomyLoadResult {
   lymphGroup: THREE.Group;
   nerveGroup: THREE.Group;
   specialGroup: THREE.Group;
-  femaleMuscleGroup: THREE.Group;
-  femaleVesselGroup: THREE.Group;
   hitTargets: THREE.Object3D[];
   nerveHitTargets: THREE.Mesh[];
   catalog: ZCatalogItem[];
@@ -311,8 +303,6 @@ function labelForZSystem(sysKey: ZSystemKey, sub?: ZSpecialSub): string {
   if (sysKey === 'ligaments') return '关节韧带与滑囊';
   if (sysKey === 'lymphatic') return '淋巴系统';
   if (sysKey === 'nerves') return '周围神经与脑神经';
-  if (sysKey === 'female_muscles') return '肌肉系统（全完整女性肌群）';
-  if (sysKey === 'female_vessels') return sub === 'venous' ? '静脉系统（全完整女性）' : '动脉系统（全完整女性）';
   if (sub === 'sensory') return '耳廓与内耳迷路';
   if (sub === 'endocrine') return '内分泌腺（真实网格）';
   if (sub === 'salivary') return '唾液腺（腮腺）';
@@ -336,17 +326,11 @@ function descForZSystem(sysKey: ZSystemKey, sub: ZSpecialSub | undefined, termLa
   if (sysKey === 'nerves') {
     return `${std}源自 Z-Anatomy 周围神经/脑神经真实 3D 神经干网格，已接入 3D 进针安全雷达——针刺触及时实时预警！`;
   }
-  if (sysKey === 'female_muscles') {
-    return `${std}补齐女性模型躯干、胸腹背、颈项、上肢、手足固有肌、膈肌及盆底肌，经 7 区 A-pose 骨骼精准配准。`;
-  }
-  if (sysKey === 'female_vessels') {
-    return `${std}补齐女性模型头颈大脑动脉环、胸腹及四肢动静脉分支，与女性骨骼及脏腑空间精准对齐。`;
-  }
   if (sub === 'sensory') {
-    return `${std}补齐耳廓外耳与内耳听小骨（锤/砧/镫骨）及骨迷路结构，点击「孤立」可超微距 360° 精查。`;
+    return `${std}补齐内耳听小骨（锤/砧/镫骨）及骨迷路结构，点击「孤立」可超微距 360° 精查。`;
   }
   if (sub === 'endocrine') {
-    return `${std}源自 Z-Anatomy 真实甲状腺、甲状旁腺、肾上腺与脑垂体三维网格，与血管神经精准对齐。`;
+    return `${std}源自 Z-Anatomy 真实甲状腺与甲状旁腺三维网格，与血管神经精准对齐。`;
   }
   if (sub === 'salivary') {
     return `${std}补齐人体三大唾液腺之一的腮腺三维结构，紧邻面神经（CN VII）腮腺丛及颊车/下关穴。`;
@@ -377,7 +361,6 @@ export async function loadZAnatomyMeshes(
   zhDict: Record<string, string>,
   formatBilingual: (en: string, dict: Record<string, string>) => string,
   registerMesh: (obj: THREE.Object3D, systemKey: string, bodyCenter: THREE.Vector3, meta?: any) => void,
-  sex: 'male' | 'female' = 'male',
   regionalBoxes?: RegionalBoneBoxes,
   clippingPlanes: THREE.Plane[] = []
 ): Promise<ZAnatomyLoadResult | null> {
@@ -404,28 +387,25 @@ export async function loadZAnatomyMeshes(
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath('/draco/');
     loader.setDRACOLoader(dracoLoader);
-    let ligGltf: any, lymphGltf: any, nerveGltf: any, specialGltf: any, fMuscleGltf: any, fVesselGltf: any;
+    let ligGltf: any, lymphGltf: any, nerveGltf: any, specialGltf: any;
     try {
-      [ligGltf, lymphGltf, nerveGltf, specialGltf, fMuscleGltf, fVesselGltf] = await Promise.all([
+      [ligGltf, lymphGltf, nerveGltf, specialGltf] = await Promise.all([
         loader.loadAsync('/models/z_ligaments.glb').catch(() => null),
         loader.loadAsync('/models/z_lymphatic.glb').catch(() => null),
         loader.loadAsync('/models/z_nerves.glb').catch(() => null),
         loader.loadAsync('/models/z_special.glb').catch(() => null),
-        sex === 'female' ? loader.loadAsync('/models/z_female_muscles.glb').catch(() => null) : Promise.resolve(null),
-        sex === 'female' ? loader.loadAsync('/models/z_female_vessels.glb').catch(() => null) : Promise.resolve(null),
       ]);
     } finally {
       dracoLoader.dispose();
     }
 
-    if (!ligGltf && !lymphGltf && !nerveGltf && !specialGltf && !fMuscleGltf && !fVesselGltf) return null;
+    if (!ligGltf && !lymphGltf && !nerveGltf && !specialGltf) return null;
 
     const zCenter = new THREE.Vector3(...meta.osteoBounds.center);
     const zSize = new THREE.Vector3(...meta.osteoBounds.size);
     const tCenter = targetOsteoCoreBox.getCenter(new THREE.Vector3());
     const tSize = targetOsteoCoreBox.getSize(new THREE.Vector3());
 
-    // Use true core skeletal height (Y) and clamped X/Z so female A-pose arms never stretch torso structures
     const scaleY = tSize.y / Math.max(1e-4, zSize.y);
     const rawScaleX = tSize.x / Math.max(1e-4, zSize.x);
     const rawScaleZ = tSize.z / Math.max(1e-4, zSize.z);
@@ -464,47 +444,9 @@ export async function loadZAnatomyMeshes(
     const thoraxHalfX = thoraxBox ? Math.max(0.14, thoraxBox.getSize(new THREE.Vector3()).x * 0.49) : 0.165;
 
     const zReg = meta.regionalBounds || {};
-    const zLimb = meta.limbAnchors || {};
     const zHeadMapped = zReg.head ? mapZPoint(zReg.head.center) : null;
     const zThoraxMapped = zReg.thorax ? mapZPoint(zReg.thorax.center) : null;
     const zPelvisMapped = zReg.pelvis ? mapZPoint(zReg.pelvis.center) : null;
-
-    const buildArmPivotMatrix = (
-      zShRaw?: [number, number, number],
-      zWrRaw?: [number, number, number],
-      tSh?: THREE.Vector3,
-      tWr?: THREE.Vector3
-    ): THREE.Matrix4 | null => {
-      if (!zShRaw || !zWrRaw || !tSh || !tWr) return null;
-      const zSh = mapZPoint(zShRaw);
-      const zWr = mapZPoint(zWrRaw);
-      const zVec = zWr.clone().sub(zSh);
-      const tVec = tWr.clone().sub(tSh);
-      const zLen = zVec.length();
-      const tLen = tVec.length();
-      if (zLen < 0.15 || tLen < 0.15) return null;
-      const zDir = zVec.clone().normalize();
-      const tDir = tVec.clone().normalize();
-      const angle = zDir.angleTo(tDir);
-      if (angle > Math.PI * 0.4) return null;
-      const rotQ = new THREE.Quaternion().setFromUnitVectors(zDir, tDir);
-      const sRatio = THREE.MathUtils.clamp(tLen / zLen, 0.84, 1.16);
-      const t1 = new THREE.Matrix4().makeTranslation(-zSh.x, -zSh.y, -zSh.z);
-      const rot = new THREE.Matrix4().makeRotationFromQuaternion(rotQ);
-      const scl = new THREE.Matrix4().makeScale(sRatio, sRatio, sRatio);
-      const t2 = new THREE.Matrix4().makeTranslation(tSh.x, tSh.y, tSh.z);
-      return new THREE.Matrix4().multiplyMatrices(t2, rot).multiply(scl).multiply(t1);
-    };
-
-    const leftArmMat =
-      sex === 'female' ? buildArmPivotMatrix(zLimb.shoulderL, zLimb.wristL, regionalBoxes?.shoulderL, regionalBoxes?.wristL) : null;
-    const rightArmMat =
-      sex === 'female' ? buildArmPivotMatrix(zLimb.shoulderR, zLimb.wristR, regionalBoxes?.shoulderR, regionalBoxes?.wristR) : null;
-
-    const zHipL = zLimb.hipL ? mapZPoint(zLimb.hipL) : null;
-    const zAnkleL = zLimb.ankleL ? mapZPoint(zLimb.ankleL) : null;
-    const zHipR = zLimb.hipR ? mapZPoint(zLimb.hipR) : null;
-    const zAnkleR = zLimb.ankleR ? mapZPoint(zLimb.ankleR) : null;
 
     const clampDelta = (v: THREE.Vector3, maxAbs = 0.085) => {
       v.x = THREE.MathUtils.clamp(v.x, -maxAbs, maxAbs);
@@ -521,10 +463,6 @@ export async function loadZAnatomyMeshes(
     nerveGroup.name = 'z_nerves_group';
     const specialGroup = new THREE.Group();
     specialGroup.name = 'z_special_group';
-    const femaleMuscleGroup = new THREE.Group();
-    femaleMuscleGroup.name = 'z_female_muscles_group';
-    const femaleVesselGroup = new THREE.Group();
-    femaleVesselGroup.name = 'z_female_vessels_group';
 
     const hitTargets: THREE.Object3D[] = [];
     const nerveHitTargets: THREE.Mesh[] = [];
@@ -551,54 +489,15 @@ export async function loadZAnatomyMeshes(
           la: '',
           ta2: '',
         };
-        if (rawEntry.sexOnly && rawEntry.sexOnly !== sex) {
-          child.geometry?.dispose?.();
-          continue;
-        }
 
         targetGroup.attach(child);
 
-        // 7-Zone Regional Skeletal Registration (Head, Thorax, Pelvis, Left/Right Arm A-Pose, Left/Right Leg)
         const preBox = new THREE.Box3().setFromObject(child);
         const preC = preBox.getCenter(new THREE.Vector3());
         const relY = (preC.y - targetOsteoCoreBox.min.y) / Math.max(1e-4, tSize.y);
         const dxFromMid = preC.x - tCenter.x;
 
-        if (sex === 'female') {
-          if (relY >= 0.36 && relY <= 0.87 && Math.abs(dxFromMid) > thoraxHalfX) {
-            const armMat = dxFromMid > 0 ? leftArmMat : rightArmMat;
-            if (armMat) {
-              child.applyMatrix4(armMat);
-            }
-          } else if (relY >= 0.84 && headCenter) {
-            const ref = zHeadMapped || new THREE.Vector3(tCenter.x, preC.y, tCenter.z);
-            const delta = clampDelta(headCenter.clone().sub(ref).multiplyScalar(0.75), 0.065);
-            child.position.add(delta);
-          } else if (relY >= 0.60 && relY < 0.84 && thoraxCenter) {
-            const ref = zThoraxMapped || new THREE.Vector3(tCenter.x, thoraxCenter.y, tCenter.z);
-            const delta = clampDelta(thoraxCenter.clone().sub(ref).multiplyScalar(0.78), 0.075);
-            child.position.add(delta);
-          } else if (relY >= 0.45 && relY < 0.60 && pelvisCenter) {
-            const ref = zPelvisMapped || new THREE.Vector3(tCenter.x, pelvisCenter.y, tCenter.z);
-            const delta = clampDelta(pelvisCenter.clone().sub(ref).multiplyScalar(0.82), 0.075);
-            child.position.add(delta);
-          } else if (relY < 0.45 && Math.abs(dxFromMid) > 0.015) {
-            const isLeft = dxFromMid > 0;
-            const zH = isLeft ? zHipL : zHipR;
-            const zA = isLeft ? zAnkleL : zAnkleR;
-            const tH = isLeft ? regionalBoxes?.hipL : regionalBoxes?.hipR;
-            const tA = isLeft ? regionalBoxes?.ankleL : regionalBoxes?.ankleR;
-            if (zH && zA && tH && tA && zH.y - zA.y > 0.2) {
-              const u = THREE.MathUtils.clamp((zH.y - preC.y) / (zH.y - zA.y), 0, 1);
-              const zOnAxis = zH.clone().lerp(zA, u);
-              const tOnAxis = tH.clone().lerp(tA, u);
-              const delta = clampDelta(tOnAxis.sub(zOnAxis).multiplyScalar(0.85), 0.085);
-              child.position.add(delta);
-            }
-          }
-          child.updateMatrixWorld(true);
-        } else if (zHeadMapped && zThoraxMapped && zPelvisMapped) {
-          // Subtle micro-refinement for Male Z-depth accuracy across head/thorax/pelvis
+        if (zHeadMapped && zThoraxMapped && zPelvisMapped) {
           if (relY >= 0.85 && headCenter) {
             child.position.add(clampDelta(headCenter.clone().sub(zHeadMapped).multiplyScalar(0.45), 0.035));
             child.updateMatrixWorld(true);
@@ -626,13 +525,6 @@ export async function loadZAnatomyMeshes(
           child.material = createNerveMaterial(isGanglion, clippingPlanes);
           child.renderOrder = 5;
           nerveHitTargets.push(child);
-        } else if (sysKey === 'female_muscles') {
-          child.material = createMuscleMaterial(clippingPlanes);
-          child.renderOrder = 2;
-        } else if (sysKey === 'female_vessels') {
-          const isVein = sub === 'venous' || /\b(vein|vena|sinus)\b/i.test(cleanEn);
-          child.material = createVesselMaterial(isVein, clippingPlanes);
-          child.renderOrder = 3;
         } else {
           child.material = createSpecialMaterial(sub, clippingPlanes);
           child.renderOrder = sub === 'fascia' || sub === 'membrane' ? 1 : 3;
@@ -680,16 +572,12 @@ export async function loadZAnatomyMeshes(
     processGltf(lymphGltf, lymphGroup, 'lymphatic');
     processGltf(nerveGltf, nerveGroup, 'nerves');
     processGltf(specialGltf, specialGroup, 'special');
-    processGltf(fMuscleGltf, femaleMuscleGroup, 'female_muscles');
-    processGltf(fVesselGltf, femaleVesselGroup, 'female_vessels');
 
     return {
       ligamentGroup,
       lymphGroup,
       nerveGroup,
       specialGroup,
-      femaleMuscleGroup,
-      femaleVesselGroup,
       hitTargets,
       nerveHitTargets,
       catalog,

@@ -41,11 +41,9 @@ import { Badge } from '@/components/ui/badge';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 import AnatomyScene, { type ClippingConfig } from './scene';
 import type { CaliperMeasurement, CutOrganHit } from './r2-scene-core';
 import {
-  EDITIONS,
   SYSTEMS,
   defaultVisible,
   edition,
@@ -61,7 +59,6 @@ import {
 import { say, type Language } from './i18n';
 import { toothBySourceName } from './fdi-teeth';
 import { TOURS, QUIZ, type Tour } from './study';
-import { femaleStudySteps } from './study-female';
 import { readProgress, saveProgress } from './study-progress';
 import { TcmOverlay, type Point3D } from './tcm-panel';
 import { loadBilingualDict, formatBilingualName, matchesBilingualQuery, type BilingualMap } from './bilingual-dict';
@@ -137,8 +134,7 @@ const initialScene = (sex: Sex): SceneState => ({
 
 export default function Home() {
   const detailTitle = useRef<HTMLHeadingElement>(null);
-  const [entry] = useState(() => new URLSearchParams(location.search));
-  const [sex, setSex] = useState<Sex>(entry.get('body') === 'female' ? 'female' : 'male');
+  const sex: Sex = 'male';
   const language: Language = 'en';
   const t = (phrase: Parameters<typeof say>[1]) => say(language, phrase);
 
@@ -227,14 +223,19 @@ export default function Home() {
     desc: string;
     clinical?: string;
     isQuizHit?: boolean;
+    regionColor?: string;
+    regionIndex?: number;
   } | null>(null);
   const [extraCatalog, setExtraCatalog] = useState<any[]>([]);
   const [focusExtraId, setFocusExtraId] = useState('');
   const [bonePins, setBonePins] = useState<any[]>([]);
   const [boneQuiz, setBoneQuiz] = useState<string>('');
+  const [showRegionColors, setShowRegionColors] = useState(true);
+  const [activeRegionIndex, setActiveRegionIndex] = useState(-1);
+  const [showRegionLegend, setShowRegionLegend] = useState(true);
   const pinsRef = useRef<any[]>([]);
 
-  // Pro 4.0 Living Physiology, 8 Regional Presets, Bone O/I Maps & 16-Item Whole-Body 3D Practical Exam
+  // Pro 4.2 Living Physiology, 8 Regional Presets, Bone O/I Surface Patches & 3D Practical Exam
   const [livePhysio, setLivePhysio] = useState(false);
   const [liveBpm, setLiveBpm] = useState(72);
   const [liveBreathRate, setLiveBreathRate] = useState(14);
@@ -300,6 +301,7 @@ export default function Home() {
 
   useEffect(() => {
     pinsRef.current = bonePins;
+    setActiveRegionIndex(-1);
   }, [bonePins]);
 
   useEffect(() => {
@@ -428,11 +430,7 @@ export default function Home() {
       if (sk === 'ligaments') map.connective = (map.connective || 0) + 1;
       else if (sk === 'lymphatic') map.lymphatic = (map.lymphatic || 0) + 1;
       else if (sk === 'nerves') map.nervous = (map.nervous || 0) + 1;
-      else if (sk === 'female_muscles') map.muscular = (map.muscular || 0) + 1;
-      else if (sk === 'female_vessels') {
-        if (sub === 'venous') map.venous = (map.venous || 0) + 1;
-        else map.arterial = (map.arterial || 0) + 1;
-      } else if (sk === 'special') {
+      else if (sk === 'special') {
         if (sub === 'sensory') map.sensory = (map.sensory || 0) + 1;
         else if (sub === 'endocrine') map.endocrine = (map.endocrine || 0) + 1;
         else if (sub === 'fascia') map.connective = (map.connective || 0) + 1;
@@ -469,7 +467,7 @@ export default function Home() {
   const extraMuscleClinical = useMemo(
     () =>
       extraInfo &&
-      (extraInfo.sysKey === 'female_muscles' || extraInfo.sub === 'facial_muscle' || extraInfo.sub === 'mastication')
+      (extraInfo.sub === 'facial_muscle' || extraInfo.sub === 'mastication')
         ? lookupMuscleClinical(extraInfo.en || extraInfo.name, extraInfo.name)
         : null,
     [extraInfo]
@@ -527,8 +525,6 @@ export default function Home() {
       else if (sk === 'endocrine') vis = anyVis && sysOn('endocrine') && peelLevel < 5;
       else if (sk === 'ligaments') vis = (showLigaments || (anyVis && sysOn('connective'))) && peelLevel < 5;
       else if (sk === 'nerves') vis = anyVis && sysOn('nervous') && peelLevel < 4;
-      else if (sk === 'female_muscles') vis = anyVis && sysOn('muscular') && peelLevel < 2;
-      else if (sk === 'female_vessels') vis = anyVis && (sub === 'venous' ? sysOn('venous') : sysOn('arterial')) && peelLevel < 3;
       else if (sk === 'special') {
         if (sub === 'sensory') vis = anyVis && sysOn('sensory') && peelLevel < 4;
         else if (sub === 'endocrine') vis = anyVis && sysOn('endocrine') && peelLevel < 5;
@@ -906,11 +902,10 @@ export default function Home() {
     () => new Map(atlas?.concepts.flatMap((c) => [[c.name.toLowerCase(), c], [c.id.toLowerCase(), c]] as const).reverse()),
     [atlas]
   );
-  const femaleStep = (tour: Tour, index: number) => (sex === 'female' ? femaleStudySteps[tour.id]?.[index] : undefined);
-  const stepFor = (tour: Tour, index: number) => femaleStep(tour, index) ?? tour.steps[index];
+  const stepFor = (tour: Tour, index: number) => tour.steps[index];
   const tours = useMemo(
-    () => (sex === 'female' ? TOURS : TOURS.map((tour) => ({ ...tour, steps: tour.steps.filter((st) => !st.femaleOnly) }))),
-    [sex]
+    () => TOURS.map((tour) => ({ ...tour, steps: tour.steps.filter((st) => !st.femaleOnly) })),
+    []
   );
   const availableTours = tours.filter((tour) =>
     tour.steps.every((_, idx) => studyConcepts.has(stepFor(tour, idx).concept.toLowerCase()))
@@ -1023,6 +1018,9 @@ export default function Home() {
             zhDict,
             boneQuizMode: !!boneQuiz,
             boneQuizTarget: boneQuiz,
+            showRegionColors,
+            activeRegionIndex,
+            selectedConceptName: chosen?.name || '',
             focusExtraId,
             onAcupointTap: (pt: Point3D) => {
               setTappedPoint3D(pt);
@@ -1030,6 +1028,7 @@ export default function Home() {
               if (pt.angle) setNeedleAngle(pt.angle);
             },
             onBonePinsLoaded: (pins: any[]) => setBonePins(pins),
+            onActiveRegionChange: (idx: number) => setActiveRegionIndex(idx),
             onExtraCatalog: (list: any[]) => setExtraCatalog(list),
             onExtraTap: (info: any) => {
               setExtraInfo(info);
@@ -1101,7 +1100,7 @@ export default function Home() {
 
       {!arMode && <div className="vignette" />}
 
-      {/* Header Identity & Sex Switcher */}
+      {/* Header Identity */}
       <header className="identity">
         <div className="eyebrow">
           <span className="status-dot" /> {t('eyebrow')}
@@ -1109,25 +1108,11 @@ export default function Home() {
         <h1>
           {t('title')}
           <Badge variant="outline" className="edition">
-            PRO 4.0
+            PRO 4.2
           </Badge>
         </h1>
         <div className="identity-meta">
-          {atlas ? (atlas.parts.length + extraCatalog.length).toLocaleString('en') : '—'} {t('pieces')} <span>·</span> 全离线双性别
-        </div>
-        <div className="anatomy-choice">
-          <Select value={sex} onValueChange={(value) => setSex(value as Sex)}>
-            <SelectTrigger aria-label={t('referenceBodyLabel')}>
-              <span>{sex === 'female' ? '成年女性标准体' : '成年男性标准体'}</span>
-            </SelectTrigger>
-            <SelectContent className="anatomy-choice-menu">
-              {EDITIONS.map((e) => (
-                <SelectItem key={e.sex} value={e.sex}>
-                  {e.sex === 'female' ? '成年女性标准体 (完整版)' : '成年男性标准体 (BP3D)'}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {atlas ? (atlas.parts.length + extraCatalog.length).toLocaleString('en') : '—'} {t('pieces')} <span>·</span> 全离线高精三维解剖
         </div>
       </header>
 
@@ -1420,8 +1405,7 @@ export default function Home() {
                       if (sysKey === 'nerves' || sub === 'meninges' || it.system.includes('神经') || it.system.includes('脑膜')) needSys.push('nervous');
                       if (sub === 'sensory' || it.system.includes('耳')) needSys.push('sensory');
                       if (sub === 'endocrine' || it.system.includes('内分泌')) needSys.push('endocrine');
-                      if (sysKey === 'female_muscles' || sub === 'facial_muscle' || sub === 'mastication' || it.system.includes('肌')) needSys.push('muscular');
-                      if (sysKey === 'female_vessels') needSys.push(sub === 'venous' ? 'venous' : 'arterial');
+                      if (sub === 'facial_muscle' || sub === 'mastication' || it.system.includes('肌')) needSys.push('muscular');
                       if (sub === 'salivary' || (sub === 'membrane' && !en.includes('pleura'))) needSys.push('digestive');
                       if (sub === 'membrane' && en.includes('pleura')) needSys.push('respiratory');
                       if (sub === 'integument') needSys.push('integumentary');
@@ -2121,49 +2105,122 @@ export default function Home() {
           </div>
         )}
 
-        {/* Isolated Bone 3D Landmark Quiz & Red/Blue Origin-Insertion Attachment Map Bar */}
-        {state.isolate && selectedParts.length > 0 && (
-          <div className="bone-quiz-bar glass">
-            <button
-              type="button"
-              className={`tcm-theme-pill ${showBoneAttachments ? 'active' : ''}`}
-              onClick={() => setShowBoneAttachments((v) => !v)}
-              title="在孤立骨骼表面显示红色起点 / 蓝色止点 3D 附着贴标"
-            >
-              🔴🔵 肌起止点贴标 {showBoneAttachments ? '开' : '关'}
-            </button>
-            {bonePins.length > 0 &&
-              (!boneQuiz ? (
+        {/* Isolated Part Multi-Color Regional Surface Painting Bar & Interactive Color Legend */}
+        {((state.isolate && selectedParts.length > 0) || !!isolatedExtraId) && (
+          <>
+            <div className="bone-quiz-bar glass">
+              {bonePins.length > 0 && (
                 <button
                   type="button"
-                  className="tcm-action-btn"
-                  style={{ borderRadius: 999, padding: '5px 14px' }}
-                  onClick={() => {
-                    const p = bonePins[Math.floor(Math.random() * bonePins.length)];
-                    setBoneQuiz(p?.name || '');
-                  }}
+                  className={`tcm-theme-pill ${showRegionColors ? 'active' : ''}`}
+                  onClick={() => setShowRegionColors((v) => !v)}
+                  title="在孤立器官/骨骼表面以不同颜色直接分区着色标记"
                 >
-                  🎯 骨标测验 ({bonePins.length})
+                  🎨 局部色块 {showRegionColors ? '开' : '关'}
                 </button>
-              ) : (
-                <>
-                  <span style={{ fontSize: 12.5, fontWeight: 700 }}>请在 3D 骨骼上点出：【{boneQuiz}】</span>
+              )}
+              {state.isolate && selectedParts.length > 0 && selectedParts[0]?.system === 'skeletal' && (
+                <button
+                  type="button"
+                  className={`tcm-theme-pill ${showBoneAttachments ? 'active' : ''}`}
+                  onClick={() => setShowBoneAttachments((v) => !v)}
+                  title="在孤立骨骼表面贴合显示红色起点 / 蓝色止点附着面"
+                >
+                  🔴🔵 肌起止面 {showBoneAttachments ? '开' : '关'}
+                </button>
+              )}
+              {bonePins.length > 0 && showRegionColors && !boneQuiz && (
+                <button
+                  type="button"
+                  className={`tcm-theme-pill ${showRegionLegend ? 'active' : ''}`}
+                  onClick={() => setShowRegionLegend((v) => !v)}
+                >
+                  色块图例 {showRegionLegend ? '▾' : '▸'}
+                </button>
+              )}
+              {bonePins.length > 0 &&
+                (!boneQuiz ? (
                   <button
                     type="button"
-                    className="tcm-theme-pill active"
+                    className="tcm-action-btn"
+                    style={{ borderRadius: 999, padding: '5px 14px' }}
                     onClick={() => {
+                      setShowRegionColors(true);
+                      setActiveRegionIndex(-1);
                       const p = bonePins[Math.floor(Math.random() * bonePins.length)];
                       setBoneQuiz(p?.name || '');
                     }}
                   >
-                    换一题
+                    🎯 分区测验 ({bonePins.length})
                   </button>
-                  <button type="button" className="tcm-theme-pill" onClick={() => setBoneQuiz('')}>
-                    退出
-                  </button>
-                </>
-              ))}
-          </div>
+                ) : (
+                  <>
+                    <span style={{ fontSize: 12.5, fontWeight: 700 }}>请在 3D 彩色分区上点选：【{boneQuiz}】</span>
+                    <button
+                      type="button"
+                      className="tcm-theme-pill active"
+                      onClick={() => {
+                        setActiveRegionIndex(-1);
+                        const p = bonePins[Math.floor(Math.random() * bonePins.length)];
+                        setBoneQuiz(p?.name || '');
+                      }}
+                    >
+                      换一题
+                    </button>
+                    <button
+                      type="button"
+                      className="tcm-theme-pill"
+                      onClick={() => {
+                        setBoneQuiz('');
+                        setActiveRegionIndex(-1);
+                      }}
+                    >
+                      退出
+                    </button>
+                  </>
+                ))}
+            </div>
+            {showRegionColors && showRegionLegend && bonePins.length > 0 && !boneQuiz && (
+              <div className="region-legend-strip glass" role="list" aria-label="局部多色解剖分区图例">
+                {bonePins.map((rg: any, idx: number) => {
+                  const hex = `#${Number(rg.color || 0x38bdf8).toString(16).padStart(6, '0')}`;
+                  const active = activeRegionIndex === idx;
+                  return (
+                    <button
+                      key={`${rg.name}-${idx}`}
+                      type="button"
+                      className={`region-chip ${active ? 'active' : ''}`}
+                      onClick={() => {
+                        if (active) {
+                          setActiveRegionIndex(-1);
+                          setExtraInfo(null);
+                        } else {
+                          setActiveRegionIndex(idx);
+                          const zhBase =
+                            selectedParts[0]?.name
+                              ? formatBilingualName(selectedParts[0].name, zhDict).split(' · ')[0]
+                              : '当前孤立结构';
+                          setExtraInfo({
+                            name: rg.name,
+                            en: '',
+                            regionColor: hex,
+                            regionIndex: idx,
+                            system: `${zhBase} · 局部色块分区`,
+                            desc: rg.desc || '点击模型表面任意色块即可交互高亮查看解剖详解。',
+                            clinical: '支持直接点击 3D 表面彩色区域或图例色块联动高亮。',
+                          });
+                        }
+                      }}
+                      title={rg.desc}
+                    >
+                      <span className="region-swatch" style={{ background: hex }} />
+                      <span>{rg.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
 
         {/* 3D Two-Point Free Distance Caliper HUD Bar */}
@@ -2506,7 +2563,7 @@ export default function Home() {
         </Button>
       </nav>
 
-      {/* Single Unified Floating Card for Bone Pins / Z-Anatomy Nerves, Ligaments, Lymph & Special Organs */}
+      {/* Single Unified Floating Card for Multi-Color Part Regions / Z-Anatomy Structures */}
       {extraInfo && (
         <div className="extra-landmark-card glass">
           <button
@@ -2515,6 +2572,7 @@ export default function Home() {
             onClick={() => {
               if (isolatedExtraId && isolatedExtraId === extraInfo.id) setIsolatedExtraId('');
               setFocusExtraId('');
+              setActiveRegionIndex(-1);
               setExtraInfo(null);
             }}
             style={{ position: 'absolute', top: 10, right: 10, width: 28, height: 28 }}
@@ -2522,7 +2580,22 @@ export default function Home() {
             <X size={15} />
           </button>
           <div className="tcm-eyebrow">{extraInfo.system}</div>
-          <div style={{ fontSize: 17, fontWeight: 700, marginTop: 2, paddingRight: 30 }}>{extraInfo.name}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 17, fontWeight: 700, marginTop: 2, paddingRight: 30 }}>
+            {extraInfo.regionColor && (
+              <span
+                style={{
+                  width: 13,
+                  height: 13,
+                  borderRadius: 4,
+                  background: extraInfo.regionColor,
+                  boxShadow: `0 0 10px ${extraInfo.regionColor}`,
+                  border: '1.5px solid rgba(255,255,255,0.75)',
+                  flexShrink: 0,
+                }}
+              />
+            )}
+            <span>{extraInfo.name}</span>
+          </div>
           {extraInfo.en && <div style={{ fontSize: 11.5, color: 'var(--accent-hex)', marginTop: 2 }}>{extraInfo.en}</div>}
           <div style={{ marginTop: 8, fontSize: 12.5, lineHeight: 1.5, opacity: 0.92 }}>{extraInfo.desc}</div>
           {extraInfo.clinical && (
@@ -2684,9 +2757,7 @@ export default function Home() {
                 ? t('inventory')
                 : state.explode > 0.05
                 ? t('separated')
-                : sex === 'female'
-                  ? '成年女性 · 3D 中西医解剖图谱'
-                  : '成年男性 · 3D 中西医解剖图谱'}
+                : '标准人体 · 3D 中西医解剖图谱'}
         </span>
         <span className="caption-line" />
       </div>
@@ -2763,7 +2834,7 @@ export default function Home() {
           <div>
             <strong>{t('preparing')}</strong>
             <span>
-              {progress}% · {t('loadingBody')} {sex === 'female' ? '女性' : '男性'} {t('reference')}
+              {progress}% · {t('loadingBody')} 标准人体 {t('reference')}
             </span>
             <div className="loading-track">
               <i style={{ width: `${progress}%` }} />
@@ -3007,15 +3078,15 @@ export default function Home() {
           <div className="eyebrow">{t('sourceScope')}</div>
           <SheetTitle className="structure-title">{t('aboutTitle')}</SheetTitle>
           <SheetDescription>
-            {t('aboutIntro')} {sex === 'female' ? '女性' : '男性'} {t('aboutIntroFrom')} {source.dataset}。
+            {t('aboutIntro')} 标准人体 {t('aboutIntroFrom')} {source.dataset}。
           </SheetDescription>
           <div className="about-copy">
             <p>{t('shared')}</p>
             <p>{t('caveat')}</p>
             <h3>{t('sourceHeading')}</h3>
             <p>
-              • BodyParts3D 4.0 (CC BY 4.0) & NIH HuBMAP Human Reference Atlas (CC BY 4.0)
-              <br />• Z-Anatomy 1,905 项真实三维精细网格（511韧带、235周围神经与12对脑神经、152淋巴结与胸导管、157内耳/外耳廓/甲状腺/肾上腺/垂体/咀嚼肌/腮腺/扁桃体/胸膜/大网膜/脑脊膜/甲板/深筋膜，以及女性专属342全身肌肉与508全套血管，7区女性A-pose骨骼配准）(CC BY-SA 4.0)
+              • BodyParts3D 4.0 高精度标准三维人体模型 (2,238 个独立解剖网格，CC BY 4.0)
+              <br />• Z-Anatomy 1,050+ 项真实三维精细网格（511 韧带、235 周围神经与 12 对脑神经、152 淋巴结与胸导管、内耳/甲状腺/咀嚼肌/腮腺/扁桃体/胸膜/大网膜/脑脊膜/甲板/深筋膜）(CC BY-SA 4.0)
               <br />• 24 张横/矢/冠三平面正常人体高分辨真实 CT 热点图谱 — Mikael Häggström MD (CC0 Public Domain)
               <br />• 《格氏解剖学》Gray&apos;s Anatomy 20th Ed. (1918, Public Domain)
               <br />• 清代《古今图书集成·博物汇编·艺术典·医部汇考》(1726, Public Domain)
@@ -3098,7 +3169,7 @@ export default function Home() {
             id: `bm_${Date.now()}`,
             title,
             createdAt: Date.now(),
-            sex,
+            sex: 'male',
             visible: state.visible,
             hiddenIds,
             fadedIds,
@@ -3121,12 +3192,7 @@ export default function Home() {
           });
         }}
         onApplyBookmark={(bm: StudyBookmark) => {
-          if (bm.sex !== sex) {
-            pendingBookmarkRef.current = bm;
-            setSex(bm.sex);
-          } else {
-            applyBookmarkNow(bm);
-          }
+          applyBookmarkNow(bm);
         }}
       />
     </main>

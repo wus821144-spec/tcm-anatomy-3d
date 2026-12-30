@@ -1402,6 +1402,7 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
 }
 .top-hud-stack > .linked-banner,
 .top-hud-stack > .bone-quiz-bar,
+.top-hud-stack > .region-legend-strip,
 .top-hud-stack > .caliper-hud-bar,
 .top-hud-stack > .internal-meridian-banner,
 .top-hud-stack > .live-hud-bar {
@@ -1410,6 +1411,62 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
   left: auto !important;
   transform: none !important;
   max-width: 100%;
+}
+
+/* Pro 4.2 Multi-Color Regional Surface Legend Strip */
+.region-legend-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  max-width: min(94vw, 680px);
+  max-height: 92px;
+  overflow-y: auto;
+  border-color: var(--accent-border) !important;
+}
+.region-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.56);
+  color: rgba(241, 245, 249, 0.94);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+  white-space: nowrap;
+}
+.region-chip:hover {
+  border-color: rgba(255, 255, 255, 0.55);
+  transform: translateY(-1px);
+}
+.region-chip.active {
+  background: rgba(30, 41, 59, 0.94);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.26);
+}
+.region-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+}
+:root[data-surface-theme='light'] .region-chip {
+  background: rgba(255, 255, 255, 0.82);
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.16);
+}
+:root[data-surface-theme='light'] .region-chip.active {
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: #0f172a;
 }
 
 /* Pro 4.0 Live Physiology / Kinesiology / Regional / Quiz Panel Styles */
@@ -1543,13 +1600,19 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
     max-width: none !important;
   }
   .selection-action-bar {
-    bottom: calc(114px + env(safe-area-inset-bottom)) !important;
-    max-width: calc(100vw - 20px) !important;
+    bottom: calc(156px + env(safe-area-inset-bottom)) !important;
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 18px) !important;
+    padding: 7px 10px !important;
+  }
+  .sel-bar-actions {
+    flex-wrap: wrap !important;
+    justify-content: flex-start;
   }
   .extra-landmark-card {
-    bottom: calc(114px + env(safe-area-inset-bottom)) !important;
+    bottom: calc(156px + env(safe-area-inset-bottom)) !important;
     width: calc(100vw - 20px) !important;
-    max-height: 36dvh !important;
+    max-height: 34dvh !important;
   }
   .bone-quiz-bar {
     white-space: normal !important;
@@ -1568,7 +1631,7 @@ input, textarea { -webkit-user-select: text !important; user-select: text !impor
 .identity select, .identity button, .anatomy-choice,
 .bottom-dock, .bottom-dock *,
 .layers-panel, .detail-sheet, .search-panel, .about-sheet, .clip-panel, .study-panel,
-.selection-action-bar, .needle-radar-card, .extra-landmark-card, .bone-quiz-bar,
+.selection-action-bar, .needle-radar-card, .extra-landmark-card, .bone-quiz-bar, .region-legend-strip,
 .linked-banner, .caliper-hud-bar, .books-lightbox,
 .ar-hud-bar, .pin-popover, .internal-meridian-banner, .flash-toast, .live-hud-bar, .draw-toolbar {
   pointer-events: auto !important;

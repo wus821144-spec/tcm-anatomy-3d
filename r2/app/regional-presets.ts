@@ -64,7 +64,7 @@ export const REGIONAL_PRESETS: RegionalPreset[] = [
     showLigaments: true,
     targetYRatio: 0.49,
     cameraOffset: [0.26, 0.08, 0.88],
-    keyStructures: ['膀胱', '子宫/前列腺', '肛提肌', '骶丛', '髂内动脉'],
+    keyStructures: ['膀胱', '前列腺', '精囊', '肛提肌', '骶丛', '髂内动脉'],
     tcmPoints: ['次髎', '中极', '秩边', '环跳', '会阴'],
   },
   {

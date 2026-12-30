@@ -1651,6 +1651,7 @@ export function buildFullLigamentSystem(
     transparent: true,
     opacity: 0,
     depthWrite: false,
+    colorWrite: false,
   });
 
   const toWorld = (pt: [number, number, number], spec: LigamentSpec): T.Vector3 => {

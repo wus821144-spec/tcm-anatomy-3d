@@ -355,6 +355,7 @@ export function buildFullLymphaticSystem(
     transparent: true,
     opacity: 0,
     depthWrite: false,
+    colorWrite: false,
   });
 
   const metaMap = new Map<string, ExtraAnatMeta>();
