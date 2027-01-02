@@ -200,54 +200,89 @@ export default function AnatomyScene({ atlas, state, onSelect, onProgress, onErr
     fillLight.position.set(0.2, -1.6, 2.5);
     scene.add(fillLight);
 
-    // Pedestal & concentric measurement rings
-    const groundMat = new T.MeshStandardMaterial({ color: 0x05070b, roughness: 0.96 });
-    const ground = new T.Mesh(new T.CircleGeometry(30, 96), groundMat);
+    // Soft radial-faded studio floor contact shadow (eliminates harsh 30m horizon edge) + refined pedestal
+    const makeFloorShadowTex = (rgb: string, peakAlpha: number) => {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const g = c.getContext('2d');
+      if (g) {
+        const grad = g.createRadialGradient(128, 128, 14, 128, 128, 126);
+        grad.addColorStop(0, `rgba(${rgb}, ${peakAlpha})`);
+        grad.addColorStop(0.42, `rgba(${rgb}, ${(peakAlpha * 0.48).toFixed(3)})`);
+        grad.addColorStop(0.75, `rgba(${rgb}, ${(peakAlpha * 0.12).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${rgb}, 0)`);
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 256, 256);
+      }
+      const tex = new T.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    };
+    const darkFloorTex = makeFloorShadowTex('2, 6, 14', 0.72);
+    const lightFloorTex = makeFloorShadowTex('15, 23, 42', 0.18);
+    const groundMat = new T.MeshBasicMaterial({
+      map: darkFloorTex,
+      transparent: true,
+      depthWrite: false,
+    });
+    const ground = new T.Mesh(new T.CircleGeometry(1.95, 72), groundMat);
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.019;
+    ground.position.y = -0.022;
     scene.add(ground);
 
-    const platMat = new T.MeshStandardMaterial({ color: 0x0b101b, metalness: 0.2, roughness: 0.58 });
-    const platform = new T.Mesh(new T.CylinderGeometry(0.68, 0.72, 0.028, 100), platMat);
-    platform.position.y = -0.016;
+    const platMat = new T.MeshStandardMaterial({ color: 0x0d1422, metalness: 0.28, roughness: 0.52 });
+    const platform = new T.Mesh(new T.CylinderGeometry(0.62, 0.66, 0.022, 96), platMat);
+    platform.position.y = -0.013;
     scene.add(platform);
 
-    const ringMat = new T.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.45, side: T.DoubleSide });
-    const ring = new T.Mesh(new T.RingGeometry(0.625, 0.631, 128), ringMat);
+    const ringMat = new T.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.34, side: T.DoubleSide });
+    const ring = new T.Mesh(new T.RingGeometry(0.575, 0.580, 128), ringMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.001;
     scene.add(ring);
 
-    const innerRingMat = new T.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.22, side: T.DoubleSide });
-    const innerRing = new T.Mesh(new T.RingGeometry(0.54, 0.543, 128), innerRingMat);
+    const innerRingMat = new T.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.16, side: T.DoubleSide });
+    const innerRing = new T.Mesh(new T.RingGeometry(0.48, 0.483, 128), innerRingMat);
     innerRing.rotation.x = -Math.PI / 2;
     innerRing.position.y = 0.001;
     scene.add(innerRing);
 
     const applySceneTheme = (theme: 'dark' | 'light', arActive: boolean) => {
+      // Transparent WebGL clearColor lets the smooth CSS radial studio cyclorama show seamlessly behind the figure
+      renderer.setClearColor(0x000000, 0);
+      ground.visible = !arActive;
+      platform.visible = !arActive;
+      ring.visible = !arActive;
+      innerRing.visible = !arActive;
       if (arActive) {
-        renderer.setClearColor(0x000000, 0);
         renderer.toneMappingExposure = 1.2;
         hemi.color.set(0xffffff);
         hemi.groundColor.set(0x475569);
       } else if (theme === 'light') {
-        renderer.setClearColor('#eef2f6', 1);
         renderer.toneMappingExposure = 1.08;
-        groundMat.color.set('#dce4ee');
-        platMat.color.set('#f8fafc');
+        groundMat.map = lightFloorTex;
+        groundMat.needsUpdate = true;
+        platMat.color.set('#f4f7fb');
+        platMat.metalness = 0.08;
+        platMat.roughness = 0.62;
         ringMat.color.set('#0f766e');
-        ringMat.opacity = 0.35;
-        innerRingMat.color.set('#0284c7');
+        ringMat.opacity = 0.28;
+        innerRingMat.color.set('#64748b');
+        innerRingMat.opacity = 0.16;
         hemi.color.set(0xffffff);
         hemi.groundColor.set(0x94a3b8);
       } else {
-        renderer.setClearColor('#05080f', 1);
         renderer.toneMappingExposure = 1.18;
-        groundMat.color.set('#05080f');
-        platMat.color.set('#0b111e');
+        groundMat.map = darkFloorTex;
+        groundMat.needsUpdate = true;
+        platMat.color.set('#0e1524');
+        platMat.metalness = 0.28;
+        platMat.roughness = 0.52;
         ringMat.color.set('#10b981');
-        ringMat.opacity = 0.45;
-        innerRingMat.color.set('#38bdf8');
+        ringMat.opacity = 0.34;
+        innerRingMat.color.set('#94a3b8');
+        innerRingMat.opacity = 0.16;
         hemi.color.set(0xf8fafc);
         hemi.groundColor.set(0x1e293b);
       }
@@ -1248,6 +1283,8 @@ gl_FragColor.rgb += mix(vec3(0.10, 0.14, 0.18), vec3(0.25, 0.92, 0.85), partFlag
       r2Engine.dispose();
       muscleBump.dispose();
       boneBump.dispose();
+      darkFloorTex.dispose();
+      lightFloorTex.dispose();
       controls.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());

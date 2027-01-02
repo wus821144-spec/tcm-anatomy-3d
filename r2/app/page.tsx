@@ -1114,7 +1114,8 @@ export default function Home() {
       {/* Header Identity */}
       <header className="identity">
         <div className="eyebrow">
-          <span className="status-dot" /> {t('eyebrow')}
+          <span className="brand-rule" aria-hidden="true" />
+          <span>{t('eyebrow')}</span>
         </div>
         <h1>
           {t('title')}
@@ -1123,12 +1124,12 @@ export default function Home() {
           </Badge>
         </h1>
         <div className="identity-meta">
-          {atlas ? (atlas.parts.length + extraCatalog.length).toLocaleString('en') : '—'} {t('pieces')} <span>·</span> 全离线高精三维解剖
+          <strong>{atlas ? (atlas.parts.length + extraCatalog.length).toLocaleString('en') : '—'}</strong> {t('pieces')} <span>·</span> 全离线高精三维解剖
         </div>
       </header>
 
       {/* Top Action Bar */}
-      <nav className="top-actions" aria-label={t('explorerPanels')}>
+      <nav className="top-actions glass" aria-label={t('explorerPanels')}>
         <Button variant="ghost" className={panel === 'search' ? 'active' : ''} onClick={() => openPanel('search')}>
           <Search size={17} />
           <span>{t('findStructure')}</span>
@@ -2756,24 +2757,24 @@ export default function Home() {
         </div>
       )}
 
-      {/* Scene Caption */}
-      <div className="scene-caption">
-        <span className="caption-line" />
-        <span>
-          {isolatedExtraId && extraInfo
-            ? `孤立精查 · ${extraInfo.name}`
-            : state.isolate
-              ? chosen
-                ? formatBilingualName(chosen.name, zhDict)
-                : t('selectedStructure')
-              : state.explode > 0.95
-                ? t('inventory')
-                : state.explode > 0.05
-                ? t('separated')
-                : '标准人体 · 3D 中西医解剖图谱'}
-        </span>
-        <span className="caption-line" />
-      </div>
+      {/* Scene Caption — shown only when isolating or exploding to keep idle 3D figure unobstructed */}
+      {((isolatedExtraId && extraInfo) || state.isolate || state.explode > 0.05) && (
+        <div className="scene-caption glass">
+          <span className="caption-line" />
+          <span>
+            {isolatedExtraId && extraInfo
+              ? `孤立精查 · ${extraInfo.name}`
+              : state.isolate
+                ? chosen
+                  ? formatBilingualName(chosen.name, zhDict)
+                  : t('selectedStructure')
+                : state.explode > 0.95
+                  ? t('inventory')
+                  : t('separated')}
+          </span>
+          <span className="caption-line" />
+        </div>
+      )}
 
       {/* Bottom Dock */}
       <div className="bottom-dock glass">
