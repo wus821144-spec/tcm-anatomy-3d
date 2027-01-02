@@ -71,7 +71,18 @@ const ANATOMY_ROOT_ZH: Array<[RegExp, string]> = [
   [/\bcorrugator\s+supercilii\b/i, '皱眉肌'],
   [/\bfrontalis\b/i, '额肌'],
   [/\bnasalis\b/i, '鼻肌'],
-  [/\bbuccinator\b/i, '颊肌'],
+  [/\bbuc+inator\b/i, '颊肌'],
+  [/\bfalx\s+cerebri\b/i, '大脑镰'],
+  [/\btentorium\s+cerebelli\b/i, '小脑幕'],
+  [/\bspinal\s+dura\b/i, '硬脊膜'],
+  [/\bgreater\s+omentum\b/i, '大网膜'],
+  [/\bparotid\s+gland\b/i, '腮腺'],
+  [/\bpalatine\s+tonsil\b/i, '腭扁桃体'],
+  [/\bthoracic\s+duct\b/i, '胸导管'],
+  [/\bcisterna\s+chyli\b/i, '乳糜池'],
+  [/\bcauda\s+equina\b/i, '马尾神经'],
+  [/\bcoraco[\s-]?acromial\b/i, '喙肩'],
+  [/\bcruciate\b/i, '交叉'],
   [/\btendon\s+sheath\b/i, '腱鞘'],
   [/\bbroad\s+ligament\b/i, '阔韧带'],
   [/\bround\s+ligament\b/i, '圆韧带'],
@@ -172,10 +183,14 @@ const ANATOMY_ROOT_ZH: Array<[RegExp, string]> = [
   [/\bsupinator\b/i, '旋后肌'],
   [/\bdiaphragm\b/i, '膈肌'],
   [/\bintercostal\b/i, '肋间'],
-  [/\bfrontal\b/i, '额骨'],
-  [/\bparietal\b/i, '顶骨'],
-  [/\boccipital\b/i, '枕骨'],
-  [/\btemporal\b/i, '颞骨'],
+  [/\bfrontal\s+bone\b/i, '额骨'],
+  [/\bparietal\s+bone\b/i, '顶骨'],
+  [/\boccipital\s+bone\b/i, '枕骨'],
+  [/\btemporal\s+bone\b/i, '颞骨'],
+  [/\bfrontal\b/i, '额'],
+  [/\bparietal\b/i, '顶'],
+  [/\boccipital\b/i, '枕'],
+  [/\btemporal\b/i, '颞'],
   [/\bsphenoid\b/i, '蝶骨'],
   [/\bethmoid\b/i, '筛骨'],
   [/\bzygomatic\b/i, '颧骨'],
@@ -252,7 +267,9 @@ const ANATOMY_ROOT_ZH: Array<[RegExp, string]> = [
   [/\bvagus\b/i, '迷走'],
   [/\bphrenic\b/i, '膈'],
   [/\bcarotid\b/i, '颈'],
-  [/\bjugular\b/i, '颈内/外'],
+  [/\binternal\s+jugular\b/i, '颈内静脉'],
+  [/\bexternal\s+jugular\b/i, '颈外静脉'],
+  [/\bjugular\b/i, '颈静脉'],
   [/\bsubclavian\b/i, '锁骨下'],
   [/\brenal\b/i, '肾'],
   [/\bhepatic\b/i, '肝'],
@@ -272,12 +289,15 @@ const ANATOMY_ROOT_ZH: Array<[RegExp, string]> = [
   [/\bthenar\b/i, '大鱼际'],
   [/\bhypothenar\b/i, '小鱼际'],
   [/\blumbrical\b/i, '蚓状肌'],
-  [/\binterosseous\b/i, '骨间肌'],
+  [/\binterosseous\b/i, '骨间'],
   [/\bsympathetic\b/i, '交感'],
   [/\bbursa\b/i, '滑囊'],
   // Generic Anatomical Structure Suffixes (ALWAYS LAST so modifiers precede the noun!)
+  [/\blymph\s+nodes?\b/i, '淋巴结'],
+  [/\bnodes?\b/i, '淋巴结'],
   [/\bgangli(on|a)\b/i, '神经节'],
   [/\bplexus\b/i, '丛'],
+  [/\bmembrane\b/i, '膜'],
   [/\bmuscle\b/i, '肌'],
   [/\bartery\b/i, '动脉'],
   [/\bvein\b/i, '静脉'],
@@ -304,6 +324,24 @@ export async function loadBilingualDict(): Promise<BilingualMap> {
 
 const DIRECTION_ONLY_RE = /^(男性|女性|左|右|前|后|上|下|内侧|外侧|浅|深|近端|远端|第[1-5])+$/;
 
+function lookupDictCore(cleaned: string, dict: BilingualMap): string {
+  if (!cleaned) return '';
+  if (dict[cleaned]) return dict[cleaned];
+  const unparen = cleaned.replace(/^\((.+)\)$/, '$1').trim();
+  if (unparen !== cleaned && dict[unparen]) return dict[unparen];
+  // Handle leading Left / Right anatomical side prefix cleanly against unpaired dictionary keys
+  const lr = unparen.match(/^(left|right)\s+(.+)$/i);
+  if (lr) {
+    const sideZh = lr[1].toLowerCase() === 'left' ? '左' : '右';
+    const base = lr[2].replace(/^\((.+)\)$/, '$1').trim();
+    const hit = dict[base];
+    if (hit) {
+      return hit.startsWith(sideZh) ? hit : `${sideZh}${hit}`;
+    }
+  }
+  return '';
+}
+
 export function lookupZhName(enName: string, dict: BilingualMap): string {
   if (!enName) return '';
   const raw = enName.trim();
@@ -315,7 +353,8 @@ export function lookupZhName(enName: string, dict: BilingualMap): string {
     .replace(/[_-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  if (dict[cleaned]) return dict[cleaned];
+  const exactHit = lookupDictCore(cleaned, dict);
+  if (exactHit) return exactHit;
 
   const normalized = raw.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
   const parts: string[] = [];
@@ -324,7 +363,7 @@ export function lookupZhName(enName: string, dict: BilingualMap): string {
   let remaining = normalized;
   for (const [pattern, zh] of ANATOMY_ROOT_ZH) {
     if (pattern.source.startsWith('^vh_')) continue;
-    if (pattern.test(remaining) && (pattern.test(normalized) && !parts.includes(zh))) {
+    if (pattern.test(remaining) && pattern.test(normalized) && !parts.includes(zh)) {
       parts.push(zh);
       remaining = remaining.replace(new RegExp(pattern.source, 'ig'), ' ');
     }

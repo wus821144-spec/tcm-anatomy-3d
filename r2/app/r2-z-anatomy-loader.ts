@@ -7,6 +7,7 @@ export type ZSpecialSub =
   | 'sensory'
   | 'endocrine'
   | 'facial_muscle'
+  | 'trunk_muscle'
   | 'mastication'
   | 'fascia'
   | 'salivary'
@@ -111,6 +112,7 @@ function normalizeZName(raw: string): string {
   const isRight = /\.r\b|\b_r$/i.test(s);
   const isLeft = /\.l\b|\b_l$/i.test(s);
   s = s.replace(/\.(r|l|el|ol|er|or|e|o)\b/gi, '').replace(/[_-]+/g, ' ').trim();
+  s = s.replace(/^\((.+)\)$/, '$1').trim();
   if (isRight && !/^right\b/i.test(s)) s = `Right ${s}`;
   if (isLeft && !/^left\b/i.test(s)) s = `Left ${s}`;
   return s;
@@ -308,6 +310,7 @@ function labelForZSystem(sysKey: ZSystemKey, sub?: ZSpecialSub): string {
   if (sub === 'salivary') return '唾液腺（腮腺）';
   if (sub === 'lymph_organ') return '淋巴器官（扁桃体）';
   if (sub === 'mastication') return '咀嚼肌群';
+  if (sub === 'trunk_muscle') return '躯干与核心肌群';
   if (sub === 'membrane') return '浆膜囊（胸膜/网膜）';
   if (sub === 'meninges') return '脑膜与硬脊膜';
   if (sub === 'integument') return '皮肤附属器（指/趾甲）';
@@ -341,6 +344,9 @@ function descForZSystem(sysKey: ZSystemKey, sub: ZSpecialSub | undefined, termLa
   if (sub === 'mastication') {
     return `${std}补齐完整咀嚼肌群（咬肌/颞肌/翼内肌），由下颌神经（V3）支配，关联下关/颊车/头维穴。`;
   }
+  if (sub === 'trunk_muscle') {
+    return `${std}补齐 BodyParts3D 缺失的腹直肌、腹内斜肌、腹横肌、背阔肌与腰方肌等核心躯干肌群，支持孤立观察与实时剖切。`;
+  }
   if (sub === 'membrane') {
     return `${std}补齐胸膜与大网膜等浆膜囊结构，是胸腔气胸防线及腹腔分区教学的关键层次。`;
   }
@@ -353,7 +359,7 @@ function descForZSystem(sysKey: ZSystemKey, sub: ZSpecialSub | undefined, termLa
   if (sub === 'fascia') {
     return `${std}源自 Z-Anatomy 深筋膜隔室结构，可与中医十二经筋肌链对照观察。`;
   }
-  return `${std}补齐面部表情肌群，可与面神经（CN VII）分支及面部穴位对照学习。`;
+  return `${std}补齐面部表情肌与颅顶肌群，可与面神经（CN VII）分支及头面部穴位对照学习。`;
 }
 
 export async function loadZAnatomyMeshes(
@@ -380,10 +386,17 @@ export async function loadZAnatomyMeshes(
     ]);
     if (!metaResp.ok) return null;
     const meta: ZMetaFile = await metaResp.json();
+    type Env4 = Record<string, [number, number, number, number]>;
     type EnvelopeData = {
-      arm?: Record<string, [number, number, number, number]>;
-      hand?: Record<string, [number, number, number, number]>;
-      leg?: Record<string, [number, number, number, number]>;
+      arm?: Env4;
+      armL?: Env4;
+      armR?: Env4;
+      hand?: Env4;
+      handL?: Env4;
+      handR?: Env4;
+      leg?: Env4;
+      legL?: Env4;
+      legR?: Env4;
       torso?: Record<string, [number, number, number]>;
       shoulderTop?: Record<string, number>;
     };
@@ -415,9 +428,6 @@ export async function loadZAnatomyMeshes(
     const tCenter = targetOsteoCoreBox.getCenter(new THREE.Vector3());
 
     // Exact measured 1:1 per-vertex continuous anatomical warp from RAW Z-Anatomy -> BodyParts3D 4.0 Male (Pro 4.4).
-    // Supports both ascending (e0 < e1) and descending (e0 > e1) smoothstep ranges accurately, registers all 5
-    // fingers/nails/wrist/forearm/upper-arm/foot/toes/heel to sub-millimeter alignment, and smoothly clamps
-    // superficial cutaneous nerves & ligaments against the real BodyParts3D muscle+bone surface envelope.
     const smoothstep = (e0: number, e1: number, x: number): number => {
       const denom = e1 - e0;
       const t = THREE.MathUtils.clamp(Math.abs(denom) < 1e-6 ? 0 : (x - e0) / denom, 0, 1);
@@ -486,7 +496,7 @@ export async function loadZAnatomyMeshes(
     };
 
     const interpEnv4 = (
-      tbl: Record<string, [number, number, number, number]> | undefined,
+      tbl: Env4 | undefined,
       keyF: number
     ): [number, number, number, number] | null => {
       if (!tbl) return null;
@@ -524,6 +534,22 @@ export async function loadZAnatomyMeshes(
         ];
       }
       return v0 || v1 || null;
+    };
+
+    const interpEnv1 = (
+      tbl: Record<string, number> | undefined,
+      keyF: number
+    ): number | null => {
+      if (!tbl) return null;
+      const k0 = Math.floor(keyF);
+      const k1 = k0 + 1;
+      const f = keyF - k0;
+      const v0 = tbl[String(k0)];
+      const v1 = tbl[String(k1)];
+      if (typeof v0 === 'number' && typeof v1 === 'number') return v0 + (v1 - v0) * f;
+      if (typeof v0 === 'number') return v0;
+      if (typeof v1 === 'number') return v1;
+      return null;
     };
 
     const warpVertexInPlace = (v: THREE.Vector3, sysKey: ZSystemKey): void => {
@@ -581,18 +607,20 @@ export async function loadZAnatomyMeshes(
         const edgeX = outY >= 1.25 ? 0.165 : outY >= 1.05 ? 0.155 : 0.175;
         const isNerve = sysKey === 'nerves';
 
-        // 1. Shoulder top ceiling (prevents any nerve wire poking above deltoid/trapezius silhouette)
+        // 1. Shoulder top ceiling (interpolated + smoothstep fade)
         if (outY > 1.30 && ax >= 0.09 && ax <= 0.235 && bp3dEnv.shoulderTop) {
-          const topY = bp3dEnv.shoulderTop[String(Math.floor(ax * 100))];
-          if (typeof topY === 'number') {
+          const topY = interpEnv1(bp3dEnv.shoulderTop, ax * 100);
+          if (topY !== null) {
+            const cw = smoothstep(0.09, 0.11, ax) * smoothstep(0.235, 0.215, ax);
             const lim = topY - (isNerve ? 0.004 : 0.001);
-            if (outY > lim) outY = lim;
+            if (outY > lim && cw > 0.0001) outY = outY + (lim - outY) * cw;
           }
         }
 
-        // 2. Arm elliptical muscle+bone clamp (smoothly faded across wrist y=0.84..0.88 & axilla edgeX)
+        // 2. Arm elliptical muscle+bone clamp using side-specific L/R envelope
         if (outY >= 0.84 && outY <= 1.42 && ax > edgeX - 0.005) {
-          const b = interpEnv4(bp3dEnv.arm, outY * 100);
+          const armTbl = sign > 0 ? (bp3dEnv.armL || bp3dEnv.arm) : (bp3dEnv.armR || bp3dEnv.arm);
+          const b = interpEnv4(armTbl, outY * 100);
           if (b) {
             const cw = smoothstep(0.84, 0.88, outY) * smoothstep(edgeX - 0.005, edgeX + 0.015, ax);
             const cx = 0.5 * (b[0] + b[1]);
@@ -611,24 +639,35 @@ export async function loadZAnatomyMeshes(
           }
         }
 
-        // 3. Hand outer box clamp (preserves individual finger separation while preventing outer overhang)
-        if (outY >= 0.72 && outY < 0.865 && ax > 0.19) {
-          const b = interpEnv4(bp3dEnv.hand, outY * 100);
+        // 3. Hand outer box clamp with smoothstep blend & side-specific L/R envelope
+        if (outY >= 0.72 && outY < 0.865 && ax > 0.185) {
+          const handTbl = sign > 0 ? (bp3dEnv.handL || bp3dEnv.hand) : (bp3dEnv.handR || bp3dEnv.hand);
+          const b = interpEnv4(handTbl, outY * 100);
           if (b) {
+            const cw = smoothstep(0.72, 0.745, outY) * smoothstep(0.865, 0.84, outY) * smoothstep(0.185, 0.205, ax);
             const pad = isNerve ? -0.002 : 0.002;
             const curAx = Math.abs(outX);
-            if (curAx > b[1] + pad) outX = sign * (b[1] + pad);
-            else if (curAx < b[0] - pad) outX = sign * (b[0] - pad);
-            if (outZ > b[3] + pad) outZ = b[3] + pad;
-            else if (outZ < b[2] - pad) outZ = b[2] - pad;
+            let tx = outX;
+            let tz = outZ;
+            if (curAx > b[1] + pad) tx = sign * (b[1] + pad);
+            else if (curAx < b[0] - pad) tx = sign * (b[0] - pad);
+            if (outZ > b[3] + pad) tz = b[3] + pad;
+            else if (outZ < b[2] - pad) tz = b[2] - pad;
+            outX = outX + (tx - outX) * cw;
+            outZ = outZ + (tz - outZ) * cw;
           }
         }
 
-        // 4. Leg elliptical muscle+bone clamp (hugs lateral/posterior femoral cutaneous, sural, saphenous nerves)
-        if (outY >= 0.06 && outY <= 0.87 && ax > 0.005 && ax < 0.19) {
-          const b = interpEnv4(bp3dEnv.leg, outY * 100);
+        // 4. Leg elliptical muscle+bone clamp strictly BELOW pubic symphysis & groin (y <= 0.815, ax > 0.032)
+        // with smoothstep fade across top & medial boundaries — eliminates 31mm pubic symphysis & inguinal tear!
+        if (outY >= 0.06 && outY <= 0.815 && ax > 0.032 && ax < 0.19) {
+          const legTbl = sign > 0 ? (bp3dEnv.legL || bp3dEnv.leg) : (bp3dEnv.legR || bp3dEnv.leg);
+          const b = interpEnv4(legTbl, outY * 100);
           if (b) {
-            const cw = smoothstep(0.055, 0.085, outY);
+            const cw =
+              smoothstep(0.055, 0.085, outY) *
+              smoothstep(0.815, 0.77, outY) *
+              smoothstep(0.032, 0.052, ax);
             const cx = 0.5 * (b[0] + b[1]);
             const rx = Math.max(0.018, 0.5 * (b[1] - b[0]));
             const cz = 0.5 * (b[2] + b[3]);
@@ -645,12 +684,18 @@ export async function loadZAnatomyMeshes(
           }
         }
 
-        // 5. Torso front/back Z clamp for pectoral & intercostal cutaneous nerves
+        // 5. Torso front/back Z clamp for pectoral & intercostal cutaneous nerves (smoothstep blended)
         if (isNerve && outY >= 0.88 && outY <= 1.44 && ax <= edgeX) {
           const b = interpEnv3(bp3dEnv.torso, outY * 100);
           if (b) {
-            if (outZ > b[2] - 0.003) outZ = b[2] - 0.003;
-            if (outZ < b[1] + 0.003) outZ = b[1] + 0.003;
+            const cw =
+              smoothstep(0.88, 0.91, outY) *
+              smoothstep(1.44, 1.40, outY) *
+              smoothstep(edgeX, edgeX - 0.025, ax);
+            let tz = outZ;
+            if (tz > b[2] - 0.003) tz = b[2] - 0.003;
+            if (tz < b[1] + 0.003) tz = b[1] + 0.003;
+            outZ = outZ + (tz - outZ) * cw;
           }
         }
       }

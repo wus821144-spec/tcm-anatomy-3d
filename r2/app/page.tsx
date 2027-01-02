@@ -1279,7 +1279,7 @@ export default function Home() {
             aria-pressed={showLigaments}
             onClick={() => setShowLigaments((v) => !v)}
           >
-            韧带511
+            韧带507
           </Button>
         </div>
 
@@ -1405,7 +1405,7 @@ export default function Home() {
                       if (sysKey === 'nerves' || sub === 'meninges' || it.system.includes('神经') || it.system.includes('脑膜')) needSys.push('nervous');
                       if (sub === 'sensory' || it.system.includes('耳')) needSys.push('sensory');
                       if (sub === 'endocrine' || it.system.includes('内分泌')) needSys.push('endocrine');
-                      if (sub === 'facial_muscle' || sub === 'mastication' || it.system.includes('肌')) needSys.push('muscular');
+                      if (sub === 'facial_muscle' || sub === 'trunk_muscle' || sub === 'mastication' || it.system.includes('肌')) needSys.push('muscular');
                       if (sub === 'salivary' || (sub === 'membrane' && !en.includes('pleura'))) needSys.push('digestive');
                       if (sub === 'membrane' && en.includes('pleura')) needSys.push('respiratory');
                       if (sub === 'integument') needSys.push('integumentary');
@@ -3086,7 +3086,7 @@ export default function Home() {
             <h3>{t('sourceHeading')}</h3>
             <p>
               • BodyParts3D 4.0 高精度标准三维人体模型 (2,238 个独立解剖网格，CC BY 4.0)
-              <br />• Z-Anatomy 1,050+ 项真实三维精细网格（511 韧带、235 周围神经与 12 对脑神经、152 淋巴结与胸导管、内耳/甲状腺/咀嚼肌/腮腺/扁桃体/胸膜/大网膜/脑脊膜/甲板/深筋膜）(CC BY-SA 4.0)
+              <br />• Z-Anatomy 1,048 项真实三维精细网格（507 韧带、238 周围神经/脊髓/膈神经与 12 对脑神经、154 淋巴结与胸导管/乳糜池、内耳/甲状腺/咀嚼肌/腹直肌/背阔肌/腰方肌/腮腺/扁桃体/胸膜/大网膜/脑脊膜/甲板/深筋膜）(CC BY-SA 4.0)
               <br />• 24 张横/矢/冠三平面正常人体高分辨真实 CT 热点图谱 — Mikael Häggström MD (CC0 Public Domain)
               <br />• 《格氏解剖学》Gray&apos;s Anatomy 20th Ed. (1918, Public Domain)
               <br />• 清代《古今图书集成·博物汇编·艺术典·医部汇考》(1726, Public Domain)

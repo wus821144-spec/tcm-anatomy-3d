@@ -70,7 +70,7 @@ jobs:
                 node_modules/three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js \
                 public/draco/
           for f in public/models/z_*.glb; do
-            npx --yes -p @gltf-transform/cli -p draco3dgltf gltf-transform draco "$f" "$f" --method edgebreaker
+            npx --yes -p @gltf-transform/cli -p draco3dgltf gltf-transform draco "$f" "$f" --method edgebreaker --quantization-volume mesh --quantize-position 15 --quantize-normal 10
           done
           ls -lh public/models/z_*.glb
           npx tsc --noEmit

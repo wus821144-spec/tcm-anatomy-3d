@@ -49,12 +49,26 @@ for jp in glob.glob(f"{ATLAS_DIR}/public/models/*.json"):
 
         if sys_id == "cardiac" and BRAIN_VENTRICLE_RE.search(nm):
             part["system"] = "nervous"
+            sys_id = "nervous"
+        elif sys_id == "skeletal" and re.search(r"\b(levator scapulae|subscapularis|tibialis|fibularis)\b", nm, re.I):
+            part["system"] = "muscular"
+            sys_id = "muscular"
+        elif sys_id == "skeletal" and re.search(r"\bgingiva\b", nm, re.I):
+            part["system"] = "digestive"
+            sys_id = "digestive"
+        elif sys_id == "sensory" and re.search(r"\bflexor retinaculum\b", nm, re.I):
+            part["system"] = "connective"
+            sys_id = "connective"
+        elif sys_id == "sensory" and re.search(r"\bchoroid plexus\b", nm, re.I):
+            part["system"] = "nervous"
+            sys_id = "nervous"
         elif sys_id == "digestive" and re.search(r"\bpalatine tonsil\b", nm, re.I):
             part["system"] = "lymphatic"
+            sys_id = "lymphatic"
         elif sys_id == "connective" and re.search(r"tensor fasciae latae", nm, re.I):
             part["system"] = "muscular"
             sys_id = "muscular"
-        if TRUE_LIG_RE.search(nm):
+        if TRUE_LIG_RE.search(nm) and not re.search(r"internal capsule|external capsule|extreme capsule|bowman", nm, re.I):
             part["isLigament"] = True
         if not part.get("system"):
             if LYMPH_RE.search(nm):
@@ -93,7 +107,7 @@ import pre_snap_acupoints
 upgrade_bundle.run(bundle_out)
 pre_snap_acupoints.pre_snap_bundle(ATLAS_DIR, bundle_out)
 
-# 4. Build BodyParts3D Chinese-English bilingual dictionary
+# 4. Build BodyParts3D + Z-Anatomy Chinese-English bilingual dictionary
 zh_map = {}
 
 
@@ -125,6 +139,16 @@ if os.path.isdir(ZH_DIR):
             walk_zh(json.load(open(jp, encoding="utf-8")))
         except Exception:
             pass
+
+# Merge curated authoritative Chinese anatomical supplement covering missing BP3D + all Z-Anatomy structures
+supp_path = "r2/zh_anatomy_supplement.json"
+if os.path.exists(supp_path):
+    supp = json.load(open(supp_path, encoding="utf-8"))
+    for k, v in supp.items():
+        if k and v:
+            zh_map[k.strip().lower()] = v.strip()
+    print(f"[ok] Merged curated Chinese anatomy supplement: +{len(supp)} entries (total zh_dict={len(zh_map)})")
+
 with open(f"{ATLAS_DIR}/public/data/zh_dict.json", "w", encoding="utf-8") as f:
     json.dump(zh_map, f, ensure_ascii=False, separators=(",", ":"))
 

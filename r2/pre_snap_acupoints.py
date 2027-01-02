@@ -26,6 +26,10 @@ def _out_dir(rx0, ry0, rz0, zone, side, arm_anchors, leg_anchors):
         return _vec_norm(tx, (ty - 1.595) * 0.45, tz + 0.022)
     if zone == "neck":
         return _vec_norm(tx, 0.0, tz + 0.028)
+    if zone == "perineum":
+        return (0.0, -1.0, 0.0)
+    if zone == "oral":
+        return (0.0, 0.0, 1.0)
     if zone == "torso_top":
         return _vec_norm(side * 0.25, 0.92, 0.25 if rz0 >= 0 else -0.25)
     if zone == "torso_front":
@@ -106,6 +110,8 @@ def _ray_aabb_hit(ox, oy, oz, dx, dy, dz, b0, b1):
 
 
 def pre_snap_bundle(atlas_dir: str, bundle_path: str) -> None:
+    import re as _re
+
     atlas_json = os.path.join(atlas_dir, "public", "models", "atlas.json")
     if not os.path.exists(atlas_json) or not os.path.exists(bundle_path):
         return
@@ -122,14 +128,6 @@ def pre_snap_bundle(atlas_dir: str, bundle_path: str) -> None:
         rel = ch["url"].lstrip("/")
         fp = os.path.join(atlas_dir, "public", rel)
         chunks_raw.append(open(fp, "rb").read() if os.path.exists(fp) else b"")
-
-    # Compute exact skeletal limb anchors matching anatomy-anchor.ts
-    def find_part_center(name_exact):
-        for p in atlas["parts"]:
-            if p.get("name") == name_exact:
-                b0, b1 = p["bounds"]
-                return ((b0[0] + b1[0]) * 0.5, (b0[1] + b1[1]) * 0.5, (b0[2] + b1[2]) * 0.5)
-        return None
 
     def find_bounds(name_exact):
         for p in atlas["parts"]:
@@ -158,11 +156,9 @@ def pre_snap_bundle(atlas_dir: str, bundle_path: str) -> None:
         -1: ((-hpL[0], hpL[1], hpL[2]), (-knL[0], knL[1], knL[2]), (-akL[0], akL[1], akL[2])),
     }
 
-    # Build fast spatial vertex grid (cell = 1.5 cm) for solid surface & Skin mesh
-    # Using outermost surface-facing vertex inside a tight 9mm cylinder around the ray gives
-    # sub-millimeter agreement with triangle raycasting in < 0.8s total!
     CELL = 0.015
     inv_cell = 1.0 / CELL
+    EYEBALL_RE = _re.compile(r"\b(eyeball|cornea|lens|iris|pupil|retina|sclera|vitreous|anterior chamber|posterior chamber)\b", _re.I)
 
     def build_grid(part_filter):
         grid = {}
@@ -177,8 +173,6 @@ def pre_snap_bundle(atlas_dir: str, bundle_path: str) -> None:
             poff = p["positions"]
             pa = array.array("f")
             pa.frombytes(raw[poff : poff + vc * 12])
-            # Subsample ultra-dense internal parts only slightly? No, all solid exterior vertices are fast!
-            # Only include systems that form visible outer solid envelope (muscular, skeletal, sensory, connective, cartilage)
             for i in range(0, vc * 3, 3):
                 vx, vy, vz = pa[i], pa[i + 1], pa[i + 2]
                 key = (int(math.floor(vx * inv_cell)), int(math.floor(vy * inv_cell)), int(math.floor(vz * inv_cell)))
@@ -190,29 +184,47 @@ def pre_snap_bundle(atlas_dir: str, bundle_path: str) -> None:
         return grid
 
     OUTER_SOLID_SYS = {"muscular", "skeletal", "sensory", "connective"}
-    solid_grid = build_grid(lambda p: p.get("system") in OUTER_SOLID_SYS)
+    # Exclude eyeball/cornea meshes from solid surface snap so infraorbital ST1/EX-HN7 anchor to orbital rim, not eyeball!
+    solid_grid = build_grid(lambda p: p.get("system") in OUTER_SOLID_SYS and not EYEBALL_RE.search(str(p.get("name", ""))))
     skin_grid = build_grid(lambda p: p.get("name") == "Skin")
+
+    def leg_axis_x(ty, side):
+        hp, kn, ak = leg_anchors[side]
+        if ty >= kn[1]:
+            t = max(0.0, min(1.0, (hp[1] - ty) / max(0.05, hp[1] - kn[1])))
+            return hp[0] + (kn[0] - hp[0]) * t
+        t = max(0.0, min(1.0, (kn[1] - ty) / max(0.05, kn[1] - ak[1])))
+        return kn[0] + (ak[0] - kn[0]) * t
 
     def snap_one(pt, side):
         rx0, ry0, rz0 = float(pt["pos"][0]), float(pt["pos"][1]), float(pt["pos"][2])
         zone = str(pt.get("zone") or "torso_front")
+        is_midline = abs(rx0) < 0.001 and pt.get("side") not in (1, -1)
         tx, ty, tz = rx0 * side, ry0, rz0
         ox, oy, oz = _out_dir(rx0, ry0, rz0, zone, side, arm_anchors, leg_anchors)
-        dx, dy, dz = -ox, -oy, -oz
 
+        # Intraoral points (GV28, EX-HN10..13) sit inside oral cavity on tongue/frenulum — do NOT project onto outer teeth/lips!
+        if zone == "oral":
+            return [round(tx, 4), round(ty, 4), round(tz, 4), round(ox, 3), round(oy, 3), round(oz, 3)]
+
+        dx, dy, dz = -ox, -oy, -oz
         is_limb = zone.startswith(("arm", "hand", "leg", "foot"))
+        is_fine = zone.startswith(("hand", "foot")) or zone == "head"
         cast_back = 0.045 if zone.startswith(("hand", "foot")) else 0.085
         max_snap = 0.032 if zone.startswith(("hand", "foot")) else (0.072 if zone.startswith("arm") else 0.055)
         sx, sy, sz = tx + ox * cast_back, ty + oy * cast_back, tz + oz * cast_back
         ray_len = cast_back + max_snap
+        leg_ax = leg_axis_x(ty, side) if zone == "leg_medial" else 0.0
 
         def query_grid(grid, proud_offset):
             best_t = 1e9
-            best_pt = None
-            # March along ray in 1.1cm steps and collect candidate cells
+            found = False
             seen_cells = set()
-            steps = int(ray_len / 0.011) + 2
-            cyl_r2 = 0.0095 * 0.0095
+            steps = int(ray_len / 0.010) + 2
+            # Tighter search cylinder + projecting hit depth onto the exact ray avoids vertex-clustering collisions
+            # and guarantees zero X-zigzag on midline (CV/GV) points!
+            cyl_r = 0.0060 if is_fine else 0.0080
+            cyl_r2 = cyl_r * cyl_r
             for st in range(steps):
                 t_sample = (st / max(1, steps - 1)) * ray_len
                 px = sx + dx * t_sample
@@ -237,59 +249,85 @@ def pre_snap_bundle(atlas_dir: str, bundle_path: str) -> None:
                                 abs_x = abs(vx)
                                 if zone in ("torso_front", "torso_back") and abs_x > 0.195:
                                     continue
+                                # Prevent torso_side (SP21/GB25/GB26) from jumping onto hanging arms!
+                                if zone == "torso_side" and abs_x > 0.168:
+                                    continue
+                                # Prevent anterior neck (CV23) from jumping forward onto chin tip!
+                                if zone == "neck" and rz0 > 0.02 and vz > 0.055:
+                                    continue
+                                # Prevent medial shin (LR5) from jumping laterally across tibia onto lateral calf!
+                                if zone == "leg_medial" and (vx - leg_ax) * side > 0.008:
+                                    continue
                                 if zone in ("arm_front", "arm_back", "arm") and abs_x < 0.145:
                                     continue
-                                # Project onto ray from (sx,sy,sz)
                                 qx, qy, qz = vx - sx, vy - sy, vz - sz
                                 proj = qx * dx + qy * dy + qz * dz
                                 if proj < 0.0 or proj > ray_len or proj >= best_t:
                                     continue
-                                # Perpendicular distance squared to ray
                                 perp_x = qx - dx * proj
                                 perp_y = qy - dy * proj
                                 perp_z = qz - dz * proj
                                 if perp_x * perp_x + perp_y * perp_y + perp_z * perp_z > cyl_r2:
                                     continue
-                                # Distance from original target
-                                dtx, dty, dtz = vx - tx, vy - ty, vz - tz
+                                # Ray-projected surface point (eliminates discrete vertex snapping jitter!)
+                                hx = sx + dx * proj
+                                hy = sy + dy * proj
+                                hz = sz + dz * proj
+                                dtx, dty, dtz = hx - tx, hy - ty, hz - tz
                                 if dtx * dtx + dty * dty + dtz * dtz > max_snap * max_snap:
                                     continue
                                 best_t = proj
-                                best_pt = (vx, vy, vz)
-            if best_pt is not None:
-                return (
-                    best_pt[0] + ox * proud_offset,
-                    best_pt[1] + oy * proud_offset,
-                    best_pt[2] + oz * proud_offset,
-                    ox,
-                    oy,
-                    oz,
-                )
+                                found = True
+            if found:
+                hx = sx + dx * best_t + ox * proud_offset
+                hy = sy + dy * best_t + oy * proud_offset
+                hz = sz + dz * best_t + oz * proud_offset
+                if is_midline:
+                    hx = 0.0
+                return (hx, hy, hz, ox, oy, oz)
             return None
 
         res = query_grid(solid_grid, 0.0042 if zone == "torso_front" else 0.0030)
         if res is None:
             res = query_grid(skin_grid, 0.0028)
         if res is None:
-            res = (tx + ox * 0.0025, ty + oy * 0.0025, tz + oz * 0.0025, ox, oy, oz)
+            hx = 0.0 if is_midline else tx + ox * 0.0025
+            res = (hx, ty + oy * 0.0025, tz + oz * 0.0025, ox, oy, oz)
         return [round(res[0], 4), round(res[1], 4), round(res[2], 4), round(res[3], 3), round(res[4], 3), round(res[5], 3)]
 
     snapped_count = 0
     for pt in pts:
-        sl = snap_one(pt, 1)
-        if abs(float(pt["pos"][0])) > 0.008:
+        explicit_side = pt.get("side")
+        if explicit_side in (1, -1):
+            pt["snapped"] = snap_one(pt, int(explicit_side))
+        elif abs(float(pt["pos"][0])) > 0.008:
+            sl = snap_one(pt, 1)
             sr = snap_one(pt, -1)
             pt["snapped"] = sl + sr
         else:
-            pt["snapped"] = sl
+            pt["snapped"] = snap_one(pt, 1)
         snapped_count += 1
 
     with open(bundle_path, "w", encoding="utf-8") as f:
         json.dump(bundle, f, ensure_ascii=False, separators=(",", ":"))
     print(f"[ok] Pre-snapped {snapped_count} 3D acupoints (L+R) against BodyParts3D solid+Skin meshes -> 0ms runtime toggle")
 
-    # Export exact 1cm-Y BodyParts3D outer muscle+bone envelope for Z-Anatomy surface clamping (~5 KB)
-    arm_env, hand_env, leg_env, torso_env, sh_top = {}, {}, {}, {}, {}
+    # Export exact 1cm-Y BodyParts3D outer muscle+bone envelopes (separate Left & Right!) for Z-Anatomy surface clamping (~9 KB)
+    arm_l, arm_r = {}, {}
+    hand_l, hand_r = {}, {}
+    leg_l, leg_r = {}, {}
+    torso_env, sh_top = {}, {}
+
+    def upd4(tbl, yb, ax, vz):
+        b = tbl.get(yb)
+        if b is None:
+            tbl[yb] = [ax, ax, vz, vz]
+        else:
+            if ax < b[0]: b[0] = ax
+            if ax > b[1]: b[1] = ax
+            if vz < b[2]: b[2] = vz
+            if vz > b[3]: b[3] = vz
+
     for p in atlas["parts"]:
         if p.get("system") not in OUTER_SOLID_SYS:
             continue
@@ -309,33 +347,12 @@ def pre_snap_bundle(atlas_dir: str, bundle_path: str) -> None:
                 xb = int(math.floor(ax * 100.0))
                 if vy > sh_top.get(xb, 0.0):
                     sh_top[xb] = vy
-            if 0.85 <= vy <= 1.43 and vx > edge:
-                b = arm_env.get(yb)
-                if b is None:
-                    arm_env[yb] = [vx, vx, vz, vz]
-                else:
-                    if vx < b[0]: b[0] = vx
-                    if vx > b[1]: b[1] = vx
-                    if vz < b[2]: b[2] = vz
-                    if vz > b[3]: b[3] = vz
-            elif 0.72 <= vy < 0.86 and vx > 0.19:
-                b = hand_env.get(yb)
-                if b is None:
-                    hand_env[yb] = [vx, vx, vz, vz]
-                else:
-                    if vx < b[0]: b[0] = vx
-                    if vx > b[1]: b[1] = vx
-                    if vz < b[2]: b[2] = vz
-                    if vz > b[3]: b[3] = vz
-            elif 0.06 <= vy <= 0.88 and 0.005 < vx < 0.20:
-                b = leg_env.get(yb)
-                if b is None:
-                    leg_env[yb] = [vx, vx, vz, vz]
-                else:
-                    if vx < b[0]: b[0] = vx
-                    if vx > b[1]: b[1] = vx
-                    if vz < b[2]: b[2] = vz
-                    if vz > b[3]: b[3] = vz
+            if 0.85 <= vy <= 1.43 and ax > edge:
+                upd4(arm_l if vx >= 0 else arm_r, yb, ax, vz)
+            elif 0.72 <= vy < 0.86 and ax > 0.19:
+                upd4(hand_l if vx >= 0 else hand_r, yb, ax, vz)
+            elif 0.06 <= vy <= 0.83 and 0.025 < ax < 0.20:
+                upd4(leg_l if vx >= 0 else leg_r, yb, ax, vz)
             elif 0.86 <= vy <= 1.46 and ax <= edge:
                 b = torso_env.get(yb)
                 if b is None:
@@ -345,10 +362,17 @@ def pre_snap_bundle(atlas_dir: str, bundle_path: str) -> None:
                     if vz < b[1]: b[1] = vz
                     if vz > b[2]: b[2] = vz
 
+    fmt4 = lambda d: {str(k): [round(x, 4) for x in v] for k, v in sorted(d.items())}
     env_out = {
-        "arm": {str(k): [round(x, 4) for x in v] for k, v in sorted(arm_env.items())},
-        "hand": {str(k): [round(x, 4) for x in v] for k, v in sorted(hand_env.items())},
-        "leg": {str(k): [round(x, 4) for x in v] for k, v in sorted(leg_env.items())},
+        "arm": fmt4(arm_l),
+        "armL": fmt4(arm_l),
+        "armR": fmt4(arm_r),
+        "hand": fmt4(hand_l),
+        "handL": fmt4(hand_l),
+        "handR": fmt4(hand_r),
+        "leg": fmt4(leg_l),
+        "legL": fmt4(leg_l),
+        "legR": fmt4(leg_r),
         "torso": {str(k): [round(x, 4) for x in v] for k, v in sorted(torso_env.items())},
         "shoulderTop": {str(k): round(v, 4) for k, v in sorted(sh_top.items())},
     }
@@ -356,7 +380,7 @@ def pre_snap_bundle(atlas_dir: str, bundle_path: str) -> None:
     os.makedirs(os.path.dirname(env_path), exist_ok=True)
     with open(env_path, "w", encoding="utf-8") as ef:
         json.dump(env_out, ef, separators=(",", ":"))
-    print(f"[ok] Exported BP3D outer muscle+bone envelope -> {env_path} ({len(arm_env)} arm / {len(hand_env)} hand / {len(leg_env)} leg slices)")
+    print(f"[ok] Exported BP3D outer muscle+bone envelope (L+R) -> {env_path} ({len(arm_l)}/{len(arm_r)} arm, {len(hand_l)}/{len(hand_r)} hand, {len(leg_l)}/{len(leg_r)} leg slices)")
 
 
 if __name__ == "__main__":

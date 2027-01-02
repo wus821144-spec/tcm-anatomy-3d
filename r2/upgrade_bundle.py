@@ -161,8 +161,8 @@ WAYPOINTS = {
     'BL': [
         (1, [0.014, 1.596, 0.078], 'head'),          # 睛明 (inner canthus)
         (2, [0.015, 1.618, 0.082], 'head'),          # 攒竹 (medial eyebrow)
-        (3, [0.016, 1.662, 0.070], 'head'),          # 眉冲 (0.5 cun inside hairline)
-        (4, [0.032, 1.662, 0.066], 'head'),          # 曲差 (1.5 cun lateral)
+        (3, [0.014, 1.662, 0.071], 'head'),          # 眉冲 (0.5 cun inside hairline)
+        (4, [0.023, 1.662, 0.068], 'head'),          # 曲差 (1.5 cun lateral)
         (5, [0.032, 1.682, 0.052], 'head'),          # 五处 (frontal arc)
         (6, [0.032, 1.705, 0.022], 'head'),          # 承光 (anterior vertex)
         (7, [0.032, 1.710, -0.018], 'head'),         # 通天 (vertex, 1.5 cun lateral)
@@ -245,16 +245,18 @@ WAYPOINTS = {
         (3, [0.246, 0.815, 0.024], 'hand_back'),     # 中渚 (4th-5th metacarpal dorsum)
         (4, [0.262, 0.884, -0.012], 'hand_back'),    # 阳池 (dorsal wrist crease center)
         (5, [0.256, 0.922, -0.025], 'arm_back'),     # 外关 (2 cun above dorsal wrist)
-        (6, [0.252, 0.940, -0.030], 'arm_back'),     # 支沟 (3 cun above dorsal wrist)
+        (6, [0.254, 0.940, -0.028], 'arm_back'),     # 支沟 (3 cun above dorsal wrist)
+        (7, [0.236, 0.940, -0.036], 'arm_back'),     # 会宗 (1 cun ulnar to TE6)
         (8, [0.248, 0.960, -0.034], 'arm_back'),     # 三阳络 (4 cun above wrist)
-        (10, [0.228, 1.128, -0.078], 'arm_back'),    # 天井 (1 cun above olecranon)
+        (10, [0.228, 1.136, -0.076], 'arm_back'),    # 天井 (1 cun above olecranon)
         (12, [0.224, 1.230, -0.082], 'arm_back'),    # 消泺 (posterior upper arm)
         (14, [0.212, 1.385, -0.056], 'arm_back'),    # 肩髎 (posterior-inferior acromion)
         (15, [0.095, 1.422, -0.090], 'torso_back'),  # 天髎 (superior scapular angle)
         (16, [0.056, 1.515, -0.024], 'neck'),        # 天牖 (posterior SCM, jaw angle level)
         (17, [0.064, 1.552, -0.028], 'head'),        # 翳风 (behind earlobe, ant mastoid)
-        (20, [0.074, 1.612, -0.018], 'head'),        # 角孙 (directly above ear apex)
+        (20, [0.074, 1.612, -0.020], 'head'),        # 角孙 (directly above ear apex)
         (21, [0.070, 1.592, 0.004], 'head'),         # 耳门 (supratragic notch)
+        (22, [0.070, 1.606, 0.018], 'head'),         # 耳和髎 (anterior-superior to ear root)
         (23, [0.054, 1.618, 0.060], 'head'),         # 丝竹空 (lateral end of eyebrow)
     ],
     'GB': [
@@ -264,17 +266,19 @@ WAYPOINTS = {
         (4, [0.066, 1.644, 0.028], 'head'),          # 颔厌 (temporal hairline)
         (7, [0.073, 1.618, 0.002], 'head'),          # 曲鬓 (ant-sup auricle)
         (8, [0.076, 1.642, -0.015], 'head'),         # 率谷 (1.5 cun above ear apex)
-        (12, [0.060, 1.550, -0.056], 'head'),        # 完骨 (posterior-inferior mastoid)
+        (9, [0.070, 1.628, -0.032], 'head'),         # 天冲 (posterior-superior auricle, 0.5 cun post GB8)
+        (10, [0.068, 1.598, -0.044], 'head'),        # 浮白 (upper-posterior mastoid)
+        (12, [0.062, 1.552, -0.062], 'head'),        # 完骨 (posterior-inferior mastoid)
         (13, [0.048, 1.662, 0.055], 'head'),         # 本神 (forehead hairline, 3 cun)
         (14, [0.030, 1.636, 0.080], 'head'),         # 阳白 (1 cun above eyebrow midpoint)
-        (15, [0.030, 1.662, 0.066], 'head'),         # 头临泣 (above pupil, hairline)
-        (16, [0.034, 1.688, 0.042], 'head'),         # 目窗 (anterior parietal)
+        (15, [0.036, 1.662, 0.063], 'head'),         # 头临泣 (above pupil, hairline)
+        (16, [0.036, 1.688, 0.042], 'head'),         # 目窗 (anterior parietal)
         (17, [0.036, 1.704, 0.005], 'head'),         # 正营 (top parietal)
         (18, [0.040, 1.696, -0.048], 'head'),        # 承灵 (posterior parietal)
         (19, [0.042, 1.596, -0.106], 'head'),        # 脑空 (occipital, above GB20)
         (20, [0.042, 1.552, -0.086], 'neck'),        # 风池 (suboccipital hollow)
         (21, [0.105, 1.440, -0.055], 'torso_top'),   # 肩井 (trapezius midpoint C7-acromion)
-        (22, [0.160, 1.305, 0.012], 'torso_side'),   # 渊腋 (mid-axillary, 4th ICS)
+        (22, [0.156, 1.305, 0.012], 'torso_side'),   # 渊腋 (mid-axillary, 4th ICS)
         (23, [0.148, 1.312, 0.035], 'torso_side'),   # 辄筋 (1 cun anterior to GB22)
         (24, [0.098, 1.236, 0.106], 'torso_front'),  # 日月 (7th ICS, 4 cun)
         (25, [0.136, 1.102, -0.036], 'torso_side'),  # 京门 (free end of 12th rib)
@@ -300,7 +304,7 @@ WAYPOINTS = {
     ],
     'LR': [
         (1, [0.126, 0.013, 0.128], 'foot_dorsum'),   # 大敦 (lateral big toe nail corner)
-        (2, [0.118, 0.022, 0.102], 'foot_dorsum'),   # 行间 (1st-2nd toe web)
+        (2, [0.114, 0.022, 0.103], 'foot_dorsum'),   # 行间 (1st-2nd toe web)
         (3, [0.102, 0.046, 0.066], 'foot_dorsum'),   # 太冲 (1st-2nd metatarsal junction)
         (4, [0.062, 0.072, 0.004], 'foot_medial'),   # 中封 (ant-inf medial malleolus)
         (5, [0.048, 0.193, -0.020], 'leg_medial'),   # 蠡沟 (5 cun above medial malleolus)
@@ -324,8 +328,8 @@ WAYPOINTS = {
         (7, [0.000, 1.178, -0.110], 'torso_back'),   # 中枢 (T10)
         (8, [0.000, 1.205, -0.114], 'torso_back'),   # 筋缩 (T9)
         (9, [0.000, 1.257, -0.118], 'torso_back'),   # 至阳 (T7)
-        (10, [0.000, 1.287, -0.120], 'torso_back'),  # 灵台 (T6)
-        (11, [0.000, 1.318, -0.120], 'torso_back'),  # 神道 (T5)
+        (10, [0.000, 1.298, -0.120], 'torso_back'),  # 灵台 (T6)
+        (11, [0.000, 1.326, -0.120], 'torso_back'),  # 神道 (T5)
         (12, [0.000, 1.380, -0.120], 'torso_back'),  # 身柱 (T3)
         (13, [0.000, 1.425, -0.114], 'torso_back'),  # 陶道 (T1)
         (14, [0.000, 1.445, -0.108], 'torso_back'),  # 大椎 (C7)
@@ -340,12 +344,12 @@ WAYPOINTS = {
         (23, [0.000, 1.678, 0.064], 'head'),         # 上星 (1 cun inside ant hairline)
         (24, [0.000, 1.662, 0.072], 'head'),         # 神庭 (0.5 cun inside ant hairline)
         (25, [0.000, 1.566, 0.105], 'head'),         # 素髎 (tip of nose)
-        (26, [0.000, 1.548, 0.091], 'head'),         # 水沟 (philtrum upper 1/3)
-        (27, [0.000, 1.541, 0.092], 'head'),         # 兑端 (upper lip apex)
-        (28, [0.000, 1.539, 0.088], 'head'),         # 龈交 (upper labial frenulum)
+        (26, [0.000, 1.550, 0.091], 'head'),         # 水沟 (philtrum upper 1/3)
+        (27, [0.000, 1.540, 0.094], 'head'),         # 兑端 (upper lip apex)
+        (28, [0.000, 1.545, 0.078], 'oral'),         # 龈交 (upper labial frenulum, intraoral)
     ],
     'CV': [
-        (1, [0.000, 0.818, -0.008], 'torso_front'),  # 会阴 (perineum)
+        (1, [0.000, 0.818, -0.008], 'perineum'),     # 会阴 (perineum)
         (2, [0.000, 0.900, 0.084], 'torso_front'),   # 曲骨 (pubic symphysis top)
         (3, [0.000, 0.928, 0.092], 'torso_front'),   # 中极 (4 cun below umbilicus)
         (4, [0.000, 0.956, 0.098], 'torso_front'),   # 关元 (3 cun below umbilicus)
@@ -364,8 +368,8 @@ WAYPOINTS = {
         (20, [0.000, 1.368, 0.098], 'torso_front'),  # 华盖 (sternal angle)
         (21, [0.000, 1.384, 0.084], 'torso_front'),  # 璇玑 (manubrium center)
         (22, [0.000, 1.403, 0.064], 'torso_front'),  # 天突 (suprasternal notch)
-        (23, [0.000, 1.505, 0.036], 'neck'),         # 廉泉 (above hyoid / thyroid cartilage)
-        (24, [0.000, 1.518, 0.085], 'head'),         # 承浆 (mentolabial groove)
+        (23, [0.000, 1.500, 0.032], 'neck'),         # 廉泉 (above hyoid / thyroid cartilage)
+        (24, [0.000, 1.515, 0.086], 'head'),         # 承浆 (mentolabial groove)
     ],
 }
 
@@ -568,16 +572,25 @@ def run(bundle_path):
                 loc, ind, note = entry[0], entry[1], entry[2]
             else:
                 loc = entry[0]
-                parts = entry[1].split('。', 1)
-                ind = parts[0] + ('。' if parts[0] and not parts[0].endswith('。') else '')
+                raw_txt = entry[1].strip()
+                if '；' in raw_txt:
+                    parts = raw_txt.split('；', 1)
+                elif ';' in raw_txt:
+                    parts = raw_txt.split(';', 1)
+                else:
+                    parts = raw_txt.split('。', 1)
+                ind = parts[0].strip().rstrip('。')
                 note = parts[1].strip() if len(parts) > 1 and parts[1].strip() else '结合骨度分寸法精准定位，注意避让血管神经。'
+            ind_clean = ind.strip().rstrip('。')
+            loc_clean = loc.strip().rstrip('。')
+            note_clean = note.strip().rstrip('。')
             tags = SPECIAL_TAGS_BY_NAME.get(name, [])
             tag_str = f'【特定穴】{" / ".join(tags)}。' if tags else ''
             det[name] = {
                 'code': code, 'meridian': mer, 'type': '国标经穴',
                 'specialTags': tags,
-                'simple': f'{mer}（{code}），{loc}；主治{ind}。',
-                'detailed': f'【国标编码】GB/T 12346-2021 · {code}。【所属经脉】{mer}。{tag_str}【精准定位】{loc}。【主治病症】{ind}。【刺灸与安全提示】{note}',
+                'simple': f'{mer}（{code}），{loc_clean}；主治{ind_clean}。',
+                'detailed': f'【国标编码】GB/T 12346-2021 · {code}。【所属经脉】{mer}。{tag_str}【精准定位】{loc_clean}。【主治病症】{ind_clean}。【刺灸与安全提示】{note_clean}。',
             }
             continue
         if 'zone_' in (cur.get('simple', '') + cur.get('detailed', '')):
@@ -590,6 +603,7 @@ def run(bundle_path):
             }
 
     # Append GB/T 40997-2021 48 Standard Extra Acupoints
+    UNILATERAL_EXTRA_SIDE = {'EX-HN12': 1, 'EX-HN13': -1}
     for ex_code, ex_name, ex_region, ex_pos, ex_zone, ex_ang, ex_loc, ex_ind, ex_note in EXTRA_48_POINTS:
         tags = ['经外奇穴']
         if ex_code not in existing_codes:
@@ -603,7 +617,7 @@ def run(bundle_path):
                 'isExtra': True,
             })
             existing_codes.add(ex_code)
-        pts.append({
+        pt_obj = {
             'code': ex_code,
             'name': ex_name,
             'meridian': '经外奇穴',
@@ -612,14 +626,20 @@ def run(bundle_path):
             'angle': ex_ang,
             'specialTags': tags,
             'isExtra': True,
-        })
+        }
+        if ex_code in UNILATERAL_EXTRA_SIDE:
+            pt_obj['side'] = UNILATERAL_EXTRA_SIDE[ex_code]
+        pts.append(pt_obj)
+        ex_loc_c = ex_loc.strip().rstrip('。')
+        ex_ind_c = ex_ind.strip().rstrip('。')
+        ex_note_c = ex_note.strip().rstrip('。')
         det[ex_name] = {
             'code': ex_code,
             'meridian': f'经外奇穴 · {ex_region}',
             'type': '国标经外奇穴',
             'specialTags': tags,
-            'simple': f'经外奇穴（{ex_code}），{ex_loc}；主治{ex_ind}。',
-            'detailed': f'【国标编码】GB/T 40997-2021 · {ex_code}。【分区】{ex_region}。【精准定位】{ex_loc}。【主治病症】{ex_ind}。【刺灸与安全提示】{ex_note}',
+            'simple': f'经外奇穴（{ex_code}），{ex_loc_c}；主治{ex_ind_c}。',
+            'detailed': f'【国标编码】GB/T 40997-2021 · {ex_code}。【分区】{ex_region}。【精准定位】{ex_loc_c}。【主治病症】{ex_ind_c}。【刺灸与安全提示】{ex_note_c}。',
         }
 
     d['full_acupoints_catalog'] = full_catalog

@@ -6,11 +6,32 @@ export interface RegionalAnchors {
   head: T.Box3;
   pelvis: T.Box3;
   thorax: T.Box3;
+  sternum: T.Box3;
   osteoCore: T.Box3;
   leftArmBox: T.Box3;
   rightArmBox: T.Box3;
   leftLegBox: T.Box3;
   rightLegBox: T.Box3;
+  // Real BodyParts3D visceral organ bounding boxes (empty if absent)
+  heartBox: T.Box3;
+  lungLBox: T.Box3;
+  lungRBox: T.Box3;
+  liverBox: T.Box3;
+  gallbladderBox: T.Box3;
+  stomachBox: T.Box3;
+  spleenBox: T.Box3;
+  kidneyLBox: T.Box3;
+  kidneyRBox: T.Box3;
+  bladderBox: T.Box3;
+  tracheaBox: T.Box3;
+  diaphragmBox: T.Box3;
+  smallIntestineBox: T.Box3;
+  largeIntestineBox: T.Box3;
+  eyeLBox: T.Box3;
+  brainBox: T.Box3;
+  aorticArchBox: T.Box3;
+  svcBox: T.Box3;
+  abdAortaBox: T.Box3;
   spineZ: number;
   sternumZ: number;
   shoulderL: T.Vector3;
@@ -79,16 +100,72 @@ export function buildRegionalAnchors(atlas: any, bounds: T.Box3[]): RegionalAnch
   const footL = new T.Box3();
   const footR = new T.Box3();
 
+  // Real visceral organ bounding boxes directly measured from BodyParts3D meshes
+  const heartBox = new T.Box3();
+  const lungLBox = new T.Box3();
+  const lungRBox = new T.Box3();
+  const liverBox = new T.Box3();
+  const gallbladderBox = new T.Box3();
+  const stomachBox = new T.Box3();
+  const spleenBox = new T.Box3();
+  const kidneyLBox = new T.Box3();
+  const kidneyRBox = new T.Box3();
+  const bladderBox = new T.Box3();
+  const tracheaBox = new T.Box3();
+  const diaphragmBox = new T.Box3();
+  const smallIntestineBox = new T.Box3();
+  const largeIntestineBox = new T.Box3();
+  const eyeLBox = new T.Box3();
+  const brainBox = new T.Box3();
+  const aorticArchBox = new T.Box3();
+  const svcBox = new T.Box3();
+  const abdAortaBox = new T.Box3();
+
   const cTmp = new T.Vector3();
   for (let i = 0; i < bounds.length; i++) {
     const pt = atlas?.parts?.[i];
     const b = bounds[i];
     if (!pt || !b || b.isEmpty()) continue;
     const sys = String(pt.system || '');
-    if (sys !== 'skeletal' && sys !== 'borrowed' && sys !== 'connective') continue;
     b.getCenter(cTmp);
     const relY = (cTmp.y - bMinY) / bSpanY;
     const nm = String(pt.name || '').toLowerCase();
+
+    // Collect real visceral organ bounding boxes before filtering to skeletal
+    if (sys === 'cardiac' && !/(?:third|fourth|lateral)\s+ventricle/.test(nm)) {
+      heartBox.union(b);
+    } else if (sys === 'respiratory') {
+      if (nm === 'trachea') tracheaBox.union(b);
+      else if (/bronch|lung/.test(nm) && relY > 0.65 && relY < 0.88) {
+        if (cTmp.x >= bCenter.x) lungLBox.union(b);
+        else lungRBox.union(b);
+      }
+    } else if (sys === 'digestive') {
+      if (/liver|hepatic biliary|hepatic duct/.test(nm)) liverBox.union(b);
+      else if (nm === 'gallbladder') gallbladderBox.union(b);
+      else if (nm === 'stomach') stomachBox.union(b);
+      else if (/duodenum|jejunum|ileum|small intestine/.test(nm)) smallIntestineBox.union(b);
+      else if (/ascending colon|transverse colon|descending colon|cecum|rectum/.test(nm)) largeIntestineBox.union(b);
+    } else if (sys === 'lymphatic' && nm === 'spleen') {
+      spleenBox.union(b);
+    } else if (sys === 'urinary') {
+      if (nm === 'left kidney') kidneyLBox.union(b);
+      else if (nm === 'right kidney') kidneyRBox.union(b);
+      else if (nm === 'urinary bladder') bladderBox.union(b);
+    } else if (sys === 'muscular' && nm === 'diaphragm') {
+      diaphragmBox.union(b);
+    } else if (sys === 'sensory' && /left eyeball/.test(nm)) {
+      eyeLBox.union(b);
+    } else if ((sys === 'nervous' || sys === 'brain') && relY > 0.86 && /cerebr|cerebell|lobe|fornix|midbrain|pons|thalamus|ventricle|corpus callosum/.test(nm)) {
+      brainBox.union(b);
+    } else if (sys === 'arterial') {
+      if (nm === 'arch of aorta') aorticArchBox.union(b);
+      else if (nm === 'abdominal aorta') abdAortaBox.union(b);
+    } else if (sys === 'venous' && nm === 'superior vena cava') {
+      svcBox.union(b);
+    }
+
+    if (sys !== 'skeletal' && sys !== 'borrowed' && sys !== 'connective') continue;
     const isL = /\bleft\b|\(l\)|\b_l\b/.test(nm) || (!/\bright\b|\(r\)|\b_r\b/.test(nm) && cTmp.x > bCenter.x + 0.015);
     const isR = /\bright\b|\(r\)|\b_r\b/.test(nm) || (!/\bleft\b|\(l\)|\b_l\b/.test(nm) && cTmp.x < bCenter.x - 0.015);
 
@@ -102,7 +179,8 @@ export function buildRegionalAnchors(atlas: any, bounds: T.Box3[]): RegionalAnch
       torso.union(b);
       osteoCore.union(b);
     }
-    if (/\brib\b|costal|clavicle|scapula/.test(nm) && relY > 0.58) {
+    // Use strict word boundary \bscapula\b so "levator scapulae" muscle never inflates thorax.max.y!
+    if (/\brib\b|costal|\bclavicle\b|\bscapula\b/.test(nm) && !/levator|muscle/.test(nm) && relY > 0.58) {
       thorax.union(b);
       torso.union(b);
       osteoCore.union(b);
@@ -240,11 +318,31 @@ export function buildRegionalAnchors(atlas: any, bounds: T.Box3[]): RegionalAnch
     head,
     pelvis,
     thorax,
+    sternum,
     osteoCore,
     leftArmBox,
     rightArmBox,
     leftLegBox,
     rightLegBox,
+    heartBox,
+    lungLBox,
+    lungRBox,
+    liverBox,
+    gallbladderBox,
+    stomachBox,
+    spleenBox,
+    kidneyLBox,
+    kidneyRBox,
+    bladderBox,
+    tracheaBox,
+    diaphragmBox,
+    smallIntestineBox,
+    largeIntestineBox,
+    eyeLBox,
+    brainBox,
+    aorticArchBox,
+    svcBox,
+    abdAortaBox,
     spineZ,
     sternumZ,
     shoulderL: armL.sh,
@@ -275,7 +373,7 @@ export function buildRegionalAnchors(atlas: any, bounds: T.Box3[]): RegionalAnch
  * gaps like intercostal spaces, palm/sole, ears, nose) — zero linear stretching, zero cross-limb jumps.
  */
 export function solveAcupointSurface(
-  p: { pos: [number, number, number]; zone?: string; name?: string; snapped?: number[] },
+  p: { pos: [number, number, number]; zone?: string; name?: string; snapped?: number[]; side?: 1 | -1 },
   side: 1 | -1,
   anchors: RegionalAnchors,
   solidTargets: T.Object3D[],
@@ -286,6 +384,12 @@ export function solveAcupointSurface(
 ): { position: T.Vector3; normal: T.Vector3 } {
   // Fast O(1) path: use build-time pre-snapped BodyParts3D surface coordinates (0ms runtime raycasting!)
   if (Array.isArray(p.snapped) && p.snapped.length >= 6) {
+    if (p.side === -1 || p.side === 1) {
+      return {
+        position: new T.Vector3(p.snapped[0], p.snapped[1], p.snapped[2]),
+        normal: new T.Vector3(p.snapped[3], p.snapped[4], p.snapped[5]).normalize(),
+      };
+    }
     if (side === -1 && p.snapped.length >= 12) {
       return {
         position: new T.Vector3(p.snapped[6], p.snapped[7], p.snapped[8]),
@@ -302,6 +406,7 @@ export function solveAcupointSurface(
 
   const [rx0, ry0, rz0] = p.pos;
   const zone = p.zone || 'torso_front';
+  const isMidline = Math.abs(rx0) < 0.001 && !p.side;
 
   // Coordinates in WAYPOINTS & EXTRA_48_POINTS are directly calibrated to Male BodyParts3D world space (left x >= 0)
   const target = new T.Vector3(rx0 * side, ry0, rz0);
@@ -325,6 +430,8 @@ export function solveAcupointSurface(
     outDir.y = 0;
     if (outDir.lengthSq() < 1e-5) outDir.set(0, 0, 1);
     outDir.normalize();
+  } else if (zone === 'perineum') {
+    outDir.set(0, -1, 0);
   } else if (zone === 'torso_top') {
     outDir.set(side * 0.25, 0.92, rz0 >= 0 ? 0.25 : -0.25).normalize();
   } else if (zone === 'torso_front') {
@@ -334,7 +441,6 @@ export function solveAcupointSurface(
   } else if (zone === 'torso_side') {
     outDir.set(side, 0, rz0 >= 0 ? 0.18 : -0.18).normalize();
   } else if (zone === 'arm_front' || zone === 'arm_back' || zone === 'arm') {
-    // Radial outward vector directly from true skeletal arm centerline (shoulder -> elbow -> wrist)
     const sh = side >= 0 ? anchors.shoulderL : anchors.shoulderR;
     const el = side >= 0 ? anchors.elbowL : anchors.elbowR;
     const wr = side >= 0 ? anchors.wristL : anchors.wristR;
@@ -358,7 +464,6 @@ export function solveAcupointSurface(
   } else if (zone === 'hand_back') {
     outDir.set(side * 0.18, 0, -1).normalize();
   } else if (zone === 'leg_front' || zone === 'leg_back' || zone === 'leg_medial' || zone === 'leg_lateral') {
-    // Radial outward vector directly from true skeletal leg centerline (hip -> knee -> ankle)
     const hp = side >= 0 ? anchors.hipL : anchors.hipR;
     const kn = side >= 0 ? anchors.kneeL : anchors.kneeR;
     const ak = side >= 0 ? anchors.ankleL : anchors.ankleR;
@@ -385,7 +490,6 @@ export function solveAcupointSurface(
   } else if (zone === 'foot_lateral') {
     outDir.set(side, 0.22, -0.08).normalize();
   } else {
-    // foot_dorsum / foot
     outDir.set(side * 0.08, 1, 0.22).normalize();
   }
 
@@ -398,6 +502,21 @@ export function solveAcupointSurface(
   const castBackDist = zone.startsWith('hand') || zone.startsWith('foot') ? 0.045 : 0.085;
   const maxSnapDist = zone.startsWith('hand') || zone.startsWith('foot') ? 0.032 : zone.startsWith('arm') ? 0.072 : 0.055;
   const rayOrigin = target.clone().addScaledVector(outDir, castBackDist);
+
+  // Precompute leg axis X for leg_medial guard
+  let legAxisX = side * 0.078;
+  if (zone === 'leg_medial') {
+    const hp = side >= 0 ? anchors.hipL : anchors.hipR;
+    const kn = side >= 0 ? anchors.kneeL : anchors.kneeR;
+    const ak = side >= 0 ? anchors.ankleL : anchors.ankleR;
+    if (target.y >= kn.y) {
+      const t = T.MathUtils.clamp((hp.y - target.y) / Math.max(0.05, hp.y - kn.y), 0, 1);
+      legAxisX = hp.x + (kn.x - hp.x) * t;
+    } else {
+      const t = T.MathUtils.clamp((kn.y - target.y) / Math.max(0.05, kn.y - ak.y), 0, 1);
+      legAxisX = kn.x + (ak.x - kn.x) * t;
+    }
+  }
 
   const trySnap = (
     targets: T.Object3D[],
@@ -419,11 +538,12 @@ export function solveAcupointSurface(
     }
     const hits = rc.intersectObjects(candidates, false);
     for (const h of hits) {
-      // Never jump across midline onto opposite limb
       if (isLimb && Math.abs(rx0) > 0.02 && h.point.x * side < 0.005) continue;
-      // Keep torso hits within torso envelope; arm hits outside torso
       const absX = Math.abs(h.point.x);
       if ((zone === 'torso_front' || zone === 'torso_back') && absX > 0.195) continue;
+      if (zone === 'torso_side' && absX > 0.168) continue;
+      if (zone === 'neck' && rz0 > 0.02 && h.point.z > 0.055) continue;
+      if (zone === 'leg_medial' && (h.point.x - legAxisX) * side > 0.008) continue;
       if ((zone === 'arm_front' || zone === 'arm_back' || zone === 'arm') && absX < 0.145) continue;
       if (h.point.distanceTo(target) > maxSnapDist) continue;
       const nrm = outDir.clone();
@@ -431,21 +551,22 @@ export function solveAcupointSurface(
         nrm.copy(h.face.normal).normalize();
         if (nrm.dot(rayDir) > 0) nrm.negate();
       }
-      // Sit slightly proud of the surface so bead is always crisp and never Z-occluded
       const pos = h.point.clone().addScaledVector(outDir, proudOffset);
+      if (isMidline) pos.x = 0;
       return { position: pos, normal: nrm };
     }
     return null;
   };
 
-  // Prefer snapping to outer solid (muscles/bones/ears/cartilage), with Skin fallback for gaps (ribs/sole/fingers/ears)
   const hitSolid = trySnap(solidTargets, solidBounds, zone === 'torso_front' ? 0.0042 : 0.0028);
   if (hitSolid) return hitSolid;
 
   const hitSkin = trySnap(skinTargets, skinBounds, 0.0025);
   if (hitSkin) return hitSkin;
 
-  return { position: target.clone().addScaledVector(outDir, 0.0025), normal: outDir };
+  const fallbackPos = target.clone().addScaledVector(outDir, 0.0025);
+  if (isMidline) fallbackPos.x = 0;
+  return { position: fallbackPos, normal: outDir };
 }
 
 /**
@@ -456,57 +577,97 @@ export function buildBCunRulerGroup(anchors: RegionalAnchors): T.Group {
   grp.name = 'r2_bcun_ruler_group';
   const tCenter = anchors.torso.getCenter(new T.Vector3());
   const frontZ = anchors.sternumZ + 0.045;
-  const sideX = anchors.torso.max.x + 0.025;
+  const hCenter = anchors.head.getCenter(new T.Vector3());
+  const hSize = anchors.head.getSize(new T.Vector3());
 
-  const segments: Array<{ a: T.Vector3; b: T.Vector3; cun: number; label: string; color: number }> = [
+  // Exact anatomical landmarks for midline torso B-Cun (GB/T 12346-2021):
+  // Xiphisternal junction (岐骨/中庭) ≈ sternum.min.y + 0.015 (1.258m),
+  // Umbilicus (神阙/L4/iliac crest) ≈ pelvis.max.y (1.039m),
+  // Upper border of pubic symphysis (曲骨) ≈ bladderBox.max.y or pelvis.min.y + 0.48 * pelvisSpan (0.900m).
+  const xiphoidY = !anchors.sternum.isEmpty()
+    ? anchors.sternum.min.y + 0.015
+    : anchors.thorax.min.y + (anchors.thorax.max.y - anchors.thorax.min.y) * 0.45;
+  const pubisTopY = !anchors.bladderBox.isEmpty()
+    ? anchors.bladderBox.max.y - 0.006
+    : anchors.pelvis.min.y + (anchors.pelvis.max.y - anchors.pelvis.min.y) * 0.48;
+  const umbilicusY = pubisTopY + (xiphoidY - pubisTopY) * (5 / 13);
+  const nippleY = !anchors.sternum.isEmpty()
+    ? anchors.sternum.min.y + (anchors.sternum.max.y - anchors.sternum.min.y) * 0.48
+    : anchors.thorax.min.y + (anchors.thorax.max.y - anchors.thorax.min.y) * 0.56;
+
+  const segments: Array<{
+    pts: T.Vector3[];
+    cun: number;
+    label: string;
+    color: number;
+    labelOffset?: T.Vector3;
+  }> = [
     {
-      a: new T.Vector3(tCenter.x, anchors.thorax.max.y - 0.02, frontZ),
-      b: new T.Vector3(tCenter.x, (anchors.thorax.min.y + anchors.pelvis.max.y) * 0.5, frontZ),
+      pts: [
+        new T.Vector3(tCenter.x, xiphoidY, frontZ),
+        new T.Vector3(tCenter.x, umbilicusY, frontZ),
+      ],
       cun: 8,
       label: '胸剑-脐 8寸',
       color: 0xf59e0b,
     },
     {
-      a: new T.Vector3(tCenter.x, (anchors.thorax.min.y + anchors.pelvis.max.y) * 0.5, frontZ),
-      b: new T.Vector3(tCenter.x, anchors.pelvis.min.y + 0.04, frontZ),
+      pts: [
+        new T.Vector3(tCenter.x, umbilicusY, frontZ),
+        new T.Vector3(tCenter.x, pubisTopY, frontZ),
+      ],
       cun: 5,
       label: '脐-耻骨 5寸',
       color: 0x10b981,
     },
     {
-      a: new T.Vector3(tCenter.x - anchors.thorax.getSize(new T.Vector3()).x * 0.34, anchors.thorax.min.y + (anchors.thorax.max.y - anchors.thorax.min.y) * 0.56, frontZ + 0.01),
-      b: new T.Vector3(tCenter.x + anchors.thorax.getSize(new T.Vector3()).x * 0.34, anchors.thorax.min.y + (anchors.thorax.max.y - anchors.thorax.min.y) * 0.56, frontZ + 0.01),
+      pts: [
+        new T.Vector3(tCenter.x - anchors.thorax.getSize(new T.Vector3()).x * 0.34, nippleY, frontZ + 0.01),
+        new T.Vector3(tCenter.x + anchors.thorax.getSize(new T.Vector3()).x * 0.34, nippleY, frontZ + 0.01),
+      ],
       cun: 8,
       label: '两乳间 8寸',
       color: 0x38bdf8,
     },
     {
-      a: anchors.elbowL.clone().add(new T.Vector3(0, 0, 0.055)),
-      b: anchors.wristL.clone().add(new T.Vector3(0, 0, 0.055)),
+      pts: [
+        anchors.elbowL.clone().add(new T.Vector3(0, 0, 0.055)),
+        anchors.wristL.clone().add(new T.Vector3(0, 0, 0.055)),
+      ],
       cun: 12,
       label: '肘-腕 12寸',
       color: 0xf59e0b,
     },
     {
-      a: anchors.kneeL.clone().add(new T.Vector3(0.055, 0, 0.04)),
-      b: anchors.ankleL.clone().add(new T.Vector3(0.055, 0, 0.04)),
+      pts: [
+        anchors.kneeL.clone().add(new T.Vector3(0.055, 0, 0.04)),
+        anchors.ankleL.clone().add(new T.Vector3(0.055, 0, 0.04)),
+      ],
       cun: 16,
       label: '腘-外踝 16寸',
       color: 0x38bdf8,
     },
     {
-      a: anchors.hipR.clone().add(new T.Vector3(-0.07, 0, 0.03)),
-      b: anchors.kneeR.clone().add(new T.Vector3(-0.07, 0, 0.03)),
+      pts: [
+        anchors.hipR.clone().add(new T.Vector3(-0.07, 0, 0.03)),
+        anchors.kneeR.clone().add(new T.Vector3(-0.07, 0, 0.03)),
+      ],
       cun: 19,
       label: '大转子-腘 19寸',
       color: 0xa855f7,
     },
     {
-      a: new T.Vector3(sideX, anchors.head.max.y - 0.02, anchors.head.max.z + 0.02),
-      b: new T.Vector3(sideX, anchors.head.min.y + 0.04, anchors.head.max.z + 0.02),
+      // Sagittal cranial arc from anterior hairline (神庭) over vertex (百会) to posterior hairline (哑门) = 12 B-Cun
+      pts: [
+        new T.Vector3(hCenter.x, anchors.head.min.y + hSize.y * 0.72, anchors.head.max.z + 0.015),
+        new T.Vector3(hCenter.x, anchors.head.max.y + 0.016, hCenter.z + hSize.z * 0.08),
+        new T.Vector3(hCenter.x, anchors.head.min.y + hSize.y * 0.70, anchors.head.min.z - 0.018),
+        new T.Vector3(hCenter.x, anchors.head.min.y + hSize.y * 0.24, anchors.head.min.z - 0.012),
+      ],
       cun: 12,
-      label: '头面骨度 12寸',
+      label: '前后发际 12寸',
       color: 0x10b981,
+      labelOffset: new T.Vector3(0, 0.035, 0.01),
     },
   ];
 
@@ -538,13 +699,16 @@ export function buildBCunRulerGroup(anchors: RegionalAnchors): T.Group {
 
   for (const seg of segments) {
     const mat = new T.MeshStandardMaterial({ color: seg.color, emissive: seg.color, emissiveIntensity: 0.75, roughness: 0.25 });
-    const curve = new T.LineCurve3(seg.a, seg.b);
-    const tube = new T.Mesh(new T.TubeGeometry(curve, 12, 0.0022, 6, false), mat);
+    const curve: T.Curve<T.Vector3> =
+      seg.pts.length === 2
+        ? new T.LineCurve3(seg.pts[0], seg.pts[1])
+        : new T.CatmullRomCurve3(seg.pts);
+    const tube = new T.Mesh(new T.TubeGeometry(curve, seg.pts.length === 2 ? 12 : 28, 0.0022, 6, false), mat);
     tube.renderOrder = 15;
     grp.add(tube);
 
     for (let i = 0; i <= seg.cun; i++) {
-      const p = new T.Vector3().lerpVectors(seg.a, seg.b, i / seg.cun);
+      const p = curve.getPointAt(i / seg.cun);
       const tick = new T.Mesh(tickGeo, mat);
       tick.position.copy(p);
       const isMajor = i === 0 || i === seg.cun || i % 4 === 0;
@@ -552,9 +716,9 @@ export function buildBCunRulerGroup(anchors: RegionalAnchors): T.Group {
       grp.add(tick);
     }
 
-    const mid = new T.Vector3().lerpVectors(seg.a, seg.b, 0.5);
+    const mid = curve.getPointAt(0.5);
     const lbl = makeSprite(seg.label, seg.color);
-    lbl.position.copy(mid).add(new T.Vector3(0, 0.012, 0.02));
+    lbl.position.copy(mid).add(seg.labelOffset || new T.Vector3(0, 0.012, 0.02));
     grp.add(lbl);
   }
 

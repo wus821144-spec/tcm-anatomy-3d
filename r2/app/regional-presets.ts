@@ -235,6 +235,7 @@ export interface ModelQuizItem {
   promptZh: string;
   targetNameZh: string;
   matchKeywords: string[];
+  excludeKeywords?: string[];
   hint: string;
   explanation: string;
   recommendedSystems: SystemId[];
@@ -291,6 +292,7 @@ export const MODEL_QUIZ_BANK: ModelQuizItem[] = [
     promptZh: '请在 3D 胸腔中点出血液循环动力中枢【心脏】',
     targetNameZh: '心脏 (Heart)',
     matchKeywords: ['heart', 'ventricle', 'atrium', 'myocardium', '心'],
+    excludeKeywords: ['lateral ventricle', 'third ventricle', 'fourth ventricle', 'brain', 'cerebr', '脑室', '心包膈'],
     hint: '位于中纵隔偏左，居两肺之间。',
     explanation: '心主血脉、藏神，背俞为心俞（T5旁开1.5寸），腹募为巨阙。',
     recommendedSystems: ['cardiac', 'skeletal', 'respiratory'],
@@ -318,6 +320,7 @@ export const MODEL_QUIZ_BANK: ModelQuizItem[] = [
     promptZh: '请在 3D 脊柱腰段两侧点出腹膜后泌尿器官【肾脏】',
     targetNameZh: '肾脏 (Kidney)',
     matchKeywords: ['kidney', 'renal', '肾'],
+    excludeKeywords: ['adrenal', 'suprarenal', '肾上腺', 'artery', 'vein', '动脉', '静脉'],
     hint: '位于脊柱两侧 T12–L3 水平，右肾略低于左肾。',
     explanation: '肾主藏精纳气，肾俞（L2旁开1.5寸）与京门深层即邻近肾实质，深刺须控深。',
     recommendedSystems: ['urinary', 'skeletal'],
@@ -326,7 +329,8 @@ export const MODEL_QUIZ_BANK: ModelQuizItem[] = [
     id: 'mq_lung',
     promptZh: '请在 3D 胸腔内点出气体交换主器官【肺】',
     targetNameZh: '肺 (Lung)',
-    matchKeywords: ['lung', 'pulmonary', 'bronchus', '肺'],
+    matchKeywords: ['lung', 'pulmonary', 'bronchus', 'bronchial', '肺'],
+    excludeKeywords: ['artery', 'vein', 'valve', 'trunk', '动脉', '静脉', '瓣'],
     hint: '左二叶、右三叶，肺尖高出锁骨内侧 2–3cm。',
     explanation: '胸背部（肺俞、肩井、缺盆、中府）针刺过深易刺破胸膜腔及肺实质引发气胸！',
     recommendedSystems: ['respiratory', 'skeletal'],
@@ -336,6 +340,7 @@ export const MODEL_QUIZ_BANK: ModelQuizItem[] = [
     promptZh: '请在 3D 左季肋深部点出最大周围淋巴器官【脾脏】',
     targetNameZh: '脾脏 (Spleen)',
     matchKeywords: ['spleen', 'splenic', '脾'],
+    excludeKeywords: ['artery', 'vein', '动脉', '静脉', 'node', '淋巴结'],
     hint: '位于左上腹胃底后外侧，平第 9–11 肋。',
     explanation: '脾质脆血运丰富，左侧章门/脾俞区严禁粗暴深刺。',
     recommendedSystems: ['lymphatic', 'digestive', 'skeletal'],
@@ -345,6 +350,7 @@ export const MODEL_QUIZ_BANK: ModelQuizItem[] = [
     promptZh: '请在 3D 臀部与大腿后侧点出人体最粗周围神经【坐骨神经】',
     targetNameZh: '坐骨神经 (Sciatic nerve)',
     matchKeywords: ['sciatic', '坐骨神经'],
+    excludeKeywords: ['bursa', '滑囊'],
     hint: '经梨状肌下孔出盆腔，深行于环跳与殷门穴下方。',
     explanation: '腰椎间盘突出或梨状肌综合征常卡压坐骨神经引发沿胆经/膀胱经放射痛。',
     recommendedSystems: ['nervous', 'skeletal'],
@@ -362,7 +368,8 @@ export const MODEL_QUIZ_BANK: ModelQuizItem[] = [
     id: 'mq_thyroid',
     promptZh: '请在颈前气管两侧点出蝴蝶形内分泌腺【甲状腺】',
     targetNameZh: '甲状腺 (Thyroid gland)',
-    matchKeywords: ['thyroid', '甲状腺'],
+    matchKeywords: ['thyroid gland', 'thyroid', '甲状腺'],
+    excludeKeywords: ['cartilage', 'sternothyroid', 'thyrohyoid', 'cricothyroid', 'parathyroid', 'artery', 'vein', 'ligament', 'muscle', 'membrane', '软骨', '甲状旁腺', '肌', '动脉', '静脉', '韧带', '膜'],
     hint: '位于甲状软骨下方、气管第 2–4 软骨环前外侧。',
     explanation: '甲状腺血运极丰富，两侧紧邻颈动脉鞘与喉返神经（人迎/水突区高危）。',
     recommendedSystems: ['endocrine', 'skeletal', 'respiratory'],
@@ -372,6 +379,7 @@ export const MODEL_QUIZ_BANK: ModelQuizItem[] = [
     promptZh: '请在肩部外侧点出倒三角形外展主肌【三角肌】',
     targetNameZh: '三角肌 (Deltoid)',
     matchKeywords: ['deltoid', '三角肌'],
+    excludeKeywords: ['ligament', 'bursa', '韧带', '滑囊'],
     hint: '覆盖肩关节外侧，臂臑穴位于其止点下缘。',
     explanation: '三角肌由腋神经（C5–C6）支配，中束主导肩关节外展。',
     recommendedSystems: ['muscular', 'skeletal'],
@@ -389,5 +397,8 @@ export const MODEL_QUIZ_BANK: ModelQuizItem[] = [
 
 export function matchesModelQuizTarget(item: ModelQuizItem, tappedNameEn: string, tappedNameZh = ''): boolean {
   const hay = `${tappedNameEn} ${tappedNameZh}`.toLowerCase();
+  if (item.excludeKeywords?.some((ex) => hay.includes(ex.toLowerCase()))) {
+    return false;
+  }
   return item.matchKeywords.some((kw) => hay.includes(kw.toLowerCase()));
 }

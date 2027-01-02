@@ -71,15 +71,48 @@ export function buildHemodynamicFlowGroup(
   const midZ = (anchors.spineZ + anchors.sternumZ) * 0.5;
   const depthZ = Math.max(0.12, anchors.sternumZ - anchors.spineZ);
 
-  const heart = new T.Vector3(tc.x + ts.x * 0.06, thMinY + thSpan * 0.38, midZ + depthZ * 0.22);
-  const aorticArch = new T.Vector3(tc.x + ts.x * 0.02, thMinY + thSpan * 0.66, midZ + depthZ * 0.08);
-  const abdAorta = new T.Vector3(tc.x + ts.x * 0.015, pMinY + (thMinY - pMinY) * 0.55, anchors.spineZ + depthZ * 0.24);
-  const iliacFork = new T.Vector3(tc.x, pMinY + 0.08, midZ + depthZ * 0.06);
-  const lungL = new T.Vector3(tc.x + ts.x * 0.21, thMinY + thSpan * 0.52, midZ + depthZ * 0.04);
-  const lungR = new T.Vector3(tc.x - ts.x * 0.21, thMinY + thSpan * 0.52, midZ + depthZ * 0.04);
-  const svcTop = new T.Vector3(tc.x - ts.x * 0.07, thMaxY - 0.01, midZ + depthZ * 0.14);
-  const rightAtrium = new T.Vector3(tc.x - ts.x * 0.05, thMinY + thSpan * 0.42, midZ + depthZ * 0.20);
-  const ivcMid = new T.Vector3(tc.x - ts.x * 0.04, pMinY + (thMinY - pMinY) * 0.55, anchors.spineZ + depthZ * 0.28);
+  const boxCenter = (b: T.Box3 | undefined, fb: T.Vector3) =>
+    b && !b.isEmpty() ? b.getCenter(new T.Vector3()) : fb;
+
+  const heart = boxCenter(
+    anchors.heartBox,
+    new T.Vector3(tc.x + ts.x * 0.06, thMinY + thSpan * 0.48, midZ + depthZ * 0.16)
+  );
+  const aorticArch = boxCenter(
+    anchors.aorticArchBox,
+    new T.Vector3(tc.x + ts.x * 0.03, thMinY + thSpan * 0.72, midZ)
+  );
+  const abdAorta = boxCenter(
+    anchors.abdAortaBox,
+    new T.Vector3(tc.x + ts.x * 0.015, pMinY + (thMinY - pMinY) * 0.65, anchors.spineZ + depthZ * 0.24)
+  );
+  const iliacFork = !anchors.abdAortaBox.isEmpty()
+    ? new T.Vector3(abdAorta.x, anchors.abdAortaBox.min.y, abdAorta.z)
+    : new T.Vector3(tc.x, pMinY + 0.16, midZ + depthZ * 0.04);
+  const lungL = boxCenter(
+    anchors.lungLBox,
+    new T.Vector3(tc.x + ts.x * 0.21, thMinY + thSpan * 0.58, midZ)
+  );
+  const lungR = boxCenter(
+    anchors.lungRBox,
+    new T.Vector3(tc.x - ts.x * 0.21, thMinY + thSpan * 0.58, midZ)
+  );
+  const svcTop = !anchors.svcBox.isEmpty()
+    ? new T.Vector3(
+        (anchors.svcBox.min.x + anchors.svcBox.max.x) * 0.5,
+        anchors.svcBox.max.y,
+        (anchors.svcBox.min.z + anchors.svcBox.max.z) * 0.5
+      )
+    : new T.Vector3(tc.x - ts.x * 0.06, thMaxY - 0.05, midZ + depthZ * 0.08);
+  const rightAtrium = !anchors.heartBox.isEmpty()
+    ? new T.Vector3(
+        anchors.heartBox.min.x + (anchors.heartBox.max.x - anchors.heartBox.min.x) * 0.22,
+        heart.y + 0.008,
+        heart.z + 0.004
+      )
+    : new T.Vector3(tc.x - ts.x * 0.05, thMinY + thSpan * 0.50, midZ + depthZ * 0.14);
+  const ivcMid = new T.Vector3(abdAorta.x - 0.022, abdAorta.y, abdAorta.z + 0.01);
+  const neckCarotidY = Math.min(hc.y - 0.10, thMaxY + 0.045);
 
   const addFlowTrack = (
     pts: T.Vector3[],
@@ -120,13 +153,13 @@ export function buildHemodynamicFlowGroup(
 
   // Systemic Arterial Outflow (Crimson)
   addFlowTrack(
-    [heart, aorticArch, new T.Vector3(hc.x + 0.03, thMaxY + 0.06, midZ + 0.02), new T.Vector3(hc.x + 0.02, hc.y + 0.02, hc.z)],
+    [heart, aorticArch, new T.Vector3(hc.x + 0.026, neckCarotidY, midZ + 0.005), new T.Vector3(hc.x + 0.02, hc.y + 0.015, hc.z)],
     'arterial',
     3,
     0.42
   );
   addFlowTrack(
-    [heart, aorticArch, new T.Vector3(hc.x - 0.03, thMaxY + 0.06, midZ + 0.02), new T.Vector3(hc.x - 0.02, hc.y + 0.02, hc.z)],
+    [heart, aorticArch, new T.Vector3(hc.x - 0.026, neckCarotidY, midZ + 0.005), new T.Vector3(hc.x - 0.02, hc.y + 0.015, hc.z)],
     'arterial',
     3,
     0.42
@@ -139,7 +172,7 @@ export function buildHemodynamicFlowGroup(
   // Systemic Venous Return (Cobalt Blue)
   addFlowTrack([anchors.ankleL.clone(), anchors.hipL.clone(), ivcMid, rightAtrium], 'venous', 4, 0.28);
   addFlowTrack([anchors.ankleR.clone(), anchors.hipR.clone(), ivcMid, rightAtrium], 'venous', 4, 0.28);
-  addFlowTrack([new T.Vector3(hc.x - 0.035, hc.y, hc.z), svcTop, rightAtrium], 'venous', 3, 0.32);
+  addFlowTrack([new T.Vector3(hc.x - 0.032, hc.y - 0.01, hc.z), new T.Vector3(hc.x - 0.030, neckCarotidY, midZ + 0.005), svcTop, rightAtrium], 'venous', 3, 0.32);
 
   // Pulmonary Circuit (Purple-Pink Gas Exchange Loop)
   addFlowTrack([rightAtrium, lungL, heart], 'pulmonary', 3, 0.48);

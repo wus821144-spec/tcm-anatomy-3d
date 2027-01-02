@@ -805,7 +805,9 @@ export class R2OverlayEngine {
       const wx = r.weight ? r.weight[0] : 1.0;
       const wy = r.weight ? r.weight[1] : 1.0;
       const wz = r.weight ? r.weight[2] : 1.0;
-      const dx = (nx - r.rel[0]) * wx;
+      const effNx = r.symX ? Math.abs(nx) : nx;
+      const effRelX = r.symX ? Math.abs(r.rel[0]) : r.rel[0];
+      const dx = (effNx - effRelX) * wx;
       const dy = (ny - r.rel[1]) * wy;
       const dz = (nz - r.rel[2]) * wz;
       const d2 = dx * dx + dy * dy + dz * dz;
@@ -920,7 +922,7 @@ export class R2OverlayEngine {
     if (!this.registeredMeshes.includes(obj)) this.registeredMeshes.push(obj);
   }
 
-  private buildEndocrineAndFallback(anchors: RegionalAnchors, sex: 'male' | 'female'): void {
+  private buildEndocrineAndFallback(anchors: RegionalAnchors, sex: 'male' | 'female', atlas?: any): void {
     this.endoGroup.clear();
     this.lymphGroup.clear();
     this.connGroup.clear();
@@ -940,6 +942,14 @@ export class R2OverlayEngine {
     const spanY = Math.max(0.5, anchors.body.max.y - minY);
     const tsz = anchors.torso.getSize(new T.Vector3());
 
+    // Check which real endocrine meshes BodyParts3D already supplies so we never spawn duplicate procedural placeholders
+    const parts: any[] = Array.isArray(atlas?.parts) ? atlas.parts : [];
+    const hasPituitary = parts.some((pt) => /pituitary|hypophysis/i.test(String(pt?.name || '')));
+    const hasPineal = parts.some((pt) => /\bpineal\b/i.test(String(pt?.name || '')));
+    const hasAdrenal = parts.some(
+      (pt) => pt?.system === 'endocrine' && /\b(adrenal|suprarenal)\b/i.test(String(pt?.name || ''))
+    );
+
     let endoSeq = 0;
     const addEndo = (geo: T.BufferGeometry, color: number, p: T.Vector3, info: any) => {
       const id = `r2_endo_${++endoSeq}`;
@@ -956,23 +966,38 @@ export class R2OverlayEngine {
     };
 
     const hC = anchors.head.getCenter(new T.Vector3());
-    addEndo(new T.SphereGeometry(0.0042, 14, 14), 0xf43f5e, new T.Vector3(hC.x, hC.y + 0.004, hC.z + 0.012), {
-      name: '脑垂体 · Pituitary Gland',
-      system: '内分泌系统',
-      desc: '位于蝶骨蝶鞍垂体窝内，分泌生长激素、促甲状腺素与促性腺激素，为人体的内分泌中枢。',
-    });
-    addEndo(new T.SphereGeometry(0.0032, 12, 12), 0xfb7185, new T.Vector3(hC.x, hC.y + 0.016, hC.z - 0.018), {
-      name: '松果体 · Pineal Gland',
-      system: '内分泌系统',
-      desc: '位于背侧丘脑后上方，分泌褪黑素调控昼夜节律与睡眠-觉醒周期。',
-    });
-    for (const sgn of [-1, 1]) {
-      const side = sgn > 0 ? '左' : '右';
-      addEndo(new T.ConeGeometry(0.0075, 0.012, 12), 0xf97316, new T.Vector3(c.x + sgn * (tsz.x * 0.22), minY + spanY * 0.62, anchors.spineZ + 0.045), {
-        name: `${side}侧肾上腺 · Adrenal Gland`,
+    if (!hasPituitary) {
+      addEndo(new T.SphereGeometry(0.0042, 14, 14), 0xf43f5e, new T.Vector3(hC.x, hC.y + 0.004, hC.z + 0.012), {
+        name: '脑垂体 · Pituitary Gland',
         system: '内分泌系统',
-        desc: '坐落于肾脏上极，皮质分泌皮质醇与醛固酮，髓质分泌肾上腺素，主导应激与血压调节。',
+        desc: '位于蝶骨蝶鞍垂体窝内，分泌生长激素、促甲状腺素与促性腺激素，为人体的内分泌中枢。',
       });
+    }
+    if (!hasPineal) {
+      addEndo(new T.SphereGeometry(0.0032, 12, 12), 0xfb7185, new T.Vector3(hC.x, hC.y + 0.016, hC.z - 0.018), {
+        name: '松果体 · Pineal Gland',
+        system: '内分泌系统',
+        desc: '位于背侧丘脑后上方，分泌褪黑素调控昼夜节律与睡眠-觉醒周期。',
+      });
+    }
+    if (!hasAdrenal) {
+      for (const sgn of [-1, 1]) {
+        const side = sgn > 0 ? '左' : '右';
+        const kBox = sgn > 0 ? anchors.kidneyLBox : anchors.kidneyRBox;
+        const pos =
+          kBox && !kBox.isEmpty()
+            ? new T.Vector3(
+                (kBox.min.x + kBox.max.x) * 0.5 - sgn * 0.008,
+                kBox.max.y + 0.005,
+                (kBox.min.z + kBox.max.z) * 0.5
+              )
+            : new T.Vector3(c.x + sgn * (tsz.x * 0.20), minY + spanY * 0.67, anchors.spineZ + 0.05);
+        addEndo(new T.ConeGeometry(0.0075, 0.012, 12), 0xf97316, pos, {
+          name: `${side}侧肾上腺 · Adrenal Gland`,
+          system: '内分泌系统',
+          desc: '坐落于肾脏上极，皮质分泌皮质醇与醛固酮，髓质分泌肾上腺素，主导应激与血压调节。',
+        });
+      }
     }
 
     // Build light procedural lymphatic fallback (replaced automatically if Z-Anatomy lymph loads >= 25 meshes)
@@ -1000,6 +1025,182 @@ export class R2OverlayEngine {
     this.lymphGroup.add(lymph.group);
     this.extraHitTargets.push(...lymph.hitTargets);
     this.extraCatalog.push(...lymph.metas);
+  }
+
+  /**
+   * Builds high-accuracy anatomically anchored 3D structures that are absent from both
+   * BodyParts3D and Z-Anatomy Startup.blend: Thoracic duct, Cisterna chyli, Right lymphatic duct,
+   * Bilateral Phrenic nerves (C3-C5 -> diaphragm), and Bilateral Recurrent laryngeal nerves.
+   */
+  private buildKeySupplementalConduits(anchors: RegionalAnchors): void {
+    const clips = this.handles.clippingPlanes;
+    const tCenter = anchors.osteoCore.getCenter(new T.Vector3());
+    const spineFrontZ = anchors.spineZ + 0.048;
+    const trachC = !anchors.tracheaBox.isEmpty()
+      ? anchors.tracheaBox.getCenter(new T.Vector3())
+      : new T.Vector3(0, 1.418, -0.006);
+    const trachTopY = !anchors.tracheaBox.isEmpty() ? anchors.tracheaBox.max.y : 1.474;
+    const archC = !anchors.aorticArchBox.isEmpty()
+      ? anchors.aorticArchBox.getCenter(new T.Vector3())
+      : new T.Vector3(0.014, 1.378, -0.006);
+    const archMinY = !anchors.aorticArchBox.isEmpty() ? anchors.aorticArchBox.min.y : 1.360;
+    const heartC = !anchors.heartBox.isEmpty()
+      ? anchors.heartBox.getCenter(new T.Vector3())
+      : new T.Vector3(0.018, 1.305, 0.025);
+    const diaphTopY = !anchors.diaphragmBox.isEmpty() ? anchors.diaphragmBox.max.y : 1.271;
+    const kidL = !anchors.kidneyLBox.isEmpty()
+      ? anchors.kidneyLBox.getCenter(new T.Vector3())
+      : new T.Vector3(0.062, 1.116, -0.020);
+
+    const addSupp = (
+      id: string,
+      geo: T.BufferGeometry,
+      mat: T.MeshPhysicalMaterial,
+      targetGroup: T.Group,
+      sysKey: 'lymphatic' | 'nerves',
+      info: { name: string; en: string; system: string; desc: string }
+    ) => {
+      const m = new T.Mesh(geo, mat);
+      m.name = id;
+      m.renderOrder = sysKey === 'nerves' ? 5 : 4;
+      const fullInfo = { ...info, id, sysKey, sub: '', canIsolate: true };
+      m.userData = {
+        id,
+        r2Extra: true,
+        system: sysKey,
+        systemKey: sysKey,
+        enName: info.en,
+        name: info.name,
+        extraInfo: fullInfo,
+        baseOpacity: mat.opacity ?? 1.0,
+        baseTransparent: mat.transparent ?? false,
+      };
+      targetGroup.add(m);
+      this.extraMeshById.set(id, m);
+      this.registerAnatomicalMesh(m, sysKey, tCenter, fullInfo);
+      this.extraHitTargets.push(m);
+      if (sysKey === 'nerves') this.nerveHitTargets.push(m);
+      if (!this.extraCatalog.some((e) => e.id === id)) {
+        this.extraCatalog.push({ ...fullInfo, region: '' } as any);
+      }
+    };
+
+    const lymphMat = () =>
+      new T.MeshPhysicalMaterial({
+        color: new T.Color('#2dd4bf'),
+        emissive: new T.Color('#059669'),
+        emissiveIntensity: 0.24,
+        roughness: 0.30,
+        metalness: 0.05,
+        clearcoat: 0.58,
+        side: T.DoubleSide,
+        clippingPlanes: clips,
+        clipShadows: true,
+      });
+
+    const nerveMat = () =>
+      new T.MeshPhysicalMaterial({
+        color: new T.Color('#fde047'),
+        emissive: new T.Color('#b45309'),
+        emissiveIntensity: 0.26,
+        roughness: 0.34,
+        metalness: 0.04,
+        clearcoat: 0.45,
+        side: T.DoubleSide,
+        clippingPlanes: clips,
+        clipShadows: true,
+      });
+
+    // 1. Cisterna chyli (乳糜池, L1-L2 anterior vertebral body)
+    const chyliPos = new T.Vector3(-0.004, kidL.y + 0.012, spineFrontZ + 0.008);
+    const chyliGeo = new T.SphereGeometry(0.0085, 16, 12);
+    chyliGeo.scale(0.85, 2.2, 0.78);
+    chyliGeo.translate(chyliPos.x, chyliPos.y, chyliPos.z);
+    addSupp('z_lymphatic_cisterna_chyli', chyliGeo, lymphMat(), this.lymphGroup, 'lymphatic', {
+      name: '乳糜池 · Cisterna chyli',
+      en: 'Cisterna chyli',
+      system: '淋巴系统',
+      desc: '标准术语：Cisterna chyli (TA2-5148)。位于第1–2腰椎体前方、腹主动脉右后方的囊状膨大，汇集左右腰干与肠干淋巴液并向上延续为胸导管。',
+    });
+
+    // 2. Thoracic duct (胸导管, L1 -> aortic hiatus T12 -> crosses midline at T5 -> arches to left venous angle)
+    const tdCurve = new T.CatmullRomCurve3([
+      chyliPos.clone().add(new T.Vector3(0, 0.016, 0)),
+      new T.Vector3(-0.006, diaphTopY - 0.055, spineFrontZ + 0.004),
+      new T.Vector3(-0.008, heartC.y - 0.02, spineFrontZ - 0.002),
+      new T.Vector3(0.006, heartC.y + 0.04, spineFrontZ + 0.002),
+      new T.Vector3(0.016, archC.y + 0.025, trachC.z - 0.014),
+      new T.Vector3(0.032, trachTopY - 0.025, trachC.z + 0.002),
+      new T.Vector3(0.038, trachTopY - 0.052, trachC.z + 0.018),
+    ]);
+    addSupp('z_lymphatic_thoracic_duct', new T.TubeGeometry(tdCurve, 44, 0.0024, 10, false), lymphMat(), this.lymphGroup, 'lymphatic', {
+      name: '胸导管 · Thoracic duct',
+      en: 'Thoracic duct',
+      system: '淋巴系统',
+      desc: '标准术语：Ductus thoracicus (TA2-5147)。人体最粗大的淋巴主干，起自L1–L2前方乳糜池，经膈肌主动脉裂孔入胸腔，在T5平面斜向左行最终注入左静脉角，收集全身约3/4淋巴液。',
+    });
+
+    // 3. Right lymphatic duct (右淋巴导管, drains right head/neck, upper limb & right hemithorax to right venous angle)
+    const rldCurve = new T.CatmullRomCurve3([
+      new T.Vector3(-0.042, trachTopY - 0.018, trachC.z + 0.006),
+      new T.Vector3(-0.034, trachTopY - 0.038, trachC.z + 0.014),
+      new T.Vector3(-0.028, trachTopY - 0.052, trachC.z + 0.018),
+    ]);
+    addSupp('z_lymphatic_right_duct', new T.TubeGeometry(rldCurve, 16, 0.0020, 8, false), lymphMat(), this.lymphGroup, 'lymphatic', {
+      name: '右淋巴导管 · Right lymphatic duct',
+      en: 'Right lymphatic duct',
+      system: '淋巴系统',
+      desc: '标准术语：Ductus lymphaticus dexter (TA2-5143)。短干长约1–1.5cm，由右颈干、右锁骨下干和右支气管纵隔干汇合而成，注入右静脉角。',
+    });
+
+    // 4. Bilateral Phrenic nerves (左/右膈神经, C3-C5 -> anterior scalene -> lateral pericardium -> diaphragm domes)
+    for (const sgn of [1, -1] as const) {
+      const sideZh = sgn > 0 ? '左' : '右';
+      const sideEn = sgn > 0 ? 'Left' : 'Right';
+      const id = sgn > 0 ? 'z_nerves_left_phrenic' : 'z_nerves_right_phrenic';
+      const phCurve = new T.CatmullRomCurve3([
+        new T.Vector3(sgn * 0.036, trachTopY + 0.040, spineFrontZ + 0.006),
+        new T.Vector3(sgn * 0.034, trachTopY - 0.005, trachC.z + 0.012),
+        new T.Vector3(sgn * 0.032, archC.y + 0.015, trachC.z + 0.018),
+        new T.Vector3(sgn > 0 ? heartC.x + 0.055 : heartC.x - 0.056, heartC.y + 0.015, heartC.z + 0.006),
+        new T.Vector3(sgn > 0 ? heartC.x + 0.062 : heartC.x - 0.052, diaphTopY - 0.012, heartC.z + 0.008),
+      ]);
+      addSupp(id, new T.TubeGeometry(phCurve, 36, 0.0017, 8, false), nerveMat(), this.nerveGroup, 'nerves', {
+        name: `${sideZh}膈神经 · ${sideEn} phrenic nerve`,
+        en: `${sideEn} phrenic nerve`,
+        system: '周围神经与脑神经',
+        desc: `标准术语：Nervus phrenicus (TA2-6406)。起自颈丛 C3–C5 前支（“C3, 4, 5 keeps the diaphragm alive”），沿前斜角肌表面下降入纵隔贴心包两侧下行支配膈肌运动与胸膜/心包感觉。`,
+      });
+    }
+
+    // 5. Bilateral Recurrent laryngeal nerves (左/右喉返神经)
+    const lrlCurve = new T.CatmullRomCurve3([
+      new T.Vector3(0.026, archC.y + 0.032, archC.z + 0.012),
+      new T.Vector3(0.024, archMinY - 0.004, archC.z + 0.002),
+      new T.Vector3(0.015, archMinY - 0.003, archC.z - 0.012),
+      new T.Vector3(0.011, trachC.y + 0.015, trachC.z - 0.010),
+      new T.Vector3(0.011, trachTopY + 0.006, trachC.z - 0.006),
+    ]);
+    addSupp('z_nerves_left_recurrent_laryngeal', new T.TubeGeometry(lrlCurve, 32, 0.0014, 8, false), nerveMat(), this.nerveGroup, 'nerves', {
+      name: '左喉返神经 · Left recurrent laryngeal nerve',
+      en: 'Left recurrent laryngeal nerve',
+      system: '周围神经与脑神经',
+      desc: '标准术语：Nervus laryngeus recurrens sinister (TA2-6323)。发自左迷走神经，于主动脉弓下方绕行后沿气管食管沟上行入喉，支配除环甲肌外的全部喉肌。',
+    });
+
+    const rrlCurve = new T.CatmullRomCurve3([
+      new T.Vector3(-0.028, trachTopY - 0.036, trachC.z + 0.012),
+      new T.Vector3(-0.028, trachTopY - 0.056, trachC.z + 0.002),
+      new T.Vector3(-0.018, trachTopY - 0.052, trachC.z - 0.010),
+      new T.Vector3(-0.011, trachTopY - 0.020, trachC.z - 0.009),
+      new T.Vector3(-0.011, trachTopY + 0.006, trachC.z - 0.006),
+    ]);
+    addSupp('z_nerves_right_recurrent_laryngeal', new T.TubeGeometry(rrlCurve, 28, 0.0014, 8, false), nerveMat(), this.nerveGroup, 'nerves', {
+      name: '右喉返神经 · Right recurrent laryngeal nerve',
+      en: 'Right recurrent laryngeal nerve',
+      system: '周围神经与脑神经',
+      desc: '标准术语：Nervus laryngeus recurrens dexter (TA2-6323)。发自右迷走神经，绕右锁骨下动脉后沿右侧气管食管沟上行入喉，甲状腺手术及人迎/水突区针刺需严防损伤。',
+    });
   }
 
   private async ensureZAnatomyLoaded(
@@ -1063,16 +1264,31 @@ export class R2OverlayEngine {
         return;
       }
 
+      const replaceProceduralLymph = res.lymphGroup.children.length >= 25;
       this.extraHitTargets = this.extraHitTargets.filter(
         (o: any) =>
           !o?.userData?.r2Extra &&
           o?.userData?.systemKey !== 'ligaments' &&
           o?.userData?.systemKey !== 'lymphatic' &&
           o?.userData?.systemKey !== 'nerves' &&
-          o?.userData?.systemKey !== 'special'
+          o?.userData?.systemKey !== 'special' &&
+          (!replaceProceduralLymph || !String(o?.userData?.extraInfo?.id || o?.userData?.id || '').startsWith('lymph_'))
       );
-      this.registeredMeshes = this.registeredMeshes.filter((o: any) => !o?.userData?.r2Extra);
-      this.extraCatalog = this.extraCatalog.filter((e: any) => !String(e.id || '').startsWith('z_'));
+      this.registeredMeshes = this.registeredMeshes.filter(
+        (o: any) =>
+          !o?.userData?.r2Extra &&
+          (!replaceProceduralLymph || o?.userData?.systemKey !== 'lymphatic')
+      );
+      this.extraCatalog = this.extraCatalog.filter(
+        (e: any) =>
+          !String(e.id || '').startsWith('z_') &&
+          (!replaceProceduralLymph || !String(e.id || '').startsWith('lymph_'))
+      );
+      if (replaceProceduralLymph) {
+        for (const k of Array.from(this.extraMeshById.keys())) {
+          if (k.startsWith('lymph_')) this.extraMeshById.delete(k);
+        }
+      }
       this.nerveHitTargets = [...res.nerveHitTargets];
 
       if (res.ligamentGroup.children.length > 0) {
@@ -1080,7 +1296,7 @@ export class R2OverlayEngine {
         this.connGroup.add(res.ligamentGroup);
       }
       if (res.lymphGroup.children.length > 0) {
-        if (res.lymphGroup.children.length >= 25) this.lymphGroup.clear();
+        if (replaceProceduralLymph) this.lymphGroup.clear();
         this.lymphGroup.add(res.lymphGroup);
       }
       if (res.nerveGroup.children.length > 0) {
@@ -1110,6 +1326,7 @@ export class R2OverlayEngine {
         }
       }
       this.extraHitTargets.push(...res.hitTargets);
+      this.buildKeySupplementalConduits(anchors);
       onCatalogReady?.(this.extraCatalog);
       this.zLoadedSex = sex;
       this.lastExtraVisKey = '';
@@ -1280,7 +1497,7 @@ export class R2OverlayEngine {
     if (ready && anchorKey !== this.lastAnchorKey) {
       this.lastAnchorKey = anchorKey;
       this.anchors = buildRegionalAnchors(atlas, bounds);
-      this.buildEndocrineAndFallback(this.anchors, sex);
+      this.buildEndocrineAndFallback(this.anchors, sex, atlas);
       this.bcunGroup.clear();
       this.bcunGroup.add(buildBCunRulerGroup(this.anchors));
       void this.ensureZAnatomyLoaded(
@@ -1863,9 +2080,11 @@ export class R2OverlayEngine {
             const patchRadius = Math.max(0.008, Math.min(0.022, maxDim * 0.048));
             const rcAttach = new T.Raycaster();
             const zhBoneName = formatBilingualName(part.name, s.zhDict || {}).split(' · ')[0];
+            const isRightBone = /\bright\b|_r\b|\(r\)|右侧|^右/i.test(part.name);
             for (const patch of patches) {
+              const rxPatch = isRightBone ? -patch.rel[0] : patch.rel[0];
               const rawPos = new T.Vector3(
-                bMin.x + (0.5 + patch.rel[0]) * bSize.x,
+                bMin.x + (0.5 + rxPatch) * bSize.x,
                 bMin.y + patch.rel[1] * bSize.y,
                 bMin.z + (0.5 + patch.rel[2]) * bSize.z
               );
@@ -1995,7 +2214,12 @@ export class R2OverlayEngine {
         let instCount = 0;
 
         for (const p of pts) {
-          const sides: Array<1 | -1> = Math.abs(p.pos[0]) > 0.008 ? [1, -1] : [1];
+          const sides: Array<1 | -1> =
+            p.side === 1 || p.side === -1
+              ? [p.side]
+              : Math.abs(p.pos[0]) > 0.008
+                ? [1, -1]
+                : [1];
           for (const side of sides) {
             if (instCount >= 960) break;
             const cacheKey = `${p.code || p.name}:${side}`;
@@ -2019,7 +2243,7 @@ export class R2OverlayEngine {
               this.solvedAcuCache.set(cacheKey, solved);
             }
 
-            const isFocus = !!(fpt && side === 1 && (p.name === fpt.name || (fpt.code && p.code === fpt.code)));
+            const isFocus = !!(fpt && side === sides[0] && (p.name === fpt.name || (fpt.code && p.code === fpt.code)));
             const isCaseHit = hlSet.has(p.name);
             const baseColor = isFocus
               ? 0xfbbf24

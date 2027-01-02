@@ -4,41 +4,41 @@
       "id": "slice_02_brain_base",
       "plane": "axial",
       "file": "/slices/slice_02_brain_base.png",
-      "normY": 0.95,
-      "normPos": 0.95,
+      "normY": 0.96,
+      "normPos": 0.96,
       "title": "颅脑大脑半球与半卵圆中心层 (CT)",
       "desc": "高顶颅脑横断面，清晰显示左右大脑半球皮层/髓质、大脑镰与纵裂，对应百会、四神聪深面颅内层次。",
       "license": "CC0",
       "source": "Mikael Häggström MD (CC0)",
       "hotspots": [
-        { "label": "大脑半球", "x": 38, "y": 46, "query": "cerebral hemisphere" },
-        { "label": "顶骨颅盖", "x": 62, "y": 24, "query": "parietal bone" },
-        { "label": "额叶", "x": 48, "y": 28, "query": "frontal lobe" }
+        { "label": "大脑半球", "x": 20, "y": 48, "query": "cerebral hemisphere" },
+        { "label": "顶骨颅盖", "x": 45, "y": 26, "query": "parietal bone" },
+        { "label": "额叶", "x": 28, "y": 28, "query": "frontal lobe" }
       ]
     },
     {
       "id": "slice_01_brain_high",
       "plane": "axial",
       "file": "/slices/slice_01_brain_high.png",
-      "normY": 0.91,
-      "normPos": 0.91,
+      "normY": 0.93,
+      "normPos": 0.93,
       "title": "颅底眼眶、中脑与蝶窦层 (CT)",
       "desc": "经眼球、视神经管、蝶窦、鞍上池及中脑大脑脚层面，对应睛明、太阳、风池深部颅底高危区。",
       "license": "CC0",
       "source": "Mikael Häggström MD (CC0)",
       "hotspots": [
-        { "label": "眼球与眼眶", "x": 38, "y": 26, "query": "eyeball" },
-        { "label": "视神经", "x": 46, "y": 36, "query": "optic nerve" },
-        { "label": "脑干/中脑", "x": 50, "y": 58, "query": "brainstem" },
-        { "label": "蝶骨", "x": 54, "y": 44, "query": "sphenoid bone" }
+        { "label": "眼球与眼眶", "x": 38, "y": 24, "query": "eyeball" },
+        { "label": "视神经", "x": 34, "y": 34, "query": "optic nerve" },
+        { "label": "脑干/中脑", "x": 28, "y": 56, "query": "brainstem" },
+        { "label": "蝶骨", "x": 28, "y": 42, "query": "sphenoid bone" }
       ]
     },
     {
       "id": "slice_03_neck_c5",
       "plane": "axial",
       "file": "/slices/slice_03_neck_c5.jpg",
-      "normY": 0.84,
-      "normPos": 0.84,
+      "normY": 0.86,
+      "normPos": 0.86,
       "title": "颈部 C4–C5 椎体与气管层 (CT)",
       "desc": "显示颈椎椎体/椎管脊髓、气管与甲状腺区、双侧胸锁乳突肌及颈动脉鞘，对应扶突、人迎、天柱水平。",
       "license": "CC0",
@@ -55,8 +55,8 @@
       "id": "slice_04_thorax_upper",
       "plane": "axial",
       "file": "/slices/slice_04_thorax_upper.jpg",
-      "normY": 0.77,
-      "normPos": 0.77,
+      "normY": 0.80,
+      "normPos": 0.80,
       "title": "上胸主动脉弓与肺上叶层 (HRCT)",
       "desc": "显示肺上叶、主动脉弓与上腔静脉、气管与胸椎，对应肺俞、大杼、中府/云门深面胸膜高危区。",
       "license": "CC0",
@@ -73,93 +73,94 @@
       "id": "slice_05_thorax_heart",
       "plane": "axial",
       "file": "/slices/slice_05_thorax_heart.jpg",
-      "normY": 0.71,
-      "normPos": 0.71,
+      "normY": 0.76,
+      "normPos": 0.76,
       "title": "中胸肺门、支气管与心脏层 (HRCT)",
       "desc": "高分辨胸部断层，清晰显示肺门血管支气管、心影、降主动脉及竖脊肌，对应心俞、厥阴俞、膻中水平。",
       "license": "CC0",
       "source": "Mikael Häggström MD (CC0)",
       "hotspots": [
-        { "label": "心脏", "x": 52, "y": 42, "query": "heart" },
+        { "label": "心脏", "x": 50, "y": 40, "query": "heart" },
         { "label": "胸主动脉", "x": 54, "y": 62, "query": "thoracic aorta" },
         { "label": "支气管", "x": 40, "y": 52, "query": "bronchus" },
-        { "label": "竖脊肌", "x": 42, "y": 74, "query": "erector spinae" }
+        { "label": "竖脊肌", "x": 42, "y": 74, "query": "iliocostalis thoracis" }
       ]
     },
     {
       "id": "slice_06_abdomen_liver",
       "plane": "axial",
       "file": "/slices/slice_06_abdomen_liver.png",
-      "normY": 0.65,
-      "normPos": 0.65,
+      "normY": 0.73,
+      "normPos": 0.73,
       "title": "下胸心尖与膈顶纵隔层 (增强CT)",
       "desc": "增强 CT 清晰显示心室腔、下腔静脉、降主动脉、食管及双肺下叶底段，对应膈俞、鸠尾、巨阙水平。",
       "license": "CC0",
       "source": "Mikael Häggström MD (CC0)",
       "hotspots": [
-        { "label": "心室", "x": 52, "y": 38, "query": "heart" },
-        { "label": "下腔静脉", "x": 42, "y": 50, "query": "inferior vena cava" },
-        { "label": "食管", "x": 48, "y": 56, "query": "esophagus" },
-        { "label": "膈肌", "x": 34, "y": 58, "query": "diaphragm" }
+        { "label": "心室", "x": 34, "y": 28, "query": "heart" },
+        { "label": "下腔静脉", "x": 28, "y": 41, "query": "inferior vena cava" },
+        { "label": "食管", "x": 34, "y": 43, "query": "esophagus" },
+        { "label": "降主动脉", "x": 34, "y": 51, "query": "thoracic aorta" },
+        { "label": "膈肌", "x": 23, "y": 54, "query": "diaphragm" }
       ]
     },
     {
       "id": "slice_07_abdomen_kidney",
       "plane": "axial",
       "file": "/slices/slice_07_abdomen_kidney.png",
-      "normY": 0.59,
-      "normPos": 0.59,
+      "normY": 0.68,
+      "normPos": 0.68,
       "title": "上腹肝、脾、胃与腹主动脉层 (增强CT)",
       "desc": "清晰显示肝左右叶、胃底/胃体、脾脏、腹主动脉与膈脚，对应期门、中脘、肝俞、脾俞水平。",
       "license": "CC0",
       "source": "Mikael Häggström MD (CC0)",
       "hotspots": [
-        { "label": "肝脏", "x": 30, "y": 42, "query": "liver" },
-        { "label": "胃", "x": 58, "y": 40, "query": "stomach" },
-        { "label": "脾脏", "x": 74, "y": 58, "query": "spleen" },
-        { "label": "腹主动脉", "x": 48, "y": 54, "query": "abdominal aorta" }
+        { "label": "肝脏", "x": 21, "y": 48, "query": "liver" },
+        { "label": "胃", "x": 46, "y": 24, "query": "stomach" },
+        { "label": "脾脏", "x": 53, "y": 54, "query": "spleen" },
+        { "label": "腹主动脉", "x": 35, "y": 44, "query": "abdominal aorta" }
       ]
     },
     {
       "id": "slice_08_abdomen_iliac",
       "plane": "axial",
       "file": "/slices/slice_08_abdomen_iliac.png",
-      "normY": 0.54,
-      "normPos": 0.54,
+      "normY": 0.65,
+      "normPos": 0.65,
       "title": "中腹双肾、腰大肌与竖脊肌层 (增强CT)",
       "desc": "双侧肾实质/肾门、腹主动脉、肝右叶下段、腰大肌、腰方肌与竖脊肌一览无遗，对应肾俞、志室、京门、天枢水平。",
       "license": "CC0",
       "source": "Mikael Häggström MD (CC0)",
       "hotspots": [
-        { "label": "右肾", "x": 30, "y": 54, "query": "right kidney" },
-        { "label": "左肾", "x": 66, "y": 56, "query": "left kidney" },
-        { "label": "腰大肌", "x": 40, "y": 62, "query": "psoas major" },
-        { "label": "腰椎", "x": 48, "y": 58, "query": "lumbar vertebra" }
+        { "label": "右肾", "x": 22, "y": 54, "query": "right kidney" },
+        { "label": "左肾", "x": 48, "y": 59, "query": "left kidney" },
+        { "label": "腰大肌", "x": 30, "y": 58, "query": "psoas major" },
+        { "label": "腰椎", "x": 35, "y": 52, "query": "lumbar vertebra" }
       ]
     },
     {
       "id": "slice_09_pelvis_hip",
       "plane": "axial",
       "file": "/slices/slice_09_pelvis_hip.png",
-      "normY": 0.48,
-      "normPos": 0.48,
+      "normY": 0.58,
+      "normPos": 0.58,
       "title": "下腹 L4–L5 髂骨翼与髂血管层 (增强CT)",
       "desc": "显示腰骶过渡椎体、双侧髂骨翼、髂腰肌、髂总动静脉与腹直肌，对应大肠俞、气海、关元、带脉水平。",
       "license": "CC0",
       "source": "Mikael Häggström MD (CC0)",
       "hotspots": [
-        { "label": "髂骨", "x": 24, "y": 60, "query": "hip bone" },
-        { "label": "腹直肌", "x": 48, "y": 24, "query": "rectus abdominis" },
-        { "label": "髂总动脉", "x": 46, "y": 46, "query": "common iliac artery" },
-        { "label": "髂肌", "x": 70, "y": 58, "query": "iliacus" }
+        { "label": "髂骨", "x": 18, "y": 62, "query": "hip bone" },
+        { "label": "腹直肌", "x": 35, "y": 24, "query": "rectus abdominis" },
+        { "label": "髂总动脉", "x": 35, "y": 38, "query": "common iliac artery" },
+        { "label": "髂肌", "x": 52, "y": 56, "query": "iliacus" }
       ]
     },
     {
       "id": "slice_10_thigh_mid",
       "plane": "axial",
       "file": "/slices/slice_10_thigh_mid.png",
-      "normY": 0.30,
-      "normPos": 0.30,
+      "normY": 0.39,
+      "normPos": 0.39,
       "title": "大腿中段肌群与血管神经断面 (Gray's 1918)",
       "desc": "经典公版断面：股骨、股四头肌、内收肌群、腘绳肌、收肌管（股动静脉/隐神经）与坐骨神经，对应伏兔、殷门、风市、血海水平。",
       "license": "Public domain",

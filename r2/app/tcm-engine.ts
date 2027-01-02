@@ -56,7 +56,7 @@ const LINGGUI_MAP: Record<number, { gua: string; mainPoint: string; pairPoint: s
   6: { gua: '乾六', mainPoint: '公孙', pairPoint: '内关', meridian: '足太阴脾经', indication: '通冲脉，配内关主治胃脘痛、心胸憋闷、呕吐泄泻及妇科经带病' },
   7: { gua: '兑七', mainPoint: '后溪', pairPoint: '申脉', meridian: '手太阳小肠经', indication: '通督脉，配申脉主治颈项腰背强痛、目内眦痛、肩胛酸痛、神志病' },
   8: { gua: '艮八', mainPoint: '内关', pairPoint: '公孙', meridian: '手厥阴心包经', indication: '通阴维脉，配公孙主治心痛心悸、胸闷失眠、胃痛呕逆' },
-  9: { gua: '离九', mainPoint: '列缺', pairPoint: '照海', meridian: '手太阴肺经', indication: '通任脉，拍照海主治外感咳喘、头项痛、咽痛、口眼歪斜' },
+  9: { gua: '离九', mainPoint: '列缺', pairPoint: '照海', meridian: '手太阴肺经', indication: '通任脉，配照海主治外感咳喘、头项痛、咽痛、口眼歪斜' },
 };
 
 export interface LingguiResult {

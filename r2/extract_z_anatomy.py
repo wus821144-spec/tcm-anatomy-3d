@@ -53,10 +53,11 @@ NERVE_EXCLUDE_RE = re.compile(
     r"gracilis|pectoralis|latissimus|rhomboid|serratus|sternocleidomastoid|piriformis|"
     r"pronator|supinator|brachialis|brachioradialis|coracobrachialis|anconeus|platysma|"
     r"digastric|mylohyoid|stylohyoid|scalene|splenius|erector|multifidus|psoas|iliacus|"
-    r"quadratus|oblique|transversus|levator|depressor|corrugator|frontalis|nasalis|"
-    r"buccinator|mentalis|risorius|procerus|popliteus|plantaris|lumbrical|interosseous|"
-    r"opponens|palmaris|diaphragm|sphincter|coccygeus|optic tract|optic chiasm|optic disc|"
-    r"cochlea|vestibule|tympanic|malleus|incus|stapes|auditory tube)\b",
+    r"quadratus|oblique|transversus|levator|depressor|corrugator|frontalis|occipitalis|"
+    r"epicranial|nasalis|buccinator|bucinator|mentalis|risorius|procerus|popliteus|plantaris|"
+    r"lumbrical|interosseous|opponens|palmaris|diaphragm|sphincter|coccygeus|"
+    r"obturator internus|obturator externus|gemellus|"
+    r"optic tract|optic chiasm|optic disc|cochlea|vestibule|tympanic|malleus|incus|stapes|auditory tube)\b",
     re.I,
 )
 LYMPH_NAME_RE = re.compile(
@@ -80,7 +81,7 @@ LIG_NAME_RE = re.compile(
     re.I,
 )
 LIG_EXCLUDE_RE = re.compile(
-    r"\b(muscle|musculus|bone|node|nodes|sulcus|gyrus|cerebr|cerebell|ventricle|nerve|artery|vein|region|triradiate)\b",
+    r"\b(muscle|musculus|bone|node|nodes|sulcus|gyrus|cerebr|cerebell|ventricle|nerve|artery|vein|region|triradiate|epicranial)\b",
     re.I,
 )
 INNER_EAR_RE = re.compile(
@@ -95,6 +96,16 @@ MASTICATION_RE = re.compile(
     r"\b(masseter|temporalis|temporal muscle|medial pterygoid)\b",
     re.I,
 )
+TRUNK_MUSCLE_RE = re.compile(
+    r"^(rectus abdominis muscle|internal abdominal oblique muscle|transversus abdominis muscle|"
+    r"latissimus dorsi muscle|quadratus lumborum muscle)(\.[lr])?$",
+    re.I,
+)
+SCALP_MUSCLE_RE = re.compile(
+    r"^(frontalis muscle|occipitalis muscle|epicranial aponeurosis)(\.[lr])?$",
+    re.I,
+)
+SPINAL_CORD_RE = re.compile(r"^(white matter of spinal cord|cauda equina)(\.[lr])?$", re.I)
 SALIVARY_MALE_RE = re.compile(r"\bparotid gland\b", re.I)
 TONSIL_MALE_RE = re.compile(r"\bpalatine tonsil\b", re.I)
 MEMBRANE_RE = re.compile(r"^(pleura|greater omentum)$", re.I)
@@ -130,25 +141,90 @@ def is_junk_obj(obj, allow_curve: bool = False) -> bool:
     return False
 
 
+def _ta2_norm_key(s: str) -> str:
+    s = s.lower().strip()
+    s = re.sub(r"\.\d{3}$", "", s)
+    s = re.sub(r"\.(l|r)$", "", s)
+    s = s.replace("'", "").replace("*", "").replace("’", "")
+    s = re.sub(r"^\((.*)\)$", r"\1", s).strip()
+    s = re.sub(r"[_-]+", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
 def parse_ta2(csv_path: str) -> dict:
+    """Parse Z-Anatomy TA2.csv (UTF-8 BOM + blank lines + outer-quoted semicolon-delimited rows)."""
     ta2_map = {}
     if not os.path.exists(csv_path):
         return ta2_map
-    with open(csv_path, "r", encoding="utf-8", errors="ignore") as f:
-        sample = f.read(2048)
-        f.seek(0)
-        dialect = csv.Sniffer().sniff(sample, delimiters=",;\t") if sample else csv.excel
-        reader = csv.DictReader(f, dialect=dialect)
-        for row in reader:
-            norm = {k.strip().lower(): (v or "").strip() for k, v in row.items() if k}
-            en = norm.get("english") or norm.get("en") or norm.get("name") or ""
-            la = norm.get("latin") or norm.get("la") or norm.get("ta2") or ""
-            code = norm.get("id") or norm.get("code") or norm.get("ta2_id") or ""
-            if en:
-                ta2_map[en.lower()] = {"en": en, "la": la, "ta2": code}
-            if la:
-                ta2_map[la.lower()] = {"en": en or la, "la": la, "ta2": code}
+    with open(csv_path, "r", encoding="utf-8-sig", errors="ignore") as f:
+        header = None
+        for raw_line in f:
+            line = raw_line.strip()
+            if not line:
+                continue
+            # Z-Anatomy TA2.csv wraps every full semicolon-delimited line in one outer pair of quotes
+            if len(line) >= 2 and line[0] == '"' and line[-1] == '"' and ";" in line:
+                line = line[1:-1]
+            cols = next(csv.reader([line], delimiter=";"))
+            cols = [c.strip().strip('"') for c in cols]
+            if header is None:
+                header = [c.lower() for c in cols]
+                continue
+            row = {header[i]: cols[i] for i in range(min(len(header), len(cols)))}
+            en = (row.get("english") or row.get("en") or row.get("name") or "").strip()
+            la = (row.get("latin") or row.get("la") or "").strip()
+            code = (row.get("ta2id") or row.get("id") or row.get("code") or row.get("ta2_id") or "").strip()
+            if code and code.isdigit():
+                code = f"TA2-{code}"
+            entry = {"en": en or la, "la": la, "ta2": code}
+            for term in (en, la):
+                if not term:
+                    continue
+                k_raw = term.lower().strip()
+                k_norm = _ta2_norm_key(term)
+                ta2_map.setdefault(k_raw, entry)
+                if k_norm:
+                    ta2_map.setdefault(k_norm, entry)
+                # Also index without parenthetical suffix e.g. "Trigeminal nerve (V)" -> "trigeminal nerve"
+                k_noparen = _ta2_norm_key(re.sub(r"\s*\([^)]*\)", "", term))
+                if k_noparen:
+                    ta2_map.setdefault(k_noparen, entry)
+    print(f"[extract_z_anatomy] Loaded TA2 dictionary: {len(ta2_map)} lookup keys from {csv_path}")
     return ta2_map
+
+
+def lookup_ta2(raw_name: str, clean: str, ta2_map: dict) -> dict:
+    candidates = [
+        clean.lower(),
+        raw_name.lower(),
+        _ta2_norm_key(clean),
+        _ta2_norm_key(raw_name),
+    ]
+    base = _ta2_norm_key(clean)
+    # Try stripping trailing "muscle" / common Z-Anatomy spelling quirks (e.g. bucinator, ophtalmic, lig.)
+    if base.endswith(" muscle"):
+        candidates.append(base[:-7].strip())
+    else:
+        candidates.append(base + " muscle")
+    if base.endswith("s"):
+        candidates.append(base[:-1])
+    else:
+        candidates.append(base + "s")
+    if "bucinator" in base:
+        candidates.append(base.replace("bucinator", "buccinator"))
+    if "ophtalmic" in base:
+        candidates.append(base.replace("ophtalmic", "ophthalmic"))
+    if "lig." in base:
+        candidates.append(base.replace("lig.", "ligament"))
+    if "lymph nodes" in base:
+        candidates.append(base.replace("lymph nodes", "nodes"))
+    elif base.endswith(" nodes"):
+        candidates.append(base[:-6] + " lymph nodes")
+    for c in candidates:
+        if c and c in ta2_map:
+            return ta2_map[c]
+    return {}
 
 
 def get_collection_ancestry() -> dict:
@@ -226,13 +302,47 @@ def in_body_envelope(obj, osteo_bounds: dict) -> bool:
     )
 
 
-def decimate_if_heavy(objs: list, max_faces: int = 8000):
+def optimize_modifiers_and_decimate(objs: list, max_faces: int = 8000):
+    """Cap runaway Subsurf/Solidify bloat on transparent membranes & decimate heavy meshes cleanly."""
     for obj in objs:
         if obj.type != "MESH" or not obj.data:
             continue
-        faces = len(obj.data.polygons)
+        # Repair any invalid mesh geometry (e.g. Falx cerebri Blender validation warning)
+        try:
+            obj.data.validate(verbose=False)
+        except Exception:
+            pass
+        # Cap Subdivision & redundant double-Solidify on thin membranes (Pleura 112k->~7k, Greater omentum 78k->~5k)
+        if MEMBRANE_RE.search(obj.name):
+            solidify_seen = 0
+            for mod in list(obj.modifiers):
+                if mod.type == "SUBSURF":
+                    mod.levels = 0
+                    mod.render_levels = 0
+                elif mod.type == "SOLIDIFY":
+                    solidify_seen += 1
+                    if solidify_seen > 1 or obj.name.lower() == "greater omentum":
+                        obj.modifiers.remove(mod)
+        else:
+            for mod in obj.modifiers:
+                if mod.type == "SUBSURF":
+                    mod.levels = min(getattr(mod, "levels", 1), 1)
+                    mod.render_levels = min(getattr(mod, "render_levels", 1), 1)
+
+    bpy.context.view_layer.update()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    for obj in objs:
+        if obj.type != "MESH" or not obj.data:
+            continue
+        try:
+            eval_obj = obj.evaluated_get(depsgraph)
+            eval_mesh = eval_obj.to_mesh()
+            faces = len(eval_mesh.polygons)
+            eval_obj.to_mesh_clear()
+        except Exception:
+            faces = len(obj.data.polygons)
         if faces > max_faces:
-            ratio = max(0.28, float(max_faces) / float(faces))
+            ratio = max(0.10, float(max_faces) / float(faces))
             mod = obj.modifiers.new(name="R2Decimate", type="DECIMATE")
             mod.ratio = ratio
 
@@ -287,6 +397,7 @@ def export_group(objs: list, filepath: str, allow_curve: bool = False, max_faces
                     eval_obj = obj.evaluated_get(depsgraph)
                     me = bpy.data.meshes.new_from_object(eval_obj, preserve_all_data_layers=False, depsgraph=depsgraph)
                     if me and len(me.polygons) > 0:
+                        me.validate(verbose=False)
                         orig_name = obj.name
                         obj.name = f"__orig_curve_{orig_name}"
                         new_obj = bpy.data.objects.new(orig_name, me)
@@ -313,7 +424,7 @@ def export_group(objs: list, filepath: str, allow_curve: bool = False, max_faces
             print(f"[extract_z_anatomy] WARNING: 0 baked meshes for {filepath}")
             return []
 
-        decimate_if_heavy(export_targets, max_faces=max_faces)
+        optimize_modifiers_and_decimate(export_targets, max_faces=max_faces)
         deselect_everything()
         for obj in export_targets:
             try:
@@ -324,6 +435,8 @@ def export_group(objs: list, filepath: str, allow_curve: bool = False, max_faces
         exported_names = []
         if sel:
             bpy.context.view_layer.objects.active = sel[0]
+            # Export uncompressed float32 GLB here; CI/build pipeline runs gltf-transform draco with
+            # --quantization-volume mesh --quantize-position 15 so tiny 3mm ear ossicles retain sub-micron fidelity!
             gltf_kwargs = dict(
                 filepath=filepath,
                 export_format="GLB",
@@ -335,17 +448,12 @@ def export_group(objs: list, filepath: str, allow_curve: bool = False, max_faces
                 export_animations=False,
                 export_cameras=False,
                 export_lights=False,
-                export_draco_mesh_compression_enable=True,
-                export_draco_mesh_compression_level=6,
-                export_draco_position_quantization=14,
-                export_draco_normal_quantization=10,
+                export_draco_mesh_compression_enable=False,
             )
             try:
                 bpy.ops.export_scene.gltf(**gltf_kwargs)
             except TypeError:
-                for dk in list(gltf_kwargs.keys()):
-                    if dk.startswith("export_draco_"):
-                        gltf_kwargs.pop(dk, None)
+                gltf_kwargs.pop("export_draco_mesh_compression_enable", None)
                 bpy.ops.export_scene.gltf(**gltf_kwargs)
             exported_names = [orig_name_map.get(o.name, o.name) for o in sel]
             sz_mb = os.path.getsize(filepath) / (1024 * 1024)
@@ -399,15 +507,18 @@ def main():
         nm = obj.name
         anc = obj_anc.get(nm, set())
         anc_str = " | ".join(anc)
+        is_muscle_coll = "4: muscular system" in anc or "muscular system" in anc or "muscles" in anc
 
-        # 1. Peripheral Nervous System + 12 Cranial Nerves + Autonomic Sympathetic Trunk
+        # 1. Peripheral Nervous System + 12 Cranial Nerves + Autonomic Sympathetic Trunk + Spinal Cord / Cauda Equina
+        # Strictly exclude objects in Muscular system collections (Z-Anatomy links innervated muscles into nerve collections!)
         is_pns_coll = (
             "peripheral nervous system" in anc
             or "cranial nerves" in anc
             or "automatic division of peripheral nervous system" in anc
         )
-        if (
-            (obj.type == "CURVE" and is_pns_coll and not NERVE_EXCLUDE_RE.search(nm))
+        if not is_muscle_coll and (
+            SPINAL_CORD_RE.search(nm)
+            or (obj.type == "CURVE" and is_pns_coll and not NERVE_EXCLUDE_RE.search(nm))
             or (is_pns_coll and NERVE_NAME_RE.search(nm) and not NERVE_EXCLUDE_RE.search(nm))
         ):
             nerve_objs.append(obj)
@@ -416,13 +527,14 @@ def main():
         if obj.type != "MESH":
             continue
 
-        # 2. Special Fine Structures (Inner ear, Thyroid/Parathyroids,
+        # 2. Special Fine Structures (Inner ear, Thyroid/Parathyroids, Missing Core Trunk & Scalp Muscles,
         # Facial muscles, Deep fascia, Mastication, Parotid, Tonsils, Pleura, Omentum, Meninges, Nails)
-        is_muscle_coll = "4: muscular system" in anc or "muscular system" in anc
         if (
             (INNER_EAR_RE.search(nm) and not re.search(r"nucleus|nuclei|nerve", nm, re.I))
             or ENDOCRINE_SPECIAL_RE.search(nm)
             or (MASTICATION_RE.search(nm) and is_muscle_coll)
+            or (TRUNK_MUSCLE_RE.search(nm) and is_muscle_coll)
+            or (SCALP_MUSCLE_RE.search(nm) and is_muscle_coll)
             or (SALIVARY_MALE_RE.search(nm) and not re.search(r"node|nodes|duct|nerve|artery|vein|region", nm, re.I))
             or TONSIL_MALE_RE.search(nm)
             or MEMBRANE_RE.search(nm)
@@ -434,8 +546,8 @@ def main():
             special_objs.append(obj)
             continue
 
-        # 3. Lymphatic system (nodes, thoracic duct, trunks; strictly exclude cerebellar tonsils!)
-        if LYMPH_NAME_RE.search(nm) and not LYMPH_EXCLUDE_RE.search(nm):
+        # 3. Lymphatic system (nodes, trunks; exclude unplaced origin placeholder "Lymph node" & cerebellar tonsils)
+        if LYMPH_NAME_RE.search(nm) and not LYMPH_EXCLUDE_RE.search(nm) and nm.strip().lower() != "lymph node":
             lymph_objs.append(obj)
             continue
 
@@ -459,9 +571,10 @@ def main():
     exp_lig = set(export_group(lig_objs, os.path.join(OUT_MODELS_DIR, "z_ligaments.glb"), allow_curve=False, max_faces=8000))
     exp_lymph = set(export_group(lymph_objs, os.path.join(OUT_MODELS_DIR, "z_lymphatic.glb"), allow_curve=False, max_faces=6000))
     exp_nerves = set(export_group(nerve_objs, os.path.join(OUT_MODELS_DIR, "z_nerves.glb"), allow_curve=True, max_faces=3500))
-    exp_special = set(export_group(special_objs, os.path.join(OUT_MODELS_DIR, "z_special.glb"), allow_curve=False, max_faces=5000))
+    exp_special = set(export_group(special_objs, os.path.join(OUT_MODELS_DIR, "z_special.glb"), allow_curve=False, max_faces=4500))
 
     meta_items = {}
+    ta2_matched = 0
     for sys_key, names_set in [
         ("ligaments", exp_lig),
         ("lymphatic", exp_lymph),
@@ -470,7 +583,9 @@ def main():
     ]:
         for raw_name in sorted(names_set):
             clean = clean_struct_name(raw_name)
-            lookup = ta2_map.get(clean.lower()) or ta2_map.get(raw_name.lower()) or {}
+            lookup = lookup_ta2(raw_name, clean, ta2_map)
+            if lookup.get("la") or lookup.get("ta2"):
+                ta2_matched += 1
             sub = ""
             if sys_key == "special":
                 if INNER_EAR_RE.search(raw_name):
@@ -479,6 +594,8 @@ def main():
                     sub = "endocrine"
                 elif MASTICATION_RE.search(raw_name):
                     sub = "mastication"
+                elif TRUNK_MUSCLE_RE.search(raw_name):
+                    sub = "trunk_muscle"
                 elif SALIVARY_MALE_RE.search(raw_name):
                     sub = "salivary"
                 elif TONSIL_MALE_RE.search(raw_name):
@@ -501,6 +618,7 @@ def main():
                 "la": lookup.get("la") or "",
                 "ta2": lookup.get("ta2") or "",
             }
+    print(f"[extract_z_anatomy] TA2/Latin matched: {ta2_matched}/{len(meta_items)} ({100.0 * ta2_matched / max(1, len(meta_items)):.1f}%)")
 
     def match_bones(pat):
         return [

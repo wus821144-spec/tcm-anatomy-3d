@@ -78,7 +78,7 @@ export const MUSCLE_CLINICAL_DB: MuscleClinicalEntry[] = [
     insertion: '乳突及上项线外侧（头夹肌）、C1–C3 横突后结节（颈夹肌）',
     action: '双侧收缩后伸头颈；单侧收缩使头颈向同侧侧屈并同侧旋转',
     innervation: '中下段颈神经后支（C2–C6）',
-    nerveKeywords: ['greater occipital', 'cervical'],
+    nerveKeywords: ['greater occipital', 'cervical', 'spinal nerve'],
     bloodSupply: '枕动脉、颈横动脉降支',
     meridianSinew: '足太阳经筋',
     triggerPoints: '引起头顶百会处胀痛（头夹肌）或眼后深处胀痛、视物模糊（颈夹肌）',
@@ -158,7 +158,7 @@ export const MUSCLE_CLINICAL_DB: MuscleClinicalEntry[] = [
     insertion: '枕骨下项线下方及寰椎横突',
     action: '精细控制寰枕、寰枢关节后伸与旋转，维持头位本体感觉',
     innervation: '枕下神经（C1 后支）',
-    nerveKeywords: ['suboccipital', 'greater occipital', 'vertebral'],
+    nerveKeywords: ['suboccipital', 'greater occipital', 'vertebral', 'spinal nerve'],
     bloodSupply: '椎动脉肌支、枕动脉降支',
     meridianSinew: '足太阳经筋 · 督脉经筋',
     triggerPoints: '环绕枕部至眼眶后方的“紧箍咒样”深部钝痛',
@@ -374,7 +374,7 @@ export const MUSCLE_CLINICAL_DB: MuscleClinicalEntry[] = [
     bloodSupply: '节段动脉背支',
     meridianSinew: '督脉经筋 · 华佗夹脊深层',
     triggerPoints: '脊柱旁深处锥刺样局部痛（夹脊压痛），常伴椎体失稳或小关节紊乱',
-    acupoints: ['夹脊穴', '命门', '腰阳关'],
+    acupoints: ['夹脊', '命门', '腰阳关'],
     clinicalPearl: '华佗夹脊穴（棘突下旁开0.5寸）的直接解剖靶组织就是多裂肌与脊神经后支内侧支！',
   },
   {
@@ -386,11 +386,11 @@ export const MUSCLE_CLINICAL_DB: MuscleClinicalEntry[] = [
     insertion: '第12肋下缘内侧半及 L1–L4 腰椎横突',
     action: '单侧收缩侧屈腰椎并上提同侧骨盆；双侧收缩固定第12肋助深吸气并后伸腰椎',
     innervation: 'T12（肋下神经）及 L1–L3（或 L4）脊神经前支',
-    nerveKeywords: ['subcostal nerve', 'lumbar plexus'],
+    nerveKeywords: ['subcostal nerve', 'lumbar plexus', 'iliohypogastric', 'spinal nerve'],
     bloodSupply: '腰动脉、髂腰动脉',
     meridianSinew: '足太阳经筋 · 带脉',
     triggerPoints: '急性/慢性腰痛第一大肌源性杀手！向骶髂关节、大转子外侧及腹股沟放射，咳嗽/翻身剧痛',
-    acupoints: ['志室', '盲门', '京门'],
+    acupoints: ['志室', '肓门', '京门'],
     clinicalPearl: '针刺腰方肌外缘（L3横突附近）需注意腹侧紧邻肾脏下极及腹膜后脏器，切忌过深突破腰大肌前缘。',
   },
   {
@@ -556,7 +556,7 @@ export const MUSCLE_CLINICAL_DB: MuscleClinicalEntry[] = [
     clinicalPearl: '骨间后神经穿经旋后肌管（Frohse 弓），卡压可致“旋后肌综合征”（伸指无力但不垂腕）。',
   },
   {
-    key: 'pronator teres|flexor carpi|flexor digitorum|palmaris longus',
+    key: 'pronator teres|flexor carpi|flexor digitorum',
     zh: '旋前圆肌与前臂屈肌群',
     en: 'Pronator teres & Forearm flexors',
     region: '前臂前侧',
@@ -572,19 +572,19 @@ export const MUSCLE_CLINICAL_DB: MuscleClinicalEntry[] = [
     clinicalPearl: '内关穴位于掌长肌腱与桡侧腕屈肌腱之间，正深面即为正中神经主干——针感易向中指电击样传导，勿反复强捣！',
   },
   {
-    key: 'abductor pollicis|opponens pollicis|adductor pollicis|first dorsal interosseous',
-    zh: '大鱼际肌 / 第一骨间背侧肌（虎口肌群）',
-    en: 'Thenar muscles & First dorsal interosseous',
-    region: '手部',
-    origin: '腕横韧带、舟骨/大多角骨、第1–2掌骨相向面',
-    insertion: '拇指近节指骨底、第1掌骨、示指近节指骨桡侧',
-    action: '拇指对掌、外展、内收与捏持精细动作',
-    innervation: '大鱼际多由正中神经返支（C8–T1）支配；拇收肌与骨间肌由尺神经深支（C8–T1）支配',
-    nerveKeywords: ['median nerve', 'ulnar nerve'],
-    bloodSupply: '桡动脉、掌浅弓与掌深弓',
-    meridianSinew: '手阳明经筋 · 手太阴经筋',
+    key: 'first dorsal interosseous',
+    zh: '第一骨间背侧肌（虎口肌）',
+    en: 'First dorsal interosseous',
+    region: '手背虎口部',
+    origin: '第1–2掌骨相向面',
+    insertion: '示指近节指骨桡侧底及指背腱膜',
+    action: '外展示指并强力协同拇指完成虎口对捏精细动作',
+    innervation: '尺神经深支（C8–T1）',
+    nerveKeywords: ['ulnar nerve'],
+    bloodSupply: '桡动脉第1掌背动脉与掌深弓',
+    meridianSinew: '手阳明经筋',
     triggerPoints: '第一骨间背侧肌（合谷穴下）激痛点引起示指侧方剧痛与拇指基底部酸僵（手机党高发）',
-    acupoints: ['合谷', '鱼际', '后溪'],
+    acupoints: ['合谷', '三间', '二间'],
     clinicalPearl: '合谷穴深层依次穿过第一骨间背侧肌与拇收肌，桡动脉穿支位于第1–2掌骨间隙近端深处。',
   },
 
@@ -614,7 +614,7 @@ export const MUSCLE_CLINICAL_DB: MuscleClinicalEntry[] = [
     insertion: '髂胫束（上部3/4）及股骨臀肌粗隆（下部1/4）',
     action: '全身最强伸髋与外旋髋肌；下肢固定时协助躯干由弯腰站直及骨盆后倾',
     innervation: '臀下神经（L5–S2）',
-    nerveKeywords: ['inferior gluteal', 'sacral plexus'],
+    nerveKeywords: ['inferior gluteal', 'sacral plexus', 'superior gluteal', 'sciatic nerve'],
     bloodSupply: '臀上动脉、臀下动脉',
     meridianSinew: '足太阳经筋',
     triggerPoints: '坐骨结节及尾骨旁深部酸痛，久坐软沙发或上楼梯时加重',
@@ -736,7 +736,7 @@ export const MUSCLE_CLINICAL_DB: MuscleClinicalEntry[] = [
     clinicalPearl: '全身最长的带状肌；覆盖内收肌管（Hunter 管）前壁，深面走股动静脉与隐神经！',
   },
   {
-    key: 'adductor|gracilis|pectineus',
+    key: 'adductor|gracilis',
     zh: '大收肌 / 长收肌 / 短收肌 / 股薄肌（内收肌群）',
     en: 'Adductor magnus / longus / brevis & Gracilis',
     region: '大腿内侧',
@@ -960,7 +960,7 @@ export const MUSCLE_CLINICAL_DB: MuscleClinicalEntry[] = [
     bloodSupply: '上唇动脉、下唇动脉（面动脉分支）',
     meridianSinew: '足阳明经筋 · 手阳明经筋 · 任督二脉',
     triggerPoints: '口周紧绷或口角歪斜流涎',
-    acupoints: ['水沟', '地仓', '承浆', '禾髎'],
+    acupoints: ['水沟', '地仓', '承浆', '口禾髎'],
     clinicalPearl: '面瘫口角向健侧歪斜、漱口漏水必取地仓透颊车，水沟（人中）深面即口轮匝肌与上唇动脉弓。',
   },
   {
@@ -980,7 +980,7 @@ export const MUSCLE_CLINICAL_DB: MuscleClinicalEntry[] = [
     clinicalPearl: '面瘫恢复期练习微笑露齿与鼓腮可重点激活颧大肌，防止鼻唇沟永久性变浅。',
   },
   {
-    key: 'buccinator',
+    key: 'buccinator|bucinator',
     zh: '颊肌',
     en: 'Buccinator',
     region: '颊部深层',
@@ -1367,14 +1367,39 @@ export const MUSCLE_CLINICAL_DB: MuscleClinicalEntry[] = [
 
 /**
  * Match a 3D anatomical part name (English or Chinese) to its structured clinical myology profile.
+ * Uses word-boundary matching for Latin/English tokens and selects the most specific (longest) match
+ * so shorter keys like 'brachialis', 'fibularis', or 'plantar' never shadow 'coracobrachialis',
+ * 'fibularis tertius', or 'plantaris'.
  */
 export function lookupMuscleClinical(nameEn: string, nameZh = ''): MuscleClinicalEntry | null {
-  const hay = `${nameEn} ${nameZh}`.toLowerCase();
+  const hayEn = String(nameEn || '').toLowerCase();
+  const hayAll = `${hayEn} ${String(nameZh || '').toLowerCase()}`;
+  let best: MuscleClinicalEntry | null = null;
+  let bestScore = -1;
+
   for (const entry of MUSCLE_CLINICAL_DB) {
     const patterns = entry.key.split('|');
-    if (patterns.some((pat) => hay.includes(pat.trim().toLowerCase()))) {
-      return entry;
+    for (const rawPat of patterns) {
+      const pat = rawPat.trim().toLowerCase();
+      if (!pat) continue;
+      let matched = false;
+      if (/^[a-z0-9\s\-]+$/.test(pat)) {
+        const esc = pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const wbRe = new RegExp(`(?:^|[^a-z])${esc}(?:$|[^a-z])`, 'i');
+        if (wbRe.test(hayEn)) {
+          matched = true;
+        }
+      } else if (hayAll.includes(pat)) {
+        matched = true;
+      }
+      if (matched) {
+        const score = pat.length * 10 + (pat.includes(' ') ? 5 : 0);
+        if (score > bestScore) {
+          bestScore = score;
+          best = entry;
+        }
+      }
     }
   }
-  return null;
+  return best;
 }

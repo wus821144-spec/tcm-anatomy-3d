@@ -177,13 +177,13 @@ const VISCERA_AND_MUSCLE_DB: Array<{ re: RegExp; guide: BoneLandmarkGuide }> = [
   { re: /gallbladder|bile/i, guide: { title: '胆囊分部与胆道三角', overview: '胆囊位于肝右叶下面胆囊窝内，储存与浓缩胆汁，经胆囊管汇入胆总管。', landmarks: ['四部：胆囊底（Murphy点）、胆囊体、胆囊颈（Hartmann囊）、胆囊管', 'Calot 三角：胆囊管、肝总管与肝下面围成，内行胆囊动脉'] } },
   { re: /pancreas/i, guide: { title: '胰腺分部与导管系统', overview: '胰为腹膜后器官，横卧于第1-2腰椎前方，兼有外分泌与内分泌功能。', landmarks: ['四部：胰头（含钩突）、胰颈、胰体、胰尾（抵脾门）', '主胰管（Wirsung管）与胆总管汇合为肝胰壶腹开口于十二指肠大乳头'] } },
   { re: /spleen/i, guide: { title: '脾脏形态与脾门切迹', overview: '脾为人体最大外周免疫器官，位于左季肋区深部第9-11肋深面。', landmarks: ['两面：膈面（光滑隆凸）与脏面（贴胃底、左肾及结肠左曲）', '脾门：位于脏面中央，脾动静脉出入处', '脾切迹：上缘前部2-3个切迹，为临床触诊重要标志'] } },
-  { re: /heart|atrium|ventricle|myocardium/i, guide: { title: '心脏四腔、瓣膜与传导系统', overview: '心位于中纵隔心包内，为体循环与肺循环的动力泵。', landmarks: ['四腔与瓣膜：右心房→三尖瓣→右心室→肺动脉瓣；左心房→二尖瓣→左心室→主动脉瓣', '表面沟纹：冠状沟、前室间沟与后室间沟', '传导系统：窦房结→房室结→His束→左右束支→浦肯野纤维'] } },
+  { re: /brain|cerebr|cerebell|brainstem|spinal cord|pons|medulla|third ventricle|fourth ventricle|lateral ventricle|choroid plexus/i, guide: { title: '中枢神经系统分区与核心结构', overview: '中枢神经系统由脑（端脑、间脑、小脑、脑干）与脊髓组成，司理感觉、运动与高级整合功能。', landmarks: ['大脑皮质：额叶、顶叶、颞叶、枕叶与岛叶', '深部灰白质：基底核、内囊、海马与丘脑', '小脑与脑干：小脑半球/蚓部；中脑、脑桥、延髓', '脑室与脊髓：侧脑室、第三/四脑室；脊髓圆锥与马尾'] } },
+  { re: /heart|atrium|myocardium|wall of ventricle|left ventricle|right ventricle|interventricular/i, guide: { title: '心脏四腔、瓣膜与传导系统', overview: '心位于中纵隔心包内，为体循环与肺循环的动力泵。', landmarks: ['四腔与瓣膜：右心房→三尖瓣→右心室→肺动脉瓣；左心房→二尖瓣→左心室→主动脉瓣', '表面沟纹：冠状沟、前室间沟与后室间沟', '传导系统：窦房结→房室结→His束→左右束支→浦肯野纤维'] } },
   { re: /lung|bronch|trachea/i, guide: { title: '肺叶分段、肺门与气道结构', overview: '气管于胸骨角平面分叉为左右主支气管，入肺门后分支形成支气管肺段。', landmarks: ['右肺三叶：上叶、中叶、下叶（水平裂与斜裂分隔）', '左肺二叶：上叶、下叶，前缘下部有心切迹与左肺小舌', '肺门与肺根：主支气管、肺动静脉及神经淋巴管出入处（肺尖高出锁骨2-3cm）'] } },
   { re: /kidney|renal/i, guide: { title: '肾脏内部结构与肾门', overview: '肾为腹膜外位器官，左肾高于右肾半个椎体，滤过生成尿液并调节水盐平衡。', landmarks: ['皮质与髓质：外层肾皮质（含肾柱），内层肾髓质（15-20个肾锥体）', '集尿管道：肾乳头→肾小盏→肾大盏→肾盂→输尿管', '肾门排列：自前向后依次为肾静脉（V）、肾动脉（A）、肾盂（P）'] } },
   { re: /ureter/i, guide: { title: '输尿管分段与三处生理狭窄', overview: '输尿管为腹膜外位肌性管道，全长25-30cm，分腹部、盆部与壁内部三段。', landmarks: ['第一狭窄：肾盂与输尿管移行处', '第二狭窄：跨过髂血管处', '第三狭窄：斜穿膀胱壁的壁内部（结石最易嵌顿）'] } },
   { re: /bladder/i, guide: { title: '膀胱分部与膀胱三角', overview: '膀胱为储存尿液的肌性囊状器官，空虚时位于小骨盆腔内。', landmarks: ['四部：膀胱尖、膀胱体、膀胱底、膀胱颈', '膀胱三角：位于膀胱底内面，黏膜平滑无皱襞，为肿瘤与结核好发部位'] } },
   { re: /prostate/i, guide: { title: '前列腺分叶与尿道前列腺部', overview: '前列腺位于膀胱颈下方、尿生殖膈上方，环绕尿道起始部。', landmarks: ['分叶：前叶、中叶（易增生压迫尿道）、后叶（癌好发）、左/右侧叶', '内部通道：尿道前列腺部纵贯其中，后壁有精阜'] } },
-  { re: /brain|cerebr|cerebell|brainstem|spinal cord|pons|medulla/i, guide: { title: '中枢神经系统分区与核心结构', overview: '中枢神经系统由脑（端脑、间脑、小脑、脑干）与脊髓组成，司理感觉、运动与高级整合功能。', landmarks: ['大脑皮质：额叶、顶叶、颞叶、枕叶与岛叶', '深部灰白质：基底核、内囊、海马与丘脑', '小脑与脑干：小脑半球/蚓部；中脑、脑桥、延髓', '脊髓：颈膨大、腰骶膨大、脊髓圆锥与马尾'] } },
 ];
 
 const SYSTEM_ZH_DESC: Record<string, string> = {
@@ -229,6 +229,8 @@ export interface BonePin3D {
   color: number;
   /** Optional axis stretch weights [wx, wy, wz] (>1 shrinks influence along that axis, <1 elongates) */
   weight?: [number, number, number];
+  /** When true on unpaired midline bones/organs, mirrors across X so both left (+X) and right (-X) halves share this landmark zone */
+  symX?: boolean;
 }
 
 export type PartColorRegion = BonePin3D;
@@ -376,10 +378,10 @@ const BONE_3D_REGIONS_DB: Array<{ re: RegExp; category: string; pins: BonePin3D[
     category: '骨性分区',
     pins: assignDistinctColors([
       { name: '骶岬与骶底', desc: '第1骶椎前缘向前突出，骨盆上口后界核心标志', rel: [0.0, 0.92, 0.30] },
-      { name: '骶前孔（盆面）', desc: '前面左右各4对孔，骶神经前支穿出构成骶丛', rel: [0.16, 0.60, 0.24] },
-      { name: '骶后孔（八髎穴基准）', desc: '背面左右各4对孔，精准对应中医上/次/中/下髎八髎穴', rel: [0.20, 0.60, -0.24] },
+      { name: '骶前孔（盆面）', desc: '前面左右各4对孔，骶神经前支穿出构成骶丛', rel: [0.16, 0.60, 0.24], symX: true },
+      { name: '骶后孔（八髎穴基准）', desc: '背面左右各4对孔，精准对应中医上/次/中/下髎八髎穴', rel: [0.20, 0.60, -0.24], symX: true },
       { name: '骶正中嵴', desc: '背面正中由骶椎棘突融合而成的纵行骨嵴', rel: [0.0, 0.62, -0.34] },
-      { name: '耳状面', desc: '骶骨外侧部耳廓形关节面，与髂骨构成骶髂关节', rel: [0.38, 0.72, -0.04] },
+      { name: '耳状面', desc: '骶骨外侧部耳廓形关节面，与髂骨构成骶髂关节', rel: [0.38, 0.72, -0.04], symX: true },
       { name: '骶管裂孔与骶角', desc: '骶管下端三角形开口（腰俞/腰奇穴基准），硬膜外阻滞标志', rel: [0.0, 0.16, -0.26] },
     ]),
   },
@@ -392,7 +394,7 @@ const BONE_3D_REGIONS_DB: Array<{ re: RegExp; category: string; pins: BonePin3D[
       { name: '左侧横突', desc: '椎弓左侧向外伸出，竖脊肌与横突间韧带附着', rel: [0.38, 0.55, -0.06] },
       { name: '右侧横突', desc: '椎弓右侧向外伸出，颈椎含横突孔行椎动脉', rel: [-0.38, 0.55, -0.06] },
       { name: '椎弓板与椎孔', desc: '椎体与椎弓围成椎孔，上下连成椎管容纳脊髓', rel: [0.0, 0.52, -0.04] },
-      { name: '上下关节突', desc: '椎弓根与椎弓板交界处突起，构成椎间关节与椎间孔', rel: [0.20, 0.84, -0.10] },
+      { name: '上下关节突', desc: '椎弓根与椎弓板交界处突起，构成椎间关节与椎间孔', rel: [0.20, 0.84, -0.10], symX: true },
     ]),
   },
   {
@@ -421,9 +423,9 @@ const BONE_3D_REGIONS_DB: Array<{ re: RegExp; category: string; pins: BonePin3D[
     re: /frontal/i,
     category: '骨性分区',
     pins: assignDistinctColors([
-      { name: '眶上缘与眶上切迹', desc: '眶上缘内中1/3切迹/孔，眶上神经血管穿出（攒竹/鱼腰）', rel: [0.16, 0.22, 0.38] },
+      { name: '眶上缘与眶上切迹', desc: '眶上缘内中1/3切迹/孔，眶上神经血管穿出（攒竹/鱼腰）', rel: [0.16, 0.22, 0.38], symX: true },
       { name: '眉弓与眉间（印堂）', desc: '眶上缘上方横行弓状隆起，中央眉间对应印堂穴', rel: [0.0, 0.36, 0.42] },
-      { name: '额结节', desc: '额鳞左右最突出隆起，对应阳白穴上方骨面', rel: [0.26, 0.65, 0.34] },
+      { name: '额结节', desc: '额鳞左右最突出隆起，对应阳白穴上方骨面', rel: [0.26, 0.65, 0.34], symX: true },
       { name: '额鳞顶部', desc: '额骨前上部宽大骨板，构成前额与颅前窝前壁（神庭/头维）', rel: [0.0, 0.82, 0.14] },
     ]),
   },
@@ -434,7 +436,7 @@ const BONE_3D_REGIONS_DB: Array<{ re: RegExp; category: string; pins: BonePin3D[
       { name: '枕鳞上部', desc: '后顶至枕外隆凸上方骨板，构成后颅壁（强间/脑户）', rel: [0.0, 0.80, -0.30] },
       { name: '枕外隆凸与上项线', desc: '外面正中明显隆起及向两侧延伸的弓形骨嵴（脑户/玉枕/风池）', rel: [0.0, 0.54, -0.40] },
       { name: '枕骨大孔', desc: '颅底中央大孔，延髓与脊髓移行并有椎动脉穿入（风府深层）', rel: [0.0, 0.16, 0.02] },
-      { name: '枕髁', desc: '枕骨大孔两侧椭圆形关节面，与寰椎构成寰枕关节', rel: [0.20, 0.12, 0.10] },
+      { name: '枕髁', desc: '枕骨大孔两侧椭圆形关节面，与寰椎构成寰枕关节', rel: [0.20, 0.12, 0.10], symX: true },
     ]),
   },
   {
@@ -452,10 +454,10 @@ const BONE_3D_REGIONS_DB: Array<{ re: RegExp; category: string; pins: BonePin3D[
     re: /mandible/i,
     category: '骨性分区',
     pins: assignDistinctColors([
-      { name: '下颌头（髁突）', desc: '下颌支后上端膨大关节面，与颞骨构成颞下颌关节', rel: [0.36, 0.88, -0.24] },
-      { name: '冠突', desc: '下颌支上缘前部扁三角形突起，颞肌止点', rel: [0.34, 0.84, 0.06] },
-      { name: '下颌支', desc: '后方垂直扁方形骨板，内外侧附着咬肌与翼内肌', rel: [0.36, 0.56, -0.14] },
-      { name: '下颌角', desc: '下颌体与下颌支后缘交界钝角，咬肌附着（颊车穴骨标）', rel: [0.38, 0.26, -0.24] },
+      { name: '下颌头（髁突）', desc: '下颌支后上端膨大关节面，与颞骨构成颞下颌关节', rel: [0.36, 0.88, -0.24], symX: true },
+      { name: '冠突', desc: '下颌支上缘前部扁三角形突起，颞肌止点', rel: [0.34, 0.84, 0.06], symX: true },
+      { name: '下颌支', desc: '后方垂直扁方形骨板，内外侧附着咬肌与翼内肌', rel: [0.36, 0.56, -0.14], symX: true },
+      { name: '下颌角', desc: '下颌体与下颌支后缘交界钝角，咬肌附着（颊车穴骨标）', rel: [0.38, 0.26, -0.24], symX: true },
       { name: '下颌体与颏孔', desc: '马蹄形水平骨体（大迎/承浆标志），第2前磨牙下方为颏孔', rel: [0.0, 0.24, 0.34] },
     ]),
   },
@@ -470,13 +472,23 @@ const BONE_3D_REGIONS_DB: Array<{ re: RegExp; category: string; pins: BonePin3D[
     ]),
   },
   {
-    re: /parietal|sphenoid|ethmoid|zygomatic|nasal|skull|cranium/i,
+    re: /sphenoid|ethmoid|vomer|hyoid|skull|cranium/i,
+    category: '骨性分区',
+    pins: assignDistinctColors([
+      { name: '顶部 / 上部骨板', desc: '颅顶或骨体上部隆凸区', rel: [0.0, 0.82, 0.0] },
+      { name: '大翼 / 侧方翼突区', desc: '向两侧展开的对称骨翼（翼点与颞下窝骨标）', rel: [0.36, 0.52, 0.12], symX: true },
+      { name: '前部 / 眶面与鼻面', desc: '面向眼眶与鼻腔前部骨壁', rel: [0.14, 0.42, 0.36], symX: true },
+      { name: '蝶鞍 / 颅底深部', desc: '正中蝶鞍垂体窝及颅底孔裂穿行区', rel: [0.0, 0.16, -0.10] },
+    ]),
+  },
+  {
+    re: /parietal|zygomatic|nasal|lacrimal|palatine/i,
     category: '骨性分区',
     pins: assignDistinctColors([
       { name: '顶结节 / 上部骨板', desc: '颅顶隆凸或骨板主体区（百会/通天/四神聪区）', rel: [0.20, 0.78, 0.0] },
       { name: '翼点 / 颧弓侧缘', desc: '额顶颞蝶四骨汇合翼点（太阳穴深层）或颧弓突起', rel: [0.36, 0.52, 0.16] },
       { name: '眶缘 / 前面部', desc: '骨性眼眶边界或鼻梨状孔前缘', rel: [0.14, 0.38, 0.38] },
-      { name: '颅底面 / 后下部', desc: '颅底关节连接面或蝶鞍垂体窝深层区', rel: [0.14, 0.14, -0.14] },
+      { name: '颅底面 / 后下部', desc: '颅底关节连接面或下缘深层区', rel: [0.14, 0.14, -0.14] },
     ]),
   },
   {
@@ -500,20 +512,42 @@ const BONE_3D_REGIONS_DB: Array<{ re: RegExp; category: string; pins: BonePin3D[
     ]),
   },
   {
-    re: /metatarsal|tarsal|metacarpal|carpal|phalanx|phalanges/i,
+    re: /metatarsal|tarsal|cuneiform|cuboid|navicular|phalanx of.*(toe|big toe|little toe)|pedal/i,
     category: '骨性分区',
     pins: assignDistinctColors([
-      { name: '近端骨底', desc: '近端膨大部，与近侧腕/跗骨构成关节（太冲/公孙/合谷近端）', rel: [0.0, 0.14, 0.0] },
+      { name: '近端跖/趾骨底（后端）', desc: '后方近端膨大关节面，与跗骨构成跗跖关节（太冲/公孙/京骨区）', rel: [0.0, 0.48, -0.38] },
+      { name: '骨体骨干', desc: '水平向前延伸的微弓骨干，承托足纵弓与骨间肌附着', rel: [0.0, 0.52, 0.0] },
+      { name: '远端跖/趾骨头（前端）', desc: '前方远端球形关节面，构成跖趾或趾间关节（大都/束骨区）', rel: [0.0, 0.46, 0.38] },
+      { name: '侧副韧带结节', desc: '远端侧方副韧带附着结节', rel: [0.28, 0.48, 0.24] },
+    ]),
+  },
+  {
+    re: /metacarpal|carpal|scaphoid|lunate|triquetrum|pisiform|trapezium|trapezoid|capitate|hamate|phalanx|phalanges/i,
+    category: '骨性分区',
+    pins: assignDistinctColors([
+      { name: '近端骨底（上端）', desc: '近腕侧膨大部，与腕骨或近侧指骨构成关节（合谷/中渚近端）', rel: [0.0, 0.88, 0.0] },
       { name: '骨体骨干', desc: '中间微弓骨干，供骨间肌与屈伸肌腱附着', rel: [0.0, 0.50, 0.10] },
-      { name: '远端骨头（关节面）', desc: '远端球形或滑车状关节面，构成掌指/跖趾或指间关节', rel: [0.0, 0.88, 0.0] },
-      { name: '侧副韧带结节', desc: '骨端侧方副韧带附着结节', rel: [0.26, 0.78, -0.06] },
+      { name: '远端骨头（下端关节面）', desc: '远端球形或滑车状关节面，构成掌指或指间关节', rel: [0.0, 0.14, 0.0] },
+      { name: '侧副韧带结节', desc: '骨端侧方副韧带附着结节', rel: [0.26, 0.22, -0.06] },
     ]),
   },
 ];
 
 const ORGAN_3D_REGIONS_DB: Array<{ re: RegExp; category: string; pins: BonePin3D[] }> = [
   {
-    re: /heart|ventricle|atrium|myocardium|pericardium/i,
+    re: /brain|cerebr|frontal lobe|parietal lobe|temporal lobe|occipital lobe|cerebell|brainstem|pons|medulla|(?:third|fourth|lateral)\s+ventricle/i,
+    category: '中枢分区',
+    pins: assignDistinctColors([
+      { name: '额叶（运动与执行中枢）', desc: '中央沟前方，含中央前回躯体运动区、Broca语言中枢与前额叶', rel: [0.0, 0.66, 0.34] },
+      { name: '顶叶（躯体感觉中枢）', desc: '中央沟后方，含中央后回躯体感觉区与空间整合皮质（百会深层）', rel: [0.0, 0.84, -0.12] },
+      { name: '颞叶（听觉与记忆中枢）', desc: '外侧沟下方，含听觉皮质、Wernicke区与深部海马体', rel: [0.36, 0.44, 0.04], symX: true },
+      { name: '枕叶（视觉中枢）', desc: '大脑半球后端，距状沟两侧为初级视觉皮质（玉枕/脑户深层）', rel: [0.0, 0.50, -0.40] },
+      { name: '小脑（平衡协调中枢）', desc: '位于颅后窝，分左右小脑半球与蚓部，精准调控肌张力与共济运动', rel: [0.0, 0.24, -0.32] },
+      { name: '脑干（中脑/脑桥/延髓）', desc: '生命中枢，调控呼吸心跳并发出第III–XII对脑神经（风府/哑门严防深刺）', rel: [0.0, 0.14, 0.04] },
+    ]),
+  },
+  {
+    re: /heart|(?:left|right)\s+ventricle|wall of ventricle|atrium|myocardium|pericardium/i,
     category: '脏腑分区',
     pins: assignDistinctColors([
       { name: '右心房（含窦房结）', desc: '位于心右上方，接收上下腔静脉及冠状窦静脉血，含正常起搏点窦房结', rel: [-0.28, 0.74, 0.06] },
@@ -603,18 +637,6 @@ const ORGAN_3D_REGIONS_DB: Array<{ re: RegExp; category: string; pins: BonePin3D
     ]),
   },
   {
-    re: /brain|cerebr|frontal lobe|parietal lobe|temporal lobe|occipital lobe|cerebell|brainstem|pons|medulla/i,
-    category: '中枢分区',
-    pins: assignDistinctColors([
-      { name: '额叶（运动与执行中枢）', desc: '中央沟前方，含中央前回躯体运动区、Broca语言中枢与前额叶', rel: [0.0, 0.66, 0.34] },
-      { name: '顶叶（躯体感觉中枢）', desc: '中央沟后方，含中央后回躯体感觉区与空间整合皮质（百会深层）', rel: [0.0, 0.84, -0.12] },
-      { name: '颞叶（听觉与记忆中枢）', desc: '外侧沟下方，含听觉皮质、Wernicke区与深部海马体', rel: [0.36, 0.44, 0.04] },
-      { name: '枕叶（视觉中枢）', desc: '大脑半球后端，距状沟两侧为初级视觉皮质（玉枕/脑户深层）', rel: [0.0, 0.50, -0.40] },
-      { name: '小脑（平衡协调中枢）', desc: '位于颅后窝，分左右小脑半球与蚓部，精准调控肌张力与共济运动', rel: [0.0, 0.24, -0.32] },
-      { name: '脑干（中脑/脑桥/延髓）', desc: '生命中枢，调控呼吸心跳并发出第III–XII对脑神经（风府/哑门严防深刺）', rel: [0.0, 0.14, 0.04] },
-    ]),
-  },
-  {
     re: /colon|cecum|rectum|large intestine|sigmoid/i,
     category: '脏腑分区',
     pins: assignDistinctColors([
@@ -651,7 +673,7 @@ const ORGAN_3D_REGIONS_DB: Array<{ re: RegExp; category: string; pins: BonePin3D
       { name: '前叶', desc: '位于尿道前方，主要由纤维肌基质构成', rel: [0.0, 0.52, 0.36] },
       { name: '中叶', desc: '位于尿道与射精管之间，老年易增生向膀胱突入致排尿困难', rel: [0.0, 0.82, -0.06] },
       { name: '后叶', desc: '位于射精管后方，紧邻直肠前壁（直肠指检可触及，前列腺癌好发）', rel: [0.0, 0.44, -0.36] },
-      { name: '左/右侧叶', desc: '构成前列腺主体两侧隆凸，围绕尿道前列腺部', rel: [0.34, 0.50, 0.0] },
+      { name: '左/右侧叶', desc: '构成前列腺主体两侧隆凸，围绕尿道前列腺部', rel: [0.34, 0.50, 0.0], symX: true },
     ]),
   },
 ];

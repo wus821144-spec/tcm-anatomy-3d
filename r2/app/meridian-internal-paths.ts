@@ -225,6 +225,10 @@ export const INTERNAL_MERIDIAN_DEFS: Record<string, InternalMeridianDef> = {
   },
 };
 
+function boxCenter(box: T.Box3 | undefined, fallback: T.Vector3): T.Vector3 {
+  return box && !box.isEmpty() ? box.getCenter(new T.Vector3()) : fallback;
+}
+
 function computeOrganNodes(anchors: RegionalAnchors): Record<OrganNodeKey, T.Vector3> {
   const hc = anchors.head.getCenter(new T.Vector3());
   const hs = anchors.head.getSize(new T.Vector3());
@@ -239,28 +243,91 @@ function computeOrganNodes(anchors: RegionalAnchors): Record<OrganNodeKey, T.Vec
   const midZ = (anchors.spineZ + anchors.sternumZ) * 0.5;
   const depthZ = Math.max(0.12, anchors.sternumZ - anchors.spineZ);
 
+  const heartPos = boxCenter(
+    anchors.heartBox,
+    new T.Vector3(tc.x + ts.x * 0.06, thMinY + thSpan * 0.48, midZ + depthZ * 0.16)
+  );
+  const lungPos = boxCenter(
+    anchors.lungLBox,
+    new T.Vector3(tc.x + ts.x * 0.20, thMinY + thSpan * 0.62, midZ)
+  );
+  const throatPos = !anchors.tracheaBox.isEmpty()
+    ? new T.Vector3(
+        (anchors.tracheaBox.min.x + anchors.tracheaBox.max.x) * 0.5,
+        anchors.tracheaBox.max.y - 0.01,
+        (anchors.tracheaBox.min.z + anchors.tracheaBox.max.z) * 0.5
+      )
+    : new T.Vector3(tc.x, thMaxY + 0.02, midZ + depthZ * 0.04);
+  const diaphPos = !anchors.diaphragmBox.isEmpty()
+    ? new T.Vector3(
+        (anchors.diaphragmBox.min.x + anchors.diaphragmBox.max.x) * 0.5,
+        anchors.diaphragmBox.max.y - 0.025,
+        (anchors.diaphragmBox.min.z + anchors.diaphragmBox.max.z) * 0.5
+      )
+    : new T.Vector3(tc.x, thMinY + 0.08, midZ + depthZ * 0.08);
+  const stomachPos = boxCenter(
+    anchors.stomachBox,
+    new T.Vector3(tc.x + ts.x * 0.12, thMinY + 0.03, midZ + depthZ * 0.16)
+  );
+  const liverPos = boxCenter(
+    anchors.liverBox,
+    new T.Vector3(tc.x - ts.x * 0.18, thMinY + 0.05, midZ + depthZ * 0.14)
+  );
+  const gallbladderPos = boxCenter(
+    anchors.gallbladderBox,
+    new T.Vector3(tc.x - ts.x * 0.15, thMinY + 0.01, midZ + depthZ * 0.22)
+  );
+  const spleenPos = boxCenter(
+    anchors.spleenBox,
+    new T.Vector3(tc.x + ts.x * 0.28, thMinY + 0.02, midZ - depthZ * 0.06)
+  );
+  const kidneyPos = boxCenter(
+    anchors.kidneyLBox,
+    new T.Vector3(tc.x + ts.x * 0.18, pMaxY + 0.07, anchors.spineZ + depthZ * 0.26)
+  );
+  const smallIntPos = boxCenter(
+    anchors.smallIntestineBox,
+    new T.Vector3(tc.x, pMaxY - 0.02, midZ + depthZ * 0.20)
+  );
+  const largeIntPos = boxCenter(
+    anchors.largeIntestineBox,
+    new T.Vector3(tc.x - ts.x * 0.20, pMaxY - 0.01, midZ + depthZ * 0.14)
+  );
+  const bladderPos = boxCenter(
+    anchors.bladderBox,
+    new T.Vector3(tc.x, pMinY + pSpan * 0.42, midZ + depthZ * 0.04)
+  );
+  const eyePos = boxCenter(
+    anchors.eyeLBox,
+    new T.Vector3(hc.x + hs.x * 0.16, hc.y - hs.y * 0.02, anchors.head.max.z - 0.025)
+  );
+  const brainPos = boxCenter(
+    anchors.brainBox,
+    new T.Vector3(hc.x, hc.y + hs.y * 0.12, hc.z - hs.z * 0.05)
+  );
+
   return {
-    brain: new T.Vector3(hc.x, hc.y + hs.y * 0.12, hc.z - hs.z * 0.05),
-    eye: new T.Vector3(hc.x + hs.x * 0.14, hc.y - hs.y * 0.04, anchors.head.max.z - 0.025),
-    throat: new T.Vector3(tc.x, thMaxY + 0.035, midZ + depthZ * 0.16),
-    supraclav: new T.Vector3(tc.x + ts.x * 0.22, thMaxY - 0.01, midZ + depthZ * 0.14),
-    lung: new T.Vector3(tc.x + ts.x * 0.18, thMinY + thSpan * 0.62, midZ + depthZ * 0.02),
-    heart: new T.Vector3(tc.x + ts.x * 0.07, thMinY + thSpan * 0.36, midZ + depthZ * 0.22),
-    pericardium: new T.Vector3(tc.x + ts.x * 0.05, thMinY + thSpan * 0.34, midZ + depthZ * 0.26),
-    diaphragm: new T.Vector3(tc.x, thMinY + 0.015, midZ + depthZ * 0.08),
-    liver: new T.Vector3(tc.x - ts.x * 0.20, thMinY - 0.035, midZ + depthZ * 0.14),
-    gallbladder: new T.Vector3(tc.x - ts.x * 0.17, thMinY - 0.085, midZ + depthZ * 0.24),
-    stomach: new T.Vector3(tc.x + ts.x * 0.12, thMinY - 0.065, midZ + depthZ * 0.18),
-    spleen: new T.Vector3(tc.x + ts.x * 0.30, thMinY - 0.045, midZ - depthZ * 0.08),
-    kidney: new T.Vector3(tc.x + ts.x * 0.16, pMaxY + 0.055, anchors.spineZ + depthZ * 0.26),
-    smallIntestine: new T.Vector3(tc.x, pMaxY - 0.01, midZ + depthZ * 0.20),
-    largeIntestine: new T.Vector3(tc.x - ts.x * 0.24, pMaxY - 0.005, midZ + depthZ * 0.14),
-    bladder: new T.Vector3(tc.x, pMinY + pSpan * 0.36, midZ + depthZ * 0.26),
-    sanJiaoUpper: new T.Vector3(tc.x, thMinY + thSpan * 0.45, midZ + depthZ * 0.16),
-    sanJiaoMid: new T.Vector3(tc.x, thMinY - 0.06, midZ + depthZ * 0.16),
-    sanJiaoLower: new T.Vector3(tc.x, pMinY + pSpan * 0.55, midZ + depthZ * 0.18),
-    axilla: anchors.shoulderL.clone().lerp(new T.Vector3(tc.x + ts.x * 0.35, thMaxY - 0.04, midZ), 0.45),
-    groin: new T.Vector3(tc.x + ts.x * 0.18, pMinY + pSpan * 0.32, midZ + depthZ * 0.22),
+    brain: brainPos,
+    eye: eyePos,
+    throat: throatPos,
+    supraclav: new T.Vector3(tc.x + ts.x * 0.22, thMaxY - 0.015, midZ + depthZ * 0.10),
+    lung: lungPos,
+    heart: heartPos,
+    pericardium: heartPos.clone().add(new T.Vector3(-0.004, -0.004, 0.018)),
+    diaphragm: diaphPos,
+    liver: liverPos,
+    gallbladder: gallbladderPos,
+    stomach: stomachPos,
+    spleen: spleenPos,
+    kidney: kidneyPos,
+    smallIntestine: smallIntPos,
+    largeIntestine: largeIntPos,
+    bladder: bladderPos,
+    sanJiaoUpper: new T.Vector3(tc.x, heartPos.y, heartPos.z + 0.01),
+    sanJiaoMid: new T.Vector3(tc.x, stomachPos.y, stomachPos.z),
+    sanJiaoLower: new T.Vector3(tc.x, (smallIntPos.y + bladderPos.y) * 0.5, (smallIntPos.z + bladderPos.z) * 0.5),
+    axilla: anchors.shoulderL.clone().lerp(new T.Vector3(tc.x + ts.x * 0.35, thMaxY - 0.06, midZ), 0.45),
+    groin: new T.Vector3(tc.x + ts.x * 0.18, bladderPos.y, bladderPos.z + 0.045),
   };
 }
 
