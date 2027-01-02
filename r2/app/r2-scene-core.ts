@@ -1327,7 +1327,7 @@ export class R2OverlayEngine {
       }
       this.extraHitTargets.push(...res.hitTargets);
       this.buildKeySupplementalConduits(anchors);
-      onCatalogReady?.(this.extraCatalog);
+      onCatalogReady?.([...this.extraCatalog]);
       this.zLoadedSex = sex;
       this.lastExtraVisKey = '';
       onLoaded?.();

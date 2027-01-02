@@ -571,9 +571,20 @@ export default function Home() {
   const matchedExtra = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q || !extraCatalog.length) return [];
-    return extraCatalog
-      .filter((it) => [it.name, it.en, it.desc].some((v) => String(v || '').toLowerCase().includes(q)))
-      .slice(0, 15);
+    const scored: Array<{ it: any; score: number }> = [];
+    for (const it of extraCatalog) {
+      const nameL = String(it.name || '').toLowerCase();
+      const enL = String(it.en || '').toLowerCase();
+      const descL = String(it.desc || '').toLowerCase();
+      let score = 0;
+      if (nameL === q || enL === q) score = 100;
+      else if (nameL.startsWith(q) || enL.startsWith(q)) score = 80;
+      else if (nameL.includes(q) || enL.includes(q)) score = 60;
+      else if (descL.includes(q)) score = 10;
+      if (score > 0) scored.push({ it, score });
+    }
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, 15).map((x) => x.it);
   }, [query, extraCatalog]);
 
   const modelQuizTimerRef = useRef<number | null>(null);
@@ -1353,7 +1364,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Global Search Panel (Anatomy + 409 Acupoints + 1,019 Z-Anatomy Nerves/Ligaments/Lymph/Inner Ear) */}
+      {/* Global Search Panel (Anatomy + 409 Acupoints + 1,048 Z-Anatomy Nerves/Ligaments/Lymph/Inner Ear) */}
       {panel === 'search' && (
         <section className="search-panel glass" aria-label={t('findAnatomy')}>
           <div className="panel-heading">
@@ -1365,6 +1376,8 @@ export default function Home() {
           <div className="pro-search-input-wrap">
             <Search size={15} />
             <input
+              id="r2-global-search"
+              name="r2-global-search"
               type="text"
               className="pro-search-input"
               autoFocus

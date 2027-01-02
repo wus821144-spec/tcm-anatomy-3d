@@ -62,12 +62,34 @@ for jp in glob.glob(f"{ATLAS_DIR}/public/models/*.json"):
         elif sys_id == "sensory" and re.search(r"\bchoroid plexus\b", nm, re.I):
             part["system"] = "nervous"
             sys_id = "nervous"
+        elif sys_id == "sensory" and re.search(r"\blacrimal bone\b", nm, re.I):
+            part["system"] = "skeletal"
+            sys_id = "skeletal"
+        elif sys_id == "muscular" and re.search(r"\bpapillary muscle of (left|right) ventricle\b", nm, re.I):
+            part["system"] = "cardiac"
+            sys_id = "cardiac"
         elif sys_id == "digestive" and re.search(r"\bpalatine tonsil\b", nm, re.I):
             part["system"] = "lymphatic"
             sys_id = "lymphatic"
         elif sys_id == "connective" and re.search(r"tensor fasciae latae", nm, re.I):
             part["system"] = "muscular"
             sys_id = "muscular"
+
+        # Fix upstream BodyParts3D / donor Left-Right chirality swaps verified by real mesh X bounds (anatomical Left = +X, Right = -X)
+        bb = part.get("bounds")
+        if isinstance(bb, list) and len(bb) == 2 and len(bb[0]) >= 1 and len(bb[1]) >= 1:
+            cx = 0.5 * (float(bb[0][0]) + float(bb[1][0]))
+            if re.search(r"flexor pollicis brevis|ascending lumbar vein|lateral pterygoid", nm, re.I):
+                if cx < -0.012 and re.search(r"\bleft\b|\(left\)", nm, re.I):
+                    part["name"] = re.sub(r"\bLeft\b", "Right", re.sub(r"\(left\)", "(right)", nm, flags=re.I))
+                    nm = part["name"]
+                elif cx > 0.012 and re.search(r"\bright\b|\(right\)", nm, re.I):
+                    part["name"] = re.sub(r"\bRight\b", "Left", re.sub(r"\(right\)", "(left)", nm, flags=re.I))
+                    nm = part["name"]
+            elif re.search(r"^right fibular vein$", nm, re.I) and cx > 0.04:
+                part["name"] = "Left fibular vein"
+                nm = part["name"]
+
         if TRUE_LIG_RE.search(nm) and not re.search(r"internal capsule|external capsule|extreme capsule|bowman", nm, re.I):
             part["isLigament"] = True
         if not part.get("system"):
@@ -187,10 +209,11 @@ if os.path.exists(lig_p):
     if idx != -1:
         open(lig_p, "w", encoding="utf-8").write(lt[:idx] + "return { group, metas, hitTargets };\n}\n")
 
-# Clean any legacy @import in globals.css and import carbon-theme.css cleanly in web/main.tsx AFTER globals.css
+# Clean any legacy @import in globals.css (including external Google Fonts for 100% pure offline APK) and import carbon-theme.css cleanly in web/main.tsx AFTER globals.css
 gc_p = f"{ATLAS_DIR}/app/globals.css"
 if os.path.exists(gc_p):
-    gc_s = open(gc_p, "r", encoding="utf-8").read().replace("@import './carbon-theme.css';", "").strip()
+    gc_s = open(gc_p, "r", encoding="utf-8").read().replace("@import './carbon-theme.css';", "")
+    gc_s = re.sub(r"@import\s+url\(['\"]https?://fonts\.googleapis\.com[^)]+\);\s*", "", gc_s).strip()
     open(gc_p, "w", encoding="utf-8").write(gc_s + "\n")
 
 wm_p = f"{ATLAS_DIR}/web/main.tsx"

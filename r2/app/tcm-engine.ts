@@ -153,7 +153,7 @@ export interface ZangFuMapping {
 
 export const ZANGFU_MAPPINGS: ZangFuMapping[] = [
   {
-    re: /brain|cerebr|thalamus|hippocampus|spinal cord|dura|(lateral|third|fourth|cerebral)\s+ventricle|interventricular\s+foramen/i,
+    re: /brain|cerebr|cerebell|pons|medulla|midbrain|thalamus|hypothalamus|hippocampus|corpus callosum|optic chiasm|choroid plexus|spinal cord|cauda equina|dura|(lateral|third|fourth|cerebral)\s+ventricle|interventricular\s+foramen/i,
     organZh: '脑髓（督脉 · 奇恒之腑）',
     meridian: '督脉',
     pairedMeridian: '足太阳膀胱经',

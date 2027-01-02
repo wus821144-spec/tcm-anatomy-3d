@@ -802,7 +802,9 @@ export async function loadZAnatomyMeshes(
           child.renderOrder = 5;
           nerveHitTargets.push(child);
         } else {
-          child.material = createSpecialMaterial(sub, clippingPlanes);
+          child.material = /aponeurosis/i.test(cleanEn)
+            ? createLigamentMaterial(clippingPlanes)
+            : createSpecialMaterial(sub, clippingPlanes);
           child.renderOrder = sub === 'fascia' || sub === 'membrane' ? 1 : 3;
         }
 
